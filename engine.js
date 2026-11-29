@@ -933,15 +933,14 @@ function guestLineRes() {
   });
   return out;
 }
-function replyMentionsGuest(reply) {
+/* 只有真的开口说话（`鏡太郎：「…」` 这种行首）才算出场。
+   旁白里提到名字不算——「母亲昨天说过」不该把香穗留的立绘拉出来。 */
+function replySpeaksGuest(reply) {
   const res = guestLineRes();
   for (const raw of String(reply || '').split('\n')) {
     const s = raw.trim();
     if (!s) continue;
     for (const gid of Object.keys(res)) { if (res[gid].test(s)) return gid; }
-    if (!/^[「『（(]/.test(s)) {
-      for (const gid of Object.keys(GUEST_PEOPLE)) { if (GUEST_PEOPLE[gid].test(s)) return gid; }
-    }
   }
   return '';
 }
@@ -1086,7 +1085,15 @@ async function chat(body) {
   else reply = povFilter(reply, pov);
   if (!reply) reply = '（……声が、うまく出ない。もう一度、俺の名前を呼んで。）（……声音有点出不来了。再叫一次我的名字。）';
   const applied = sanitizeStatePatch(parsed.statePatch);
-  if (Object.keys(FS.manifest.guests || {}).length) applied.guest = replyMentionsGuest(reply);
+  if (Object.keys(FS.manifest.guests || {}).length) {
+    const spoke = replySpeaksGuest(reply);
+    if (spoke) applied.guest = spoke;
+    else if (!('guest' in applied)) {
+      // 这轮没开口：只要不是换了地点，就让他继续站在旁边，别让立绘一闪一闪。
+      const before = loadState();
+      if (applied.background && applied.background !== before.background) applied.guest = '';
+    }
+  }
   if (applied.background) {
     if (applied.apart === true) {
       applied[pov === 'char' ? 'bg_char' : 'bg_user'] = applied.background;
