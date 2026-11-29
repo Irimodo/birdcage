@@ -638,7 +638,6 @@ async function deleteHistoryLine(channel, index, line) {
     });
     if (!r.ok) { toast(r.error || '删除失败'); return false; }
     applyHistoryChange(ch, r.history);
-    toast('这一句已删掉');
     return true;
   } catch (e) {
     toast('删除失败：' + e.message);
