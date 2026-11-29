@@ -1261,6 +1261,27 @@ async function request(url, opt) {
       if (!Number.isInteger(idx) || idx < 0 || idx >= h[ch].length) {
         return { ok: false, error: '这条记录不在了' };
       }
+      /* 只删这一条里的某一句：按文本命中，找不到再按第几个非空行 */
+      if (body.line !== undefined && body.line !== null) {
+        const item = h[ch][idx];
+        const raw = String(item.text || '').replace(/\r/g, '').split('\n');
+        const want = String(body.text || '').trim();
+        let hit = want ? raw.findIndex((l) => l.trim() === want) : -1;
+        if (hit < 0) {
+          const marks = raw.map((l, i) => (l.trim() ? i : -1)).filter((i) => i >= 0);
+          const n0 = Number(body.line);
+          if (!Number.isInteger(n0) || n0 < 0 || n0 >= marks.length) {
+            return { ok: false, error: '这一句不在了' };
+          }
+          hit = marks[n0];
+        }
+        raw.splice(hit, 1);
+        const rest = raw.join('\n').replace(/^\s*\n+/, '').replace(/\n+\s*$/, '');
+        if (!rest.trim()) h[ch].splice(idx, 1);
+        else h[ch][idx] = Object.assign({}, item, { text: rest });
+        writeRaw(HIST_KEY, h);
+        return { ok: true, removed: 1, history: historyForApi(ch) };
+      }
       const n = Math.min(cnt, h[ch].length - idx);
       h[ch].splice(idx, n);
       writeRaw(HIST_KEY, h);

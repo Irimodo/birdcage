@@ -551,7 +551,7 @@ function cleanAssistantText(text) {
   }).filter(Boolean).join('\n');
 }
 /* 历史：照原版的样子，一行「名字：内容」，不用气泡；他发来的一串也按行拆 */
-/* 一段「你一句 + 他一句」编成一组，右上角的 × 只删这一段，删完不再进上下文 */
+/* 每一行右边各有一个 ×，删掉的只是那一句；一句都删光，这条记录自己消失 */
 function renderHistory(pairs, target, channel) {
   const ch = channel === 'online' ? 'online' : 'offline';
   target.innerHTML = '';
@@ -572,37 +572,41 @@ function renderHistory(pairs, target, channel) {
     }
     const wrap = document.createElement('div');
     wrap.className = 'hgroup';
-    group.forEach((item) => {
+    group.forEach((item, gi) => {
       const isUser = item.role === 'user';
       const body = isUser ? String(item.content || '') : cleanAssistantText(item.content);
-      body.split('\n').map((s) => s.trim()).filter(Boolean).forEach((s) => {
+      body.split('\n').map((s) => s.trim()).filter(Boolean).forEach((s, li) => {
         const charPov = isUser && item.pov === 'char';
         const act = isUser && (/^[（(]/.test(s) || charPov); // 她自己的动作 / 帳视角旁白都不挂名字
         const pl = act ? { who: '', text: s } : (isUser ? { who: NAME_ME, text: s } : parseLine(s));
         const d = document.createElement('div');
         d.className = 'hrow ' + (isUser ? (pl.who ? 'me' : 'nar') : (pl.ambient ? 'npc' : (pl.who ? 'him' : 'nar')));
-        d.textContent = (pl.who ? pl.who + '：' : '') + pl.text;
+        const tx = document.createElement('span');
+        tx.className = 'htxt';
+        tx.textContent = (pl.who ? pl.who + '：' : '') + pl.text;
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'hdel-inline';
+        del.title = '删掉这一句';
+        del.setAttribute('aria-label', '删掉这一句');
+        del.textContent = '×';
+        del.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          deleteHistoryLine(ch, start + gi, li);
+        });
+        d.appendChild(tx);
+        d.appendChild(del);
         wrap.appendChild(d);
       });
     });
-    const del = document.createElement('button');
-    del.type = 'button';
-    del.className = 'hdel';
-    del.title = group.length > 1 ? '删除这段对话' : '删除这条记录';
-    del.setAttribute('aria-label', del.title);
-    del.textContent = '×';
-    del.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      deleteHistoryRange(ch, start, group.length);
-    });
-    wrap.appendChild(del);
     target.appendChild(wrap);
     i += group.length;
   }
   target.scrollTop = target.scrollHeight;
 }
 
+/* 整条 / 整轮删除（保留给内部重来用；抽屉里走单句删除） */
 async function deleteHistoryRange(channel, index, count, quiet) {
   if (S.busy) { toast('等这一轮回复完再删'); return false; }
   const ch = channel === 'online' ? 'online' : 'offline';
@@ -613,22 +617,46 @@ async function deleteHistoryRange(channel, index, count, quiet) {
       body: JSON.stringify({ channel: ch, index, count }),
     });
     if (!r.ok) { toast(r.error || '删除失败'); return false; }
-    const hist = r.history || [];
-    if (ch === 'online') {
-      S.histOnline = hist;
-      renderOnlineHistory(hist);
-    } else {
-      S.histOffline = hist;
-      showLastLine(hist);
-    }
-    if ((S.histView || 'offline') === ch) paintHistView(false);
-    updateRetryBtn();
+    applyHistoryChange(ch, r.history);
     if (!quiet) toast('已删除，不再进入上下文');
     return true;
   } catch (e) {
     toast('删除失败：' + e.message);
     return false;
   }
+}
+
+/* 只删第 index 条记录里第 line 行（非空行计数），这一句不再进上下文 */
+async function deleteHistoryLine(channel, index, line) {
+  if (S.busy) { toast('等这一轮回复完再删'); return false; }
+  const ch = channel === 'online' ? 'online' : 'offline';
+  try {
+    const r = await getJSON('/api/history/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ channel: ch, index, line }),
+    });
+    if (!r.ok) { toast(r.error || '删除失败'); return false; }
+    applyHistoryChange(ch, r.history);
+    toast('这一句已删掉');
+    return true;
+  } catch (e) {
+    toast('删除失败：' + e.message);
+    return false;
+  }
+}
+
+function applyHistoryChange(ch, hist) {
+  const arr = hist || [];
+  if (ch === 'online') {
+    S.histOnline = arr;
+    renderOnlineHistory(arr);
+  } else {
+    S.histOffline = arr;
+    showLastLine(arr);
+  }
+  if ((S.histView || 'offline') === ch) paintHistView(false);
+  updateRetryBtn();
 }
 
 /* 本地也记一笔，抽屉才不会停在打开那一刻的旧内容 */
