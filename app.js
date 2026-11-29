@@ -1721,6 +1721,85 @@ async function removeMemoryItem(it) {
 $('#btnMemory').onclick = openMemory;
 $('#memClose').onclick = closeMemory;
 
+/* ---------------- API 预设：几套地址/密钥/模型，一键换 ---------------- */
+const PRESET_KEY = 'tobari_api_presets_v1';
+function loadPresets() {
+  try {
+    const a = JSON.parse(localStorage.getItem(PRESET_KEY) || '[]');
+    return Array.isArray(a) ? a.filter((x) => x && typeof x === 'object') : [];
+  } catch (e) { return []; }
+}
+function savePresets(list) {
+  try { localStorage.setItem(PRESET_KEY, JSON.stringify(list)); return true; }
+  catch (e) { toast('浏览器存不下，预设没保存'); return false; }
+}
+function renderPresetSelect(keepId) {
+  const sel = $('#fPreset');
+  if (!sel) return;
+  const list = loadPresets();
+  const cur = keepId === undefined ? sel.value : keepId;
+  sel.innerHTML = '';
+  const o0 = document.createElement('option');
+  o0.value = '';
+  o0.textContent = '手动输入（不用预设）';
+  sel.appendChild(o0);
+  list.forEach((p, i) => {
+    const o = document.createElement('option');
+    o.value = String(i);
+    o.textContent = (p.name || '未命名') + (p.model ? '　·　' + p.model : '');
+    sel.appendChild(o);
+  });
+  sel.value = cur !== '' && cur !== null && list[Number(cur)] ? String(cur) : '';
+  const del = $('#btnPresetDel');
+  if (del) del.hidden = !sel.value;
+}
+function applyPreset(p) {
+  if (!p) return;
+  $('#fBase').value = p.base || '';
+  $('#fKey').value = p.key || '';
+  $('#fKey').placeholder = p.key ? '' : (S.cfg.api.has_key ? '已保存（留空则不修改）' : 'sk-...');
+  $('#fModel').value = p.model || '';
+  $('#fPresetName').value = p.name || '';
+  $('#testOut').textContent = '';
+}
+$('#fPreset').onchange = () => {
+  const v = $('#fPreset').value;
+  const list = loadPresets();
+  if (v === '' || !list[Number(v)]) {
+    $('#btnPresetDel').hidden = true;
+    $('#fPresetName').value = '';
+    return;
+  }
+  applyPreset(list[Number(v)]);
+  $('#btnPresetDel').hidden = false;
+};
+$('#btnPresetSave').onclick = () => {
+  const name = $('#fPresetName').value.trim();
+  if (!name) { toast('先给这套预设起个名字'); $('#fPresetName').focus(); return; }
+  const base = $('#fBase').value.trim();
+  if (!base) { toast('接口地址还是空的'); return; }
+  const model = $('#fModel').value.trim();
+  const key = $('#fKey').value.trim();
+  const list = loadPresets();
+  const old = list.findIndex((p) => (p.name || '') === name);
+  const rec = { name, base, model, key: key || (old >= 0 ? list[old].key || '' : '') };
+  if (old >= 0) list[old] = rec; else list.push(rec);
+  if (!savePresets(list)) return;
+  renderPresetSelect(String(old >= 0 ? old : list.length - 1));
+  toast(old >= 0 ? '这个预设已更新' : '已存成预设');
+};
+$('#btnPresetDel').onclick = () => {
+  const i = Number($('#fPreset').value);
+  const list = loadPresets();
+  if (!list[i]) return;
+  if (!confirm('删掉预设「' + (list[i].name || '') + '」？\n地址和密钥一起删，当前正在用的设置不受影响。')) return;
+  list.splice(i, 1);
+  if (!savePresets(list)) return;
+  renderPresetSelect('');
+  $('#fPresetName').value = '';
+  toast('预设已删掉');
+};
+
 function fillPanel() {
   const c = S.cfg;
   $('#fBase').value = c.api.base_url || '';
@@ -1748,6 +1827,8 @@ function fillPanel() {
   $('#fSummary').value = pr.summary_every ?? 30;
   $('#memOut').textContent = '';
   $('#testOut').textContent = '';
+  $('#fPresetName').value = '';
+  renderPresetSelect('');
   $('#saveStatus').textContent = '';
 }
 

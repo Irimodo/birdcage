@@ -459,6 +459,8 @@ body.timeline-e .sprite { height: 75% !important; background-size: auto 100% !im
   border-bottom: 1px solid rgba(200,169,122,.12); padding-bottom: 4px;
 }
 .field { margin: 10px 0; }
+.preset-actions { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; }
+.preset-actions .btn { margin: 0; }
 .field label { display: block; font-size: 12px; color: #9c8f7d; margin-bottom: 4px; letter-spacing: .05em; }
 .field input[type=text], .field input[type=password], .field input[type=number], .field select, .field textarea {
   width: 100%;

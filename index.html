@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
 <link rel="icon" href="icon-192.png?v=22">
-<link rel="stylesheet" href="style.css?v=39">
+<link rel="stylesheet" href="style.css?v=40">
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
@@ -112,6 +112,23 @@
       <button class="btn" id="btnPanelClose">关闭</button>
     </div>
     <div class="panel-body">
+
+      <div class="group">
+        <h4>API 预设</h4>
+        <div class="field">
+          <label>选择预设</label>
+          <select id="fPreset"></select>
+          <div class="hint">选中就把那套地址 / 密钥 / 模型填进下面，点「保存」才真正换过去。</div>
+        </div>
+        <div class="field">
+          <label>预设名称</label>
+          <input type="text" id="fPresetName" placeholder="例如：官方 / 中转站 / 便宜的那个" autocomplete="off">
+        </div>
+        <div class="preset-actions">
+          <button class="btn" id="btnPresetSave">保存为新预设</button>
+          <button class="mini-btn" id="btnPresetDel" hidden>删掉这个预设</button>
+        </div>
+      </div>
 
       <div class="group">
         <h4>接入（模型接口）</h4>
@@ -320,6 +337,6 @@
 
 <script src="pure-data.js?v=39"></script>
 <script src="engine.js?v=48"></script>
-<script src="app.js?v=47"></script>
+<script src="app.js?v=48"></script>
 </body>
 </html>
