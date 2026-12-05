@@ -114,6 +114,7 @@ function syncKeyboard() {
   const k = Math.round(covered / s);
   stage.style.setProperty('--kbd', (k > 8 ? k : 0) + 'px');
   const body = $('#lineBody');
+  syncChatPad();
   if (body && k > 8) body.scrollTop = body.scrollHeight;
 }
 if (window.visualViewport) {
@@ -121,6 +122,37 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener('scroll', syncKeyboard);
 }
 window.addEventListener('resize', syncKeyboard);
+/* 底部除了输入栏，还可能浮着「已排队 N 条」的提示条；把两者实际占的高度
+   一起算成聊天区的下边距，最后一条消息就不会被压在它们下面。 */
+function syncChatPad() {
+  const bodyEl = $('#lineBody');
+  const comp = document.querySelector('.line-composer');
+  if (!bodyEl || !comp) return;
+  const s = parseFloat(getComputedStyle(stage).getPropertyValue('--scale')) || 1;
+  const stageBottom = stage.getBoundingClientRect().bottom;
+  let top = comp.getBoundingClientRect().top;
+  const hint = $('#lineHint');
+  if (hint && hint.classList.contains('on')) {
+    const hr = hint.getBoundingClientRect();
+    if (hr.height > 0) top = Math.min(top, hr.top);
+  }
+  const pad = Math.max(0, Math.round((stageBottom - top) / s) + 14);
+  const nearBottom = bodyEl.scrollHeight - bodyEl.scrollTop - bodyEl.clientHeight < 80;
+  bodyEl.style.paddingBottom = pad + 'px';
+  if (nearBottom) bodyEl.scrollTop = bodyEl.scrollHeight;
+}
+window.syncChatPad = syncChatPad;
+if (window.ResizeObserver) {
+  const ro = new ResizeObserver(() => syncChatPad());
+  const comp = document.querySelector('.line-composer');
+  if (comp) ro.observe(comp);
+}
+if (window.MutationObserver) {
+  const hintEl = $('#lineHint');
+  if (hintEl) new MutationObserver(() => syncChatPad()).observe(hintEl, { attributes: true, attributeFilter: ['class', 'style'] });
+}
+setInterval(syncChatPad, 600);
+
 document.addEventListener('focusin', (e) => {
   if (e.target && e.target.id === 'lineInput') setTimeout(syncKeyboard, 60);
 });
