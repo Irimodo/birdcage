@@ -1178,6 +1178,17 @@ async function sendChat(payload) {
     }
     if (res.state && channel === 'offline') await applyState(res.state, false);
     pushHist(channel, 'assistant', res.reply || '', { pov: payload.pov || currentPov() });
+    if (payload.regen === true) {
+      // 兜底：万一哪一步把「你那条」弄丢了，这里补回去并重画，绝不让它凭空消失。
+      const arr2 = channel === 'online' ? S.histOnline : S.histOffline;
+      const prev = arr2.length >= 2 ? arr2[arr2.length - 2] : null;
+      if (!prev || prev.role !== 'user') {
+        arr2.splice(Math.max(0, arr2.length - 1), 0, {
+          role: 'user', content: payload.text, pov: payload.pov || currentPov(),
+        });
+        if (channel === 'online') renderOnlineHistory(arr2); else showLastLine(arr2);
+      }
+    }
     // 线上按气泡逐条通知（在 playOnlineReply 里发），这里只处理线下
     if (channel !== 'online') showReplyNotification(res.reply || '');
     if (channel === 'online') await playOnlineReply(res.reply || '');
