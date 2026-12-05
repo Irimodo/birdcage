@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
 <link rel="icon" href="icon-192.png?v=22">
-<link rel="stylesheet" href="style.css?v=40">
+<link rel="stylesheet" href="style.css?v=41">
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
@@ -58,11 +58,13 @@
     <div class="line-body" id="lineBody"></div>
     <div class="line-composer">
       <button class="line-plus" id="linePlus">＋</button>
-      <input type="text" id="lineInput" placeholder="メッセージを入力…" autocomplete="off">
+      <div class="line-field">
+        <input type="text" id="lineInput" placeholder="メッセージを入力…" autocomplete="off">
+        <button class="line-send" id="lineSend">送信</button>
+      </div>
       <button class="line-retry" id="lineRetry">重来</button>
-      <button class="line-send" id="lineSend">送信</button>
+      <div class="line-hint" id="lineHint"></div>
     </div>
-    <div class="line-hint" id="lineHint"></div>
   </div>
 
   <!-- 对话框（照原包：名牌在框内左上，下面一句台词） -->
@@ -337,6 +339,6 @@
 
 <script src="pure-data.js?v=39"></script>
 <script src="engine.js?v=48"></script>
-<script src="app.js?v=48"></script>
+<script src="app.js?v=49"></script>
 </body>
 </html>

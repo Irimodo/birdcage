@@ -56,7 +56,9 @@ function safeInsets() {
 }
 
 function fitStage() {
-  const w = window.innerWidth, h = window.innerHeight;
+  const vv = window.visualViewport;
+  const w = Math.round(vv ? vv.width : window.innerWidth);
+  const h = Math.round(vv ? vv.height : window.innerHeight);
   const s = Math.min(w / 816, h / 624);
   const portrait = h > w * 1.2;
   const touch = matchMedia('(pointer: coarse)').matches || MOBILE_UA || Math.min(w, h) < 640;
@@ -103,6 +105,11 @@ function ambient(src) {
 }
 window.addEventListener('resize', fitStage);
 window.addEventListener('orientationchange', () => setTimeout(fitStage, 260));
+/* 手机键盘弹起 / 地址栏收起时，可视高度会变，重新量一次才能让输入行贴住底部 */
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', fitStage);
+  window.visualViewport.addEventListener('scroll', fitStage);
+}
 
 /* ---------------- 数据加载 ---------------- */
 async function getJSON(url, opt) {
