@@ -1172,7 +1172,10 @@ async function sendChat(payload) {
     }
     S.retry = null;
     if (channel === 'online') clearSysBubbles();
-    pushHist(channel, 'user', payload.text || '（发来一个文件）', { pov: payload.pov || currentPov() });
+    // 重来不动你那一条（本地没删它），再记一次会出现两条一模一样的话。
+    if (payload.regen !== true) {
+      pushHist(channel, 'user', payload.text || '（发来一个文件）', { pov: payload.pov || currentPov() });
+    }
     if (res.state && channel === 'offline') await applyState(res.state, false);
     pushHist(channel, 'assistant', res.reply || '', { pov: payload.pov || currentPov() });
     // 线上按气泡逐条通知（在 playOnlineReply 里发），这里只处理线下
@@ -1227,8 +1230,8 @@ async function regenerateLast() {
     regen: true,
   };
   if (!payload.text) { toast('上一条消息是空的，无法重来'); return; }
-  // 先在本地摘掉旧的一组；服务端只把它从上下文里暂存，成功才真正替换，失败会原样放回。
-  arr.splice(u, arr.length - u);
+  // 只摘掉旧回复，你自己那条要继续留在屏幕上（以前连你也一起摘掉，看起来就像被吞了）。
+  arr.splice(u + 1, arr.length - (u + 1));
   if (channel === 'online') renderOnlineHistory(arr); else showLastLine(arr);
   if ($('#drawer').classList.contains('open') && (S.histView || 'offline') === channel) paintHistView(false);
   updateRetryBtn();
@@ -1498,10 +1501,15 @@ function setMode(m) {
   }
 }
 
-function addBubble(who, text, kind) {
+function addBubble(who, text, kind, meta) {
   const body = $('#lineBody');
   const row = document.createElement('div');
   row.className = 'brow ' + who;
+  if (meta && Number.isInteger(meta.hi)) {
+    row.dataset.hi = String(meta.hi);
+    if (meta.raw) row.dataset.raw = meta.raw;
+    row.dataset.kind = meta.kind || 'line';
+  }
   if (who === 'him') {
     const av = document.createElement('div');
     av.className = 'bava';
@@ -1523,6 +1531,83 @@ function addBubble(who, text, kind) {
   body.appendChild(row);
   body.scrollTop = body.scrollHeight;
   return row;
+}
+
+/* ---------- 长按气泡：只删选中的这一条（对方的多句里删一句，自己的删一整条） ---------- */
+let delTarget = null, lpTimer = null, lpStart = null;
+
+function openDelSheet(row) {
+  delTarget = row;
+  document.querySelectorAll('#lineBody .brow.sel').forEach((n) => n.classList.remove('sel'));
+  row.classList.add('sel');
+  const raw = (row.dataset.raw || row.textContent || '').trim();
+  $('#dsText').textContent = raw.length > 28 ? raw.slice(0, 28) + '…' : raw;
+  const sheet = $('#delSheet');
+  const comp = document.querySelector('.line-composer');
+  if (comp) {
+    const sc = parseFloat(getComputedStyle(stage).getPropertyValue('--scale')) || 1;
+    const gap = (stage.getBoundingClientRect().bottom - comp.getBoundingClientRect().top) / sc;
+    sheet.style.bottom = Math.round(gap + 10) + 'px';
+  }
+  sheet.classList.add('on');
+}
+
+function closeDelSheet() {
+  if (delTarget) delTarget.classList.remove('sel');
+  delTarget = null;
+  $('#delSheet').classList.remove('on');
+}
+
+async function deleteOneBubble(row) {
+  if (S.busy) { toast('等这一轮回复完再删'); return; }
+  const hi = Number(row.dataset.hi);
+  const kind = row.dataset.kind || 'line';
+  const raw = String(row.dataset.raw || '');
+  if (!Number.isInteger(hi) || hi < 0) { toast('这条找不到出处，删不掉'); return; }
+  const payload = kind === 'record'
+    ? { channel: 'online', index: hi, count: 1 }
+    : { channel: 'online', index: hi, line: 0, text: raw };
+  try {
+    const r = await getJSON('/api/history/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!r.ok) { toast(r.error || '删不掉这一条'); return; }
+    S.histOnline = r.history || [];
+    renderOnlineHistory(S.histOnline);
+    updateRetryBtn();
+    if ($('#drawer').classList.contains('open') && (S.histView || 'offline') === 'online') paintHistView(false);
+  } catch (e) {
+    toast('删除失败：' + e.message);
+  }
+}
+
+function bindLongPress() {
+  const body = $('#lineBody');
+  if (!body || body.dataset.lp) return;
+  body.dataset.lp = '1';
+  body.addEventListener('pointerdown', (e) => {
+    const row = e.target && e.target.closest ? e.target.closest('.brow') : null;
+    if (!row || !row.dataset.hi || row.classList.contains('sys')) return;
+    lpStart = { x: e.clientX, y: e.clientY };
+    clearTimeout(lpTimer);
+    lpTimer = setTimeout(() => {
+      if (navigator.vibrate) { try { navigator.vibrate(12); } catch (_) {} }
+      openDelSheet(row);
+    }, 460);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => {
+    body.addEventListener(t, () => { clearTimeout(lpTimer); lpStart = null; });
+  });
+  body.addEventListener('pointermove', (e) => {
+    if (!lpStart) return;
+    if (Math.abs(e.clientX - lpStart.x) > 12 || Math.abs(e.clientY - lpStart.y) > 12) {
+      clearTimeout(lpTimer);
+      lpStart = null;
+    }
+  });
+  body.addEventListener('contextmenu', (e) => { e.preventDefault(); });
 }
 
 function sysBubble(text) {
@@ -1567,7 +1652,7 @@ async function playOnlineReply(reply) {
   for (const ln of lines) {
     const t = onlineText(ln);
     if (!t) continue;
-    addBubble('him', t, 'say');
+    addBubble('him', t, 'say', { hi: (S.histOnline || []).length - 1, raw: ln, kind: 'line' });
     shown += 1;
     notices.push({ t, tag: 'birdcage-bubble-' + turn + '-' + shown });
     await new Promise((r) => setTimeout(r, 420));
@@ -1584,10 +1669,16 @@ function renderOnlineHistory(hist) {
   const body = $('#lineBody');
   body.innerHTML = '';
   typingRow = null;
-  hist.forEach((m) => {
-    if (m.role === 'user') addBubble('me', m.content);
-    else String(m.content).split('\n').map((s) => s.trim()).filter(Boolean)
-      .forEach((ln) => { const t = onlineText(ln); if (t) addBubble('him', t, 'say'); });
+  hist.forEach((m, i) => {
+    if (m.role === 'user') {
+      addBubble('me', m.content, '', { hi: i, raw: String(m.content || ''), kind: 'record' });
+    } else {
+      String(m.content).split('\n').map((s) => s.trim()).filter(Boolean)
+        .forEach((ln) => {
+          const t = onlineText(ln);
+          if (t) addBubble('him', t, 'say', { hi: i, raw: ln, kind: 'line' });
+        });
+    }
   });
   body.scrollTop = body.scrollHeight;
 }
@@ -1607,6 +1698,14 @@ $('#lineSend').onclick = () => {
   enqueue();
 };
 $('#linePlus').onclick = () => $('#file').click();
+bindLongPress();
+$('#dsCancel').onclick = () => closeDelSheet();
+$('#dsDel').onclick = async () => {
+  const row = delTarget;
+  closeDelSheet();
+  if (row) await deleteOneBubble(row);
+};
+$('#lineBody').addEventListener('scroll', () => { if (delTarget) closeDelSheet(); }, { passive: true });
 $('#lineInput').addEventListener('input', updateRetryBtn);
 $('#lineHint').onclick = () => flushQueue();
 $('#lineInput').addEventListener('keydown', (e) => {

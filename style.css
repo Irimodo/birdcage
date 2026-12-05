@@ -744,6 +744,29 @@ body.timeline-e .sprite { height: 75% !important; background-size: auto 100% !im
 }
 .line-hint.on { height: 22px; line-height: 22px; }
 
+/* 长按气泡弹出的「删掉这一条」确认条 */
+.del-sheet {
+  position: absolute; left: 10px; right: 10px; bottom: 72px; z-index: 6;
+  display: none; align-items: center; gap: 8px;
+  padding: 8px 10px; border-radius: 12px;
+  background: rgba(24,21,18,.96);
+  border: 1px solid rgba(200,169,122,.28);
+  color: #ece3d4; font-size: 12px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.28);
+}
+.del-sheet.on { display: flex; }
+.ds-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .86; }
+.ds-btns { display: flex; gap: 6px; flex: none; }
+.ds-cancel, .ds-del {
+  font: inherit; font-size: 12px; padding: 5px 11px; border-radius: 8px; cursor: pointer;
+  border: 1px solid rgba(200,169,122,.34); background: transparent; color: #ece3d4;
+}
+.ds-del { background: #a2453b; border-color: #a2453b; color: #fff; }
+.brow.sel .bubble { outline: 2px solid rgba(200,169,122,.75); outline-offset: 2px; }
+.bubble { -webkit-touch-callout: none; }
+body.touch .del-sheet { font-size: 15px; padding: 10px 12px; }
+body.touch .ds-cancel, body.touch .ds-del { font-size: 15px; padding: 8px 16px; }
+
 /* ================= 手机版适配（iOS/安卓浏览器 + 加到主屏幕） ================= */
 /* 舞台仍是 816×624 的等比缩放；这里只是把「单位」里的字号/控件放大，
    这样在手机上缩放后实际看上去才够大。 */
