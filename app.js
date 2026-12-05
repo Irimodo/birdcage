@@ -104,6 +104,30 @@ function ambient(src) {
 window.addEventListener('resize', fitStage);
 window.addEventListener('orientationchange', () => setTimeout(fitStage, 260));
 
+/* 手机键盘弹起时，键盘会盖住屏幕下面一截。量出被盖住的高度，
+   把输入行整体抬上去，聊天区也多留出这么多，最后一句就不会被挡住。 */
+function syncKeyboard() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const s = parseFloat(getComputedStyle(stage).getPropertyValue('--scale')) || 1;
+  const covered = Math.max(0, window.innerHeight - vv.height - vv.top);
+  const k = Math.round(covered / s);
+  stage.style.setProperty('--kbd', (k > 8 ? k : 0) + 'px');
+  const body = $('#lineBody');
+  if (body && k > 8) body.scrollTop = body.scrollHeight;
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncKeyboard);
+  window.visualViewport.addEventListener('scroll', syncKeyboard);
+}
+window.addEventListener('resize', syncKeyboard);
+document.addEventListener('focusin', (e) => {
+  if (e.target && e.target.id === 'lineInput') setTimeout(syncKeyboard, 60);
+});
+document.addEventListener('focusout', (e) => {
+  if (e.target && e.target.id === 'lineInput') setTimeout(syncKeyboard, 220);
+});
+
 
 /* ---------------- 数据加载 ---------------- */
 async function getJSON(url, opt) {
