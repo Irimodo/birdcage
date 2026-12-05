@@ -16,6 +16,10 @@ html, body {
   margin: 0;
   height: 100%;
   overflow: hidden;
+  /* iOS 弹键盘时会把整个页面往上顶，露出一块黑；钉住不让它滚 */
+  position: fixed;
+  left: 0; right: 0; top: 0; bottom: 0;
+  overscroll-behavior: none;
   background: #0a0908;
   color: var(--text);
   font-family: "Yu Mincho", "YuMincho", "Noto Serif JP", "Songti SC", "SimSun", serif;
