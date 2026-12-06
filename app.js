@@ -1709,6 +1709,7 @@ $('#lineSend').onclick = () => {
   enqueue();
 };
 $('#linePlus').onclick = () => $('#file').click();
+$('#lineMenu').onclick = () => openPanel();   // 线上模式右上角 ☰ = 设置
 bindLongPress();
 $('#dsCancel').onclick = () => closeDelSheet();
 $('#dsDel').onclick = async () => {
