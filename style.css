@@ -436,6 +436,13 @@ body.timeline-e .sprite { height: 75% !important; background-size: auto 100% !im
   line-height: 1.6; padding: 8px 10px; outline: none;
 }
 
+/* 画中画保活用的黑屏视频：留在 DOM 里但看不见，PiP 小窗里就是纯黑 */
+.pip-keep {
+  position: absolute; left: -4px; top: -4px;
+  width: 2px; height: 2px; opacity: 0;
+  pointer-events: none; z-index: -1;
+}
+
 /* ---------- 设置面板 ---------- */
 .panel {
   position: absolute; top: 0; right: -400px; bottom: 0;
