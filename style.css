@@ -443,6 +443,16 @@ body.timeline-e .sprite { height: 75% !important; background-size: auto 100% !im
   pointer-events: none; z-index: -1;
 }
 
+/* 保活方式：三选一的小按钮 */
+.seg { display: flex; gap: 8px; flex-wrap: wrap; }
+.seg-btn {
+  font: inherit; font-size: 14px; padding: 7px 12px; cursor: pointer;
+  color: var(--text, #ece3d4); background: transparent;
+  border: 1px solid rgba(200,169,122,.34); border-radius: 4px;
+}
+.seg-btn.on { border-color: var(--gold, #c8a97a); color: #14120f; background: var(--gold, #c8a97a); }
+body.touch .seg-btn { font-size: 19px; padding: 9px 14px; }
+
 /* ---------- 设置面板 ---------- */
 .panel {
   position: absolute; top: 0; right: -400px; bottom: 0;

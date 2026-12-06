@@ -2306,6 +2306,12 @@ $('#btnMute').onclick = () => {
    这样浏览器不会把后台页面当成“无声页”冻结。 */
 function syncKeepAlive() {
   if (!keepAlive) return;
+  const mode = kaMode();
+  const wantAudio = mode === 'audio' || (mode === 'pip' && !pipActive());
+  if (!wantAudio) {
+    if (!keepAlive.paused) { try { keepAlive.pause(); } catch (e) { /* 忽略 */ } }
+    return;
+  }
   keepAlive.muted = false;
   keepAlive.volume = 1; // 文件本身是次声波，听不见，但音频管线有信号
   if (keepAlive.paused) {
@@ -2326,12 +2332,25 @@ audio.addEventListener('playing', syncKeepAlive);
 audio.addEventListener('pause', syncKeepAlive);
 keepAlive.addEventListener('pause', () => setTimeout(syncKeepAlive, 0));
 
-/* ---------------- 画中画保活：一个纯黑小窗，让后台页面不被系统冻住 ---------------- */
-const PIP_KEY = 'birdcage_pip_keep';
+/* ---------------- 保活方式：音频 / 画中画 / 关闭（三选一，不同时跑） ---------------- */
+const KA_KEY = 'birdcage_keepalive_mode';       // 'audio' | 'pip' | 'off'
+const PIP_KEY = 'birdcage_pip_keep';            // 旧版开关，读到就迁移成 pip
 const pipVideo = $('#pipKeep');
 
-function pipWanted() { try { return localStorage.getItem(PIP_KEY) === '1'; } catch (e) { return false; } }
-function setPipWanted(on) { try { localStorage.setItem(PIP_KEY, on ? '1' : '0'); } catch (e) { /* 忽略 */ } }
+function kaMode() {
+  try {
+    const m = localStorage.getItem(KA_KEY);
+    if (m === 'pip' || m === 'off' || m === 'audio') return m;
+    if (localStorage.getItem(PIP_KEY) === '1') return 'pip';
+  } catch (e) { /* 忽略 */ }
+  return 'audio';
+}
+function setKaMode(m) {
+  try {
+    localStorage.setItem(KA_KEY, m);
+    localStorage.removeItem(PIP_KEY);
+  } catch (e) { /* 忽略 */ }
+}
 
 function pipActive() {
   if (!pipVideo) return false;
@@ -2346,22 +2365,32 @@ function pipSupported() {
   }
   return false;
 }
+
+/* iOS 只给“带音轨的视频”开画中画，所以黑屏视频里塞了一条静音音轨。
+   万一 muted 也被拦，就退一步用 volume=0 再试一次。 */
 async function enterPip() {
   if (!pipVideo) return false;
-  try { pipVideo.muted = true; pipVideo.loop = true; await pipVideo.play(); } catch (e) { /* 忽略 */ }
-  try {
-    if (pipActive()) return true;
-    if (typeof pipVideo.requestPictureInPicture === 'function') {
-      await pipVideo.requestPictureInPicture();
-      return true;
-    }
-    if (typeof pipVideo.webkitSetPresentationMode === 'function') {
-      pipVideo.webkitSetPresentationMode('picture-in-picture');
-      return true;
-    }
-  } catch (e) { return false; }
-  return false;
+  const tryOnce = async (mute) => {
+    try { pipVideo.muted = mute; pipVideo.volume = 1; pipVideo.loop = true; await pipVideo.play(); } catch (e) { /* 忽略 */ }
+    try {
+      if (pipActive()) return true;
+      if (typeof pipVideo.requestPictureInPicture === 'function') {
+        await pipVideo.requestPictureInPicture();
+        return true;
+      }
+      if (typeof pipVideo.webkitSetPresentationMode === 'function') {
+        pipVideo.webkitSetPresentationMode('picture-in-picture');
+        await new Promise((r) => setTimeout(r, 350));
+        return pipActive();
+      }
+    } catch (e) { return false; }
+    return pipActive();
+  };
+  if (await tryOnce(true)) return true;
+  try { pipVideo.muted = false; pipVideo.volume = 0; } catch (e) { /* 忽略 */ }
+  return await tryOnce(false);
 }
+
 async function exitPip() {
   try {
     if (document.pictureInPictureElement === pipVideo && document.exitPictureInPicture) {
@@ -2372,56 +2401,67 @@ async function exitPip() {
   } catch (e) { /* 忽略 */ }
   if (pipVideo) { try { pipVideo.pause(); } catch (e) { /* 忽略 */ } }
 }
-function updatePipUI() {
-  const btn = $('#btnPip'), out = $('#pipOut');
-  if (!btn || !out) return;
-  if (!pipSupported()) {
-    btn.textContent = '画中画不可用';
-    btn.disabled = true;
-    out.textContent = '这个浏览器不支持画中画；音频保活照旧在跑。';
-    return;
-  }
-  btn.disabled = false;
-  if (pipActive()) {
-    btn.textContent = '画中画保活：已开启';
-    out.textContent = '黑屏小窗开着，切后台、锁屏都能继续跑。关掉小窗就等于停用。';
-  } else if (pipWanted()) {
-    btn.textContent = '画中画保活：已断开，点一下重启';
-    out.textContent = '小窗被关掉了，点一下重新开；不然只剩音频保活。';
+
+function updateKaUI() {
+  const seg = $('#kaSeg'), out = $('#pipOut');
+  if (!seg || !out) return;
+  const mode = kaMode();
+  seg.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+  if (mode === 'pip') {
+    if (!pipSupported()) {
+      out.textContent = '这台浏览器不支持画中画，先退回音频保活。';
+    } else if (pipActive()) {
+      out.textContent = '画中画小窗开着，切后台、锁屏都能继续跑；关掉小窗就停用。';
+    } else {
+      out.textContent = '画中画还没真正开起来，暂时由音频顶着；点一下「画中画保活」再试。';
+    }
+  } else if (mode === 'off') {
+    out.textContent = '保活已关：切到后台久了，页面可能被系统冻住，回复会停。';
   } else {
-    btn.textContent = '开启画中画保活';
-    out.textContent = '会开一个黑屏小窗，切到后台后靠它让页面继续跑，回复照常生成。';
+    out.textContent = '音频保活中：最省电，切后台能撑住大多数情况。';
   }
 }
-if ($('#btnPip')) {
-  $('#btnPip').onclick = async () => {
-    if (pipActive()) {
-      setPipWanted(false);
-      await exitPip();
-      updatePipUI();
-      return;
-    }
-    if (!pipSupported()) { updatePipUI(); return; }
-    setPipWanted(true);
-    const ok = await enterPip();
-    updatePipUI();
-    if (!ok) { setPipWanted(false); updatePipUI(); toast('画中画没打开，稍后再点一次试试'); }
-  };
+
+function applyKaMode(m) {
+  const mode = m === 'pip' || m === 'off' ? m : 'audio';
+  setKaMode(mode);
+  updateKaUI();
+  if (mode === 'pip') {
+    if (!pipSupported()) { toast('这台浏览器不支持画中画，先用音频保活'); setKaMode('audio'); updateKaUI(); syncKeepAlive(); return; }
+    syncKeepAlive();   // 先让音频顶着，画中画真开起来后会自动把它停掉
+    enterPip().then((ok) => {
+      updateKaUI();
+      syncKeepAlive();
+      if (!ok) toast('画中画没开成，暂时还是音频保活');
+    });
+    return;
+  }
+  exitPip();
+  syncKeepAlive();
+}
+
+if ($('#kaSeg')) {
+  $('#kaSeg').querySelectorAll('.seg-btn').forEach((b) => {
+    b.onclick = () => applyKaMode(b.dataset.mode);
+  });
 }
 if (pipVideo) {
   ['leavepictureinpicture', 'webkitpresentationmodechanged', 'pause', 'playing']
-    .forEach((ev) => pipVideo.addEventListener(ev, () => setTimeout(updatePipUI, 30)));
-  // 小窗被关掉后把黑屏视频停掉，别在后台空转耗电
+    .forEach((ev) => pipVideo.addEventListener(ev, () => setTimeout(() => { updateKaUI(); syncKeepAlive(); }, 30)));
   pipVideo.addEventListener('leavepictureinpicture', () => {
-    setTimeout(() => { if (!pipActive()) { try { pipVideo.pause(); } catch (e) { /* 忽略 */ } } }, 200);
+    setTimeout(() => {
+      if (!pipActive()) {
+        try { pipVideo.pause(); } catch (e) { /* 忽略 */ }
+        syncKeepAlive();   // 小窗关了 → 画中画模式自动退回音频顶着
+      }
+    }, 200);
   });
   document.addEventListener('visibilitychange', () => {
-    updatePipUI();
-    // 切到后台时补一次尝试：Chrome 桌面端同一页面授权过就能再进去，iOS 大多要用户点一下
-    if (document.hidden && pipWanted() && !pipActive()) enterPip();
+    updateKaUI();
+    if (document.hidden && kaMode() === 'pip' && !pipActive()) enterPip().then(updateKaUI);
   });
 }
-updatePipUI();
+updateKaUI();
 
 /* ---------------- 回复通知（PWA） ---------------- */
 const NOTIFY_KEY = 'birdcage_notify_reply';
