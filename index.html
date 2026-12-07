@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
 <link rel="icon" href="icon-192.png?v=22">
-<link rel="stylesheet" href="style.css?v=47">
+<link rel="stylesheet" href="style.css?v=48">
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
@@ -234,6 +234,18 @@
           <input type="number" id="fDelay" min="0" max="60" step="1">
           <div class="hint">你打一句、再打一句，等这么多秒没新消息，他才一起回。填 0 就是发一条回一条。默认 8。</div>
         </div>
+        <div class="field">
+          <label>请求失败自动重试 <span class="mini">次</span></label>
+          <select id="fRetry">
+            <option value="0">不自动重试（失败就等你点）</option>
+            <option value="1">1 次</option>
+            <option value="2">2 次</option>
+            <option value="3">3 次</option>
+            <option value="4">4 次</option>
+            <option value="5">5 次</option>
+          </select>
+          <div class="hint">填 1：失败后自己再发一次，还失败才让你点「重试」。填 2：失败→自己重试→再失败→再重试一次，仍然失败才交给你。默认 0。</div>
+        </div>
       </div>
 
       <div class="group">
@@ -362,6 +374,6 @@
 
 <script src="pure-data.js?v=39"></script>
 <script src="engine.js?v=48"></script>
-<script src="app.js?v=58"></script>
+<script src="app.js?v=59"></script>
 </body>
 </html>

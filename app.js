@@ -1134,6 +1134,12 @@ function updateRetryBtn() {
   s.textContent = usable ? (S.retry ? '重试' : '重来') : '送信';
 }
 
+/* 自动重试次数：0 = 不重试，失败就等你点；N = 失败后自己再发 N 次 */
+function autoRetryLimit() {
+  const n = Number((S.cfg && S.cfg.ui ? S.cfg.ui.auto_retry : 0) || 0);
+  return Math.max(0, Math.min(5, n));
+}
+
 async function sendChat(payload) {
   const channel = payload.channel || S.mode;
   if (S.waitFn) S.waitFn();          // 手动模式卡在等点击时，新消息直接放行
@@ -1144,34 +1150,63 @@ async function sendChat(payload) {
   if (channel === 'online') typingBubble(true);
   updateRetryBtn();
 
+  const limit = autoRetryLimit();
+  let tried = 0;          // 已经自动重试了几次
+  let res = null;
+
   try {
-    const res = await getJSON('/api/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: payload.text, attach_note: payload.notes, channel, pov: payload.pov || currentPov(), regen: payload.regen === true }),
-    });
+    while (true) {
+      res = null;
+      try {
+        res = await getJSON('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: payload.text, attach_note: payload.notes, channel, pov: payload.pov || currentPov(), regen: payload.regen === true }),
+        });
+      } catch (e) {
+        res = { ok: false, error: e.message || String(e) };
+      }
+      if (res && res.ok) break;
+      // 接口没填这种是配置问题，重发一百次也不会好，直接交给你
+      if (res && res.need_key) break;
+      if (tried >= limit) break;
+      tried += 1;
+      const left = limit - tried;
+      toast('请求失败，自动重试 ' + tried + '/' + limit + (left ? '…' : '（这是最后一次）'));
+      if (channel === 'online') {
+        clearSysBubbles();
+        typingBubble(true);
+        sysBubble('网络开了会儿小差，正在自动重试（' + tried + '/' + limit + '）');
+      }
+      await new Promise((r) => setTimeout(r, 800 * tried));
+    }
+
     typingBubble(false);
-    if (!res.ok) {
+    if (!res || !res.ok) {
+      if (channel === 'online') clearSysBubbles();
       if (payload.regen) await refreshAfterRegen(channel);
       S.retry = payload;              // 留着，点「重试」原样再发一次
       updateRetryBtn();
-      if (res.need_key) {
+      const tail = tried ? '（已自动重试 ' + tried + ' 次）' : '';
+      if (res && res.need_key) {
         toast('接口还没填。右上角「设置」→ 填 Base URL / Key / 模型名');
         if (channel === 'online') sysBubble('接口还没接上 · 去设置里填 Base URL / Key / 模型名');
         else { setSpeaker(''); await typeText('（接口还没接上。去设置里填 Base URL / Key / 模型名，我才能开口。）', 'inner'); }
       } else {
-        const raw = res.error || '出错了';
-        const plain = /10061|10060|actively refused|Connection|timed out|timeout/i.test(raw)
+        const raw = (res && res.error) || '出错了';
+        let plain = /10061|10060|actively refused|Connection|timed out|timeout/i.test(raw)
           ? '连不上接口（检查 Base URL / 网络 / 代理）'
-          : raw;
-        toast(plain + '　·点「重试」再发一次');
-        if (channel === 'online') sysBubble(plain + ' · 点「重试」再发一次');
-        else { setSpeaker(''); await typeText('（' + plain + '）', 'inner'); }
+          : String(raw).replace(/\s+/g, ' ').trim();
+        if (plain.length > 70) plain = plain.slice(0, 70) + '…';
+        toast(plain + tail + '　·点「重试」再发一次');
+        if (channel === 'online') sysBubble(plain + tail + ' · 点「重试」再发一次');
+        else { setSpeaker(''); await typeText('（' + plain + tail + '）', 'inner'); }
       }
       return;
     }
-    S.retry = null;
+
     if (channel === 'online') clearSysBubbles();
+    S.retry = null;
     // 重来不动你那一条（本地没删它），再记一次会出现两条一模一样的话。
     if (payload.regen !== true) {
       pushHist(channel, 'user', payload.text || '（发来一个文件）', { pov: payload.pov || currentPov() });
@@ -1985,6 +2020,7 @@ function fillPanel() {
   $('#fSpeed').value = c.ui.typing_speed ?? 30;
   $('#fFont').value = c.ui.font_size ?? 24;
   $('#fDelay').value = c.ui.multi_send_delay ?? 8;
+  if ($('#fRetry')) $('#fRetry').value = String(Math.max(0, Math.min(5, Number(c.ui.auto_retry ?? 0) || 0)));
   $('#fAuto').value = String(Number(c.ui.autoplay === undefined ? 1 : c.ui.autoplay));
   $('#fBg').value = c.ui.background || 'bg_010';
   $('#fFace').value = c.ui.expression || 'normal';
@@ -2136,6 +2172,7 @@ $('#btnSave').onclick = async () => {
         font_size: Number($('#fFont').value),
         multi_send_delay: Math.max(0, Number($('#fDelay').value) || 0),
         autoplay: Number($('#fAuto').value) === 0 ? 0 : 1,
+        auto_retry: Math.max(0, Math.min(5, Number($('#fRetry').value) || 0)),
       },
       prompt: {
         history_turns: Math.max(2, Number($('#fHist').value) || 12),

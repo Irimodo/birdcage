@@ -19,7 +19,7 @@ const DEFAULT_CONFIG = {
   ui: {
     background: 'bg_010', expression: 'normal', dist: 'far', outfit: 'uniform',
     bgm: 'bgm_01', bgm_volume: 0.6, typing_speed: 30, font_size: 24,
-    multi_send_delay: 8, autoplay: 1,
+    multi_send_delay: 8, autoplay: 1, auto_retry: 0,
   },
   timeline: 'A',
   timeline_custom: '',
