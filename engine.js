@@ -23,7 +23,7 @@ const DEFAULT_CONFIG = {
   },
   timeline: 'A',
   timeline_custom: '',
-  prompt: { max_chars: 60000, history_turns: 12, memory_top_n: 12, summary_every: 30 },
+  prompt: { max_chars: 90000, history_turns: 12, memory_top_n: 12, summary_every: 30 },
   features: { web_search: false, attachments: true },
 };
 
@@ -214,10 +214,11 @@ async function ensureInit() {
       if (cfg.features) cfg.features.web_search = false;
       writeRaw(CFG_KEY, cfg);
     } else {
-      // 旧版默认 34000 是全包预算，被人设占满导致历史清零；老存档顺手抬到 60000。
+      // 旧版默认 34000 是全包预算，被人设占满导致历史清零；剧情总纲换成原文对白后更长，
+      // 统一把老存档的 34000 / 60000 抬到 90000，保证历史仍保留满额。
       const cur = readRaw(CFG_KEY, null) || {};
-      if (cur.prompt && Number(cur.prompt.max_chars) === 34000) {
-        cur.prompt.max_chars = 60000;
+      if (cur.prompt && [34000, 60000].indexOf(Number(cur.prompt.max_chars)) >= 0) {
+        cur.prompt.max_chars = 90000;
         writeRaw(CFG_KEY, cur);
       }
     }
@@ -593,6 +594,23 @@ function readPersona(key) {
   const f = PERSONA_FILES[key] || '';
   return (FS.personas && FS.personas[f]) || '';
 }
+/* 剧情总纲按时间锚点分章注入：<!--@CHn--> 标记的章节，只在对应锚点才拼进提示词，
+   免得把还没发生的事（绑架、枪伤、同居）提前塞给模型。 */
+const STORY_ALLOW = { '1': 'ABCE', '2': 'ABCD', '3': 'ABCD', '4': 'ABC', '5': 'ABC', '6': 'BC', '7': 'C' };
+function readStory(cfg) {
+  const raw = readPersona('story');
+  if (!raw || raw.indexOf('<!--@') < 0) return raw;
+  const tl = (String((cfg && cfg.timeline) || 'A').toUpperCase().slice(0, 1)) || 'A';
+  const segs = raw.split(/<!--@(CH\d|APPENDIX)-->/);
+  let out = segs[0] || '';
+  for (let i = 1; i < segs.length; i += 2) {
+    const key = segs[i], body = segs[i + 1] || '';
+    if (key === 'APPENDIX') { out += body; continue; }
+    const allow = STORY_ALLOW[key.slice(2)] || 'ABCDE';
+    if (allow.indexOf(tl) >= 0) out += body;
+  }
+  return out.replace(/<!--@[^>]*-->/g, '').trim();
+}
 /* 两条线互通：只当作「已经发生过的回忆」，压成几句内容摘要；
    不给聊天记录那种一行一条的格式，避免模型把另一条线当成正在发生的事。 */
 function speechOnly(t, role) {
@@ -650,7 +668,7 @@ function buildSystemBlocks(cfg, channel, pov) {
     TURN_LOCK,
     (channel === 'online' ? ONLINE_LOCK : ''),
     (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)), readPersona('persona'), scene, timelineText(cfg), ALIAS_RULE, relationRules(cfg), readPersona('user'), memText, crossText,
-    manifestDigest(cfg), readPersona('story'), (FS.rules && FS.rules.format) || '', CAST_RULE,
+    manifestDigest(cfg), readStory(cfg), (FS.rules && FS.rules.format) || '', CAST_RULE,
     channel === 'online' ? '' : NARRATION_RULE,
   ];
   if (channel === 'online') blocks.push((FS.rules && FS.rules.online) || '');  if (channel !== 'online') {
