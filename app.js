@@ -2394,20 +2394,28 @@ function pipActive() {
   if (document.pictureInPictureElement === pipVideo) return true;
   return pipVideo.webkitPresentationMode === 'picture-in-picture';
 }
-/* iPhone（不是 iPad）的 Safari 不把画中画接口开放给网页：
-   requestPictureInPicture 没有，webkitSetPresentationMode 调用也只会抛错，
-   只有系统播放器全屏播放视频时才有小窗。所以这里直接判为不支持，别再假装能开。 */
+/* iPhone 的 Safari 其实是能给网页开画中画（iOS 15 起），用的是 webkitSetPresentationMode；
+   但「添加到主屏幕」的独立模式（display: standalone / navigator.standalone）里，
+   WebKit 不把这个能力放出来，连视频自带的小窗按钮都不显示（WebKit bug 303885）。
+   所以只拦独立模式，Safari 标签页里照常尝试。 */
 function isIPhone() {
   return /iPhone|iPod/i.test(navigator.userAgent || '');
 }
+function isStandaloneApp() {
+  try {
+    if (navigator.standalone === true) return true;
+    return matchMedia('(display-mode: standalone)').matches ||
+           matchMedia('(display-mode: fullscreen)').matches;
+  } catch (e) { return false; }
+}
 function pipUnsupportedReason() {
   if (!pipVideo) return 'no-video';
-  if (isIPhone()) return 'iphone';
+  if (isIPhone() && isStandaloneApp()) return 'standalone';
   return '';
 }
 function pipSupported() {
   if (!pipVideo) return false;
-  if (isIPhone()) return false;
+  if (isIPhone() && isStandaloneApp()) return false;
   if (typeof pipVideo.requestPictureInPicture === 'function' && document.pictureInPictureEnabled) return true;
   if (typeof pipVideo.webkitSupportsPresentationMode === 'function') {
     try { return pipVideo.webkitSupportsPresentationMode('picture-in-picture'); } catch (e) { return false; }
@@ -2460,8 +2468,11 @@ function updateKaUI() {
   seg.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
   if (mode === 'pip') {
     if (!pipSupported()) {
-      out.textContent = pipUnsupportedReason() === 'iphone'
-        ? 'iPhone 的 Safari 不给网页开画中画（只有系统播放器全屏时才有小窗），这里用音频保活。'
+      var why = pipUnsupportedReason();
+      out.textContent = why === 'standalone'
+        ? 'iPhone 从桌面图标进来（独立模式）开不了画中画，苹果没给这种模式开放这个能力；想用画中画就在 Safari 里打开网址，这里先退回音频保活。'
+        : why === 'iphone'
+        ? '这台 iPhone 的浏览器没开放画中画，先用音频保活。'
         : '这台浏览器不支持画中画，先退回音频保活。';
     } else if (pipActive()) {
       out.textContent = '画中画小窗开着，切后台、锁屏都能继续跑；关掉小窗就停用。';
@@ -2481,8 +2492,8 @@ function applyKaMode(m) {
   updateKaUI();
   if (mode === 'pip') {
     if (!pipSupported()) {
-      toast(pipUnsupportedReason() === 'iphone'
-        ? 'iPhone 没法给网页开画中画，只能用音频保活'
+      toast(pipUnsupportedReason() === 'standalone'
+        ? '桌面图标模式开不了画中画，改用 Safari 打开网址；这里先音频保活'
         : '这台浏览器不支持画中画，先用音频保活');
       setKaMode('audio'); updateKaUI(); syncKeepAlive();
       return;
