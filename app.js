@@ -2394,8 +2394,20 @@ function pipActive() {
   if (document.pictureInPictureElement === pipVideo) return true;
   return pipVideo.webkitPresentationMode === 'picture-in-picture';
 }
+/* iPhone（不是 iPad）的 Safari 不把画中画接口开放给网页：
+   requestPictureInPicture 没有，webkitSetPresentationMode 调用也只会抛错，
+   只有系统播放器全屏播放视频时才有小窗。所以这里直接判为不支持，别再假装能开。 */
+function isIPhone() {
+  return /iPhone|iPod/i.test(navigator.userAgent || '');
+}
+function pipUnsupportedReason() {
+  if (!pipVideo) return 'no-video';
+  if (isIPhone()) return 'iphone';
+  return '';
+}
 function pipSupported() {
   if (!pipVideo) return false;
+  if (isIPhone()) return false;
   if (typeof pipVideo.requestPictureInPicture === 'function' && document.pictureInPictureEnabled) return true;
   if (typeof pipVideo.webkitSupportsPresentationMode === 'function') {
     try { return pipVideo.webkitSupportsPresentationMode('picture-in-picture'); } catch (e) { return false; }
@@ -2405,27 +2417,29 @@ function pipSupported() {
 
 /* iOS 只给“带音轨的视频”开画中画，所以黑屏视频里塞了一条静音音轨。
    万一 muted 也被拦，就退一步用 volume=0 再试一次。 */
+/* 关键：画中画请求必须在点击的同一个任务里发出。
+   之前先 await play() 再请求，用户手势已经被 await 消耗掉，Safari 会直接拒。 */
 async function enterPip() {
-  if (!pipVideo) return false;
-  const tryOnce = async (mute) => {
-    try { pipVideo.muted = mute; pipVideo.volume = 1; pipVideo.loop = true; await pipVideo.play(); } catch (e) { /* 忽略 */ }
+  if (!pipVideo || !pipSupported()) return false;
+  const attempt = (mute) => {
+    try { pipVideo.muted = mute; pipVideo.volume = 1; pipVideo.loop = true; } catch (e) { /* 忽略 */ }
+    const playing = pipVideo.play();          // 不 await，先让视频进入播放态
+    if (playing && playing.catch) playing.catch(() => {});
+    if (pipActive()) return Promise.resolve(true);
     try {
-      if (pipActive()) return true;
       if (typeof pipVideo.requestPictureInPicture === 'function') {
-        await pipVideo.requestPictureInPicture();
-        return true;
+        return pipVideo.requestPictureInPicture().then(() => true, () => false);
       }
       if (typeof pipVideo.webkitSetPresentationMode === 'function') {
         pipVideo.webkitSetPresentationMode('picture-in-picture');
-        await new Promise((r) => setTimeout(r, 350));
-        return pipActive();
+        return new Promise((r) => setTimeout(() => r(pipActive()), 400));
       }
-    } catch (e) { return false; }
-    return pipActive();
+    } catch (e) { return Promise.resolve(false); }
+    return Promise.resolve(pipActive());
   };
-  if (await tryOnce(true)) return true;
-  try { pipVideo.muted = false; pipVideo.volume = 0; } catch (e) { /* 忽略 */ }
-  return await tryOnce(false);
+  if (await attempt(true)) return true;
+  if (await attempt(false)) return true;      // 第二次：不静音、音量为 0
+  return false;
 }
 
 async function exitPip() {
@@ -2446,7 +2460,9 @@ function updateKaUI() {
   seg.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
   if (mode === 'pip') {
     if (!pipSupported()) {
-      out.textContent = '这台浏览器不支持画中画，先退回音频保活。';
+      out.textContent = pipUnsupportedReason() === 'iphone'
+        ? 'iPhone 的 Safari 不给网页开画中画（只有系统播放器全屏时才有小窗），这里用音频保活。'
+        : '这台浏览器不支持画中画，先退回音频保活。';
     } else if (pipActive()) {
       out.textContent = '画中画小窗开着，切后台、锁屏都能继续跑；关掉小窗就停用。';
     } else {
@@ -2464,7 +2480,13 @@ function applyKaMode(m) {
   setKaMode(mode);
   updateKaUI();
   if (mode === 'pip') {
-    if (!pipSupported()) { toast('这台浏览器不支持画中画，先用音频保活'); setKaMode('audio'); updateKaUI(); syncKeepAlive(); return; }
+    if (!pipSupported()) {
+      toast(pipUnsupportedReason() === 'iphone'
+        ? 'iPhone 没法给网页开画中画，只能用音频保活'
+        : '这台浏览器不支持画中画，先用音频保活');
+      setKaMode('audio'); updateKaUI(); syncKeepAlive();
+      return;
+    }
     syncKeepAlive();   // 先让音频顶着，画中画真开起来后会自动把它停掉
     enterPip().then((ok) => {
       updateKaUI();
