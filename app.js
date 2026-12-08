@@ -575,6 +575,18 @@ function parseLine(line) {
   }
   const wrapped = raw.trim().match(/^[「『]([\s\S]*)[」』]$/);
   const scan = wrapped ? wrapped[1] : raw;
+  /* 模型会照原包脚本的样子把名字和表情键漏出来（帳[grin_blush]：「…」）。
+     界面上不该出现这串东西：名字前缀吃掉，表情键拿去换立绘。 */
+  const selfLab = raw.match(/^(?:雅[樂乐]代\s*)?(帳|帐|実雪|实雪)\s*(?:\[([A-Za-z_]+)\])?\s*[：:]\s*/) ||
+                  raw.match(/^(?:雅[樂乐]代\s*)?(帳|帐|実雪|实雪)\s*(?:\[([A-Za-z_]+)\])?\s*(?=[「『])/);
+  if (selfLab) {
+    const me = (selfLab[1] === '実雪' || selfLab[1] === '实雪');
+    const fk = selfLab[2] ? selfLab[2].toLowerCase() : '';
+    const rest = raw.slice(selfLab[0].length).trim();
+    const kind = /^[（(]/.test(rest) ? 'inner' : 'say';
+    return { who: me ? NAME_ME : NAME_HIM, guest: '', face: (fk && FACE_ORDER.indexOf(fk) >= 0) ? fk : null,
+      text: rest, kind: kind };
+  }
   const amb = ambientSpeaker(scan);
   if (amb) {
     const txt = scan.slice(amb.length).trim().replace(/^[「『]/, '').replace(/[」』]$/, '');
@@ -940,7 +952,12 @@ async function playReply(reply) {
       setSpeaker(it.who);
     } else {
       if (S.state.guest) setGuest(S.state.guest, S.guestFace || 'calm');
-      setSpeaker(it.kind === 'say' || it.kind === 'inner' ? NAME_HIM : '');
+      if (it.face) {
+        S.state.expression = it.face;
+        setSprite(it.face);
+        setNear(S.state.dist || 'far', it.face);
+      }
+      setSpeaker(it.who || (it.kind === 'say' || it.kind === 'inner' ? NAME_HIM : ''));
     }
     const cls = it.ambient ? 'env' : (it.kind === 'say' ? 'say' : (it.kind === 'nar' ? 'nar' : 'inner'));
     const long = it.text.length > 55;
@@ -1503,6 +1520,10 @@ function showLastLine(hist) {
     S.state.guest = last.guest;
     S.guestFace = last.face;
     setGuest(last.guest, last.face);
+  } else if (last.face) {
+    S.state.expression = last.face;
+    setSprite(last.face);
+    setNear(S.state.dist || 'far', last.face);
   }
   const el = sayEl();
   const cls = last.ambient ? 'env' : (last.kind === 'say' ? 'say' : (last.kind === 'nar' ? 'nar' : 'inner'));
