@@ -522,6 +522,9 @@ function povRules(pov) {
   return '【当前视角 · 九重実雪（我）的第一人称｜硬规则，优先于角色人设里的视角说明】\n' +
     '旁白里的「我」＝実雪，帳是「他」。不要写「実雪：……」这种第三人称。\n' +
     '这一视角只允许実雪的心理、感官和判断；帳的心理不可见——不要输出帳的括号心声，也不要用旁白直接解释他在想什么。他的情绪只能通过你看见的台词、表情、动作表现。\n' +
+    '【「我」只能有一个】整段回复里的「我」永远是実雪。写帳一律用「他」；出现把帳写成「我」的句子（例如「我想把她留住」「我伸手替她擦掉眼泪」而这几句其实是帳做的），整段作废重写。\n' +
+    '【帳的内心一句都不许有】不写「帳：（……）」，不写「帳心想」「他其实想」「他心里清楚」，也不要把他的心理夹进行白。你看不见他的心里，只能看见他说了什么、脸上什么表情、手怎么动；猜也只能落回这些。\n' +
+    '【括号心声只属于実雪】全角括号里的心声是実雪自己的；帳没有括号心声，他也不在心里替你说话。\n' +
     '用户发来的文字是実雪的动作／台词；不要在回复里替実雪补心理，也不要复述她刚说的话。\n' +
     '同处时画面里可以看见帳的立绘；如果空间关系是分开，则看不到他。';
 }
@@ -850,8 +853,10 @@ function onlineFilter(text) {
 function povFilter(text, pov) {
   if (pov !== 'user') return text;
   const lines = String(text || '').split('\n').map((x) => x.trim()).filter(Boolean)
-    .filter((x) => !/^[（(]/.test(x));
-  return lines.join('\n') || '他沉默了一下。';
+    .filter((x) => !/^[（(]/.test(x))                                   // 裸括号：当成帳的心声，删
+    .filter((x) => !/^(?:雅[樂乐]代\s*)?(?:帳|帐)\s*(?:\[[A-Za-z_]+\])?\s*[：:]?\s*[（(]/.test(x))  // 「帳：（…）」这种带名字的心声，删
+    .filter((x) => !/^(?:帳|帐)[^「『（(:：]{0,6}(心想|心里想|内心)/.test(x));
+  return lines.join('\n') || '他没有开口，只是看着我。';
 }
 function parseMemoLine(s) {
   if (!s || ['-', '无', 'none'].includes(s.trim())) return [];
@@ -1101,7 +1106,7 @@ async function chat(body) {
   let reply = parsed.reply;
   if (channel === 'online') reply = onlineFilter(reply);
   else reply = povFilter(reply, pov);
-  if (!reply) reply = '（……声が、うまく出ない。もう一度、俺の名前を呼んで。）（……声音有点出不来了。再叫一次我的名字。）';
+  if (!reply) reply = '他没有开口，只是看着我。';
   const applied = sanitizeStatePatch(parsed.statePatch);
   if (Object.keys(FS.manifest.guests || {}).length) {
     const spoke = replySpeaksGuest(reply);
