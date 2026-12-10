@@ -416,6 +416,17 @@ body.timeline-e .sprite { height: 75% !important; background-size: auto 100% !im
   color: #7d7263; font-size: 12px; line-height: 1.6;
 }
 .memlog { padding: 12px 20px 18px; }
+/* 日记：顶部一行输入，直接写一条 */
+.diary-add { display: flex; gap: 8px; margin-bottom: 8px; }
+.diary-add input {
+  flex: 1; min-width: 0;
+  background: rgba(255,255,255,.04);
+  border: 1px solid rgba(200,169,122,.28);
+  border-radius: 4px; color: var(--text);
+  font: inherit; font-size: 15px; padding: 7px 10px;
+}
+.diary-add input:focus { outline: none; border-color: rgba(200,169,122,.7); }
+.diary-add .btn { flex: none; }
 .mrow {
   margin: 0 0 12px; padding: 11px 12px 9px;
   border: 1px solid rgba(200,169,122,.18);
@@ -433,6 +444,8 @@ body.timeline-e .sprite { height: 75% !important; background-size: auto 100% !im
 .mrow.dream { border-color: rgba(150,140,196,.28); background: rgba(150,140,196,.05); }
 .mkind.dream { color: #14111c; background: rgba(160,150,205,.85); }
 .mrow.dream .mtext { color: #cfc9de; }
+/* 日记条目：偏暖的金褐，和心理/事件的记忆分开 */
+.mkind.user { background: rgba(214,178,120,.9); }
 .mactions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 7px; }
 .mini-btn.danger { color: #b98d80; border-color: rgba(185,141,128,.4); }
 .mini-btn.danger:hover { color: #e0a596; border-color: rgba(224,165,150,.8); }
@@ -809,13 +822,16 @@ body.touch .ds-cancel, body.touch .ds-del { font-size: 15px; padding: 8px 16px; 
 
 body.touch .topbar {
   height: calc(62px + var(--safe-top-local, 0px));
-  padding: var(--safe-top-local, 0px) 8px 0;
-  gap: clamp(3px, 1vw, 7px);
+  padding: var(--safe-top-local, 0px) 6px 0;
+  gap: clamp(2px, .8vw, 6px);
+  overflow-x: auto;              /* 按钮多了一个也不会把「设置」挤出屏幕 */
+  scrollbar-width: none;
 }
+body.touch .topbar::-webkit-scrollbar { display: none; }
 body.touch .title { font-size: 19px; letter-spacing: .2em; }
 body.touch .tbtn {
-  font-size: clamp(20px, 5.3vw, 25px);
-  padding: 6px clamp(5px, 1.4vw, 9px);
+  font-size: clamp(17px, 4.4vw, 23px);
+  padding: 6px clamp(4px, 1.2vw, 8px);
   border-radius: 6px;
   white-space: nowrap;
   flex: none;

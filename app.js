@@ -787,6 +787,7 @@ async function loadDrawer(ch) {
 function openDrawer() {
   closePanel();
   closeMemory();
+  closeDiary();
   $('#drawer').classList.add('open');
   syncScrim();
   loadDrawer(S.mode === 'online' ? 'online' : 'offline');
@@ -2007,19 +2008,21 @@ $('#btnReset').onclick = async () => {
   toast('已回到默认画面');
 };
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closePanel(); closeDrawer(); closeMemory(); }
+  if (e.key === 'Escape') { closePanel(); closeDrawer(); closeMemory(); closeDiary(); }
 });
 
 /* ---------------- 面板 / 抽屉 ---------------- */
 function syncScrim() {
   const any = $('#panel').classList.contains('open')
     || $('#drawer').classList.contains('open')
-    || $('#memDrawer').classList.contains('open');
+    || $('#memDrawer').classList.contains('open')
+    || ($('#diaryDrawer') && $('#diaryDrawer').classList.contains('open'));
   $('#scrim').classList.toggle('on', any);
 }
 function openPanel() {
   closeDrawer();
   closeMemory();
+  closeDiary();
   fillPanel();
   $('#panel').classList.add('open');
   syncScrim();
@@ -2036,10 +2039,10 @@ $('#btnSettings').onclick = openPanel;
 $('#btnPanelClose').onclick = closePanel;
 $('#btnHistory').onclick = openDrawer;
 $('#drawerClose').onclick = closeDrawer;
-$('#scrim').onclick = () => { closePanel(); closeDrawer(); closeMemory(); };
+$('#scrim').onclick = () => { closePanel(); closeDrawer(); closeMemory(); closeDiary(); };
 
 /* ---------------- 记忆抽屉：看得见、能改、能单条删 ---------------- */
-const MEM_KIND = { fact: '事实', event: '事件', prefer: '偏好', promise: '约定', mood: '心情', dream: '梦里' };
+const MEM_KIND = { fact: '事实', event: '事件', prefer: '偏好', promise: '约定', mood: '心情', dream: '梦里', user: '她' };
 function closeMemory() {
   $('#memDrawer').classList.remove('open');
   syncScrim();
@@ -2047,9 +2050,45 @@ function closeMemory() {
 function openMemory() {
   closePanel();
   closeDrawer();
+  closeDiary();
   $('#memDrawer').classList.add('open');
   syncScrim();
   loadMemory();
+}
+
+/* ---------------- 日记抽屉：只放実雪自己的喜好与信息 ---------------- */
+function closeDiary() {
+  const d = $('#diaryDrawer');
+  if (d) d.classList.remove('open');
+  syncScrim();
+}
+function openDiary() {
+  closePanel();
+  closeDrawer();
+  closeMemory();
+  $('#diaryDrawer').classList.add('open');
+  syncScrim();
+  loadMemory();
+}
+function diaryItems() {
+  return (S.memory || []).filter((x) => x.kind === 'user')
+    .sort((a, b) => String(b.t || '').localeCompare(String(a.t || '')));
+}
+function renderDiary() {
+  const box = $('#diaryLog');
+  if (!box) return;
+  const list = diaryItems();
+  const cnt = $('#diaryCount');
+  if (cnt) cnt.textContent = list.length ? list.length + ' 条' : '';
+  box.innerHTML = '';
+  if (!list.length) {
+    const d = document.createElement('div');
+    d.className = 'hempty';
+    d.textContent = '（还没有记下什么。她聊天里说到自己的喜好，他会自己记；也可以在上面直接写一条。）';
+    box.appendChild(d);
+    return;
+  }
+  list.forEach((it) => box.appendChild(memoryRow(it)));
 }
 async function loadMemory() {
   const box = $('#memLog');
@@ -2058,6 +2097,7 @@ async function loadMemory() {
     const r = await getJSON('/api/memory?t=' + Date.now());
     S.memory = r.memory || [];
     renderMemory();
+    renderDiary();
   } catch (e) {
     box.innerHTML = '<div class="hempty">记忆读取失败</div>';
   } finally {
@@ -2066,7 +2106,9 @@ async function loadMemory() {
 }
 function renderMemory() {
   const box = $('#memLog');
-  const list = (S.memory || []).slice().sort((a, b) => String(b.t || '').localeCompare(String(a.t || '')));
+  // 「关于她」的条目归日记那边，这里只放帳自己的记忆，避免同一件事两处重复。
+  const list = (S.memory || []).filter((x) => x.kind !== 'user')
+    .sort((a, b) => String(b.t || '').localeCompare(String(a.t || '')));
   $('#memCount').textContent = list.length ? list.length + ' 条' : '';
   box.innerHTML = '';
   if (!list.length) {
@@ -2094,6 +2136,7 @@ function memoryRow(it) {
   const isDream = !!(it.dream || it.kind === 'dream');
   kind.textContent = isDream ? '梦里' : (MEM_KIND[it.kind] || '事实');
   if (isDream) { kind.classList.add('dream'); row.classList.add('dream'); }
+  if (it.kind === 'user') kind.classList.add('user');
   const time = document.createElement('span');
   time.className = 'mtime';
   time.textContent = memoryTime(it.t);
@@ -2131,7 +2174,7 @@ function editMemoryRow(it, row) {
   const cancel = document.createElement('button');
   cancel.className = 'mini-btn';
   cancel.textContent = '取消';
-  cancel.onclick = () => renderMemory();
+  cancel.onclick = () => { renderMemory(); renderDiary(); };
   save.onclick = async () => {
     const text = ta.value.trim();
     if (!text) { toast('记忆不能为空'); return; }
@@ -2143,6 +2186,7 @@ function editMemoryRow(it, row) {
     if (!r.ok) { toast(r.error || '保存失败'); save.disabled = false; return; }
     S.memory = r.memory || [];
     renderMemory();
+    renderDiary();
     toast('这条记忆已改好');
   };
   acts.append(save, cancel);
@@ -2158,6 +2202,7 @@ async function removeMemoryItem(it) {
   if (!r.ok) { toast(r.error || '删除失败'); return; }
   S.memory = r.memory || [];
   renderMemory();
+  renderDiary();
   toast('已删掉这条记忆');
 }
 function syncDreamUI() {
@@ -2203,6 +2248,34 @@ if ($('#btnDream')) {
 }
 
 $('#btnMemory').onclick = openMemory;
+if ($('#btnDiary')) $('#btnDiary').onclick = openDiary;
+if ($('#diaryClose')) $('#diaryClose').onclick = closeDiary;
+if ($('#btnDiaryAdd')) {
+  const addDiary = async () => {
+    const inp = $('#diaryInput');
+    const text = (inp.value || '').trim();
+    if (!text) { inp.focus(); return; }
+    $('#btnDiaryAdd').disabled = true;
+    try {
+      const r = await getJSON('/api/memory/add', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      if (!r.ok) { toast(r.error || '没记上'); return; }
+      S.memory = r.memory || [];
+      inp.value = '';
+      renderMemory();
+      renderDiary();
+      toast('已记下');
+    } finally {
+      $('#btnDiaryAdd').disabled = false;
+    }
+  };
+  $('#btnDiaryAdd').onclick = addDiary;
+  $('#diaryInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); addDiary(); }
+  });
+}
 $('#memClose').onclick = closeMemory;
 
 if ($('#btnSumNow')) {

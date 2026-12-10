@@ -353,7 +353,9 @@ function pickMemory(limit) {
   // 记忆是「他记得的事」，喂太少等于失忆。默认从 12 条抬到 24 条，
   // 但仍然是按权重、新的优先排，预算不够时先丢低权重的旧条目。
   const n = Math.max(Number(limit) || 12, 24);
-  return loadMemory().sort((a, b) => (Number(b.weight) || 3) - (Number(a.weight) || 3) || String(b.t || '').localeCompare(String(a.t || ''))).slice(0, n);
+  // 「关于実雪」的条目走单独的日记块，不在这里重复一遍。
+  return loadMemory().filter((x) => x.kind !== 'user')
+    .sort((a, b) => (Number(b.weight) || 3) - (Number(a.weight) || 3) || String(b.t || '').localeCompare(String(a.t || ''))).slice(0, n);
 }
 function updateMemory(mid, text) {
   mid = String(mid || '').trim();
@@ -620,6 +622,13 @@ function povRules(pov) {
     '用户发来的文字是実雪的动作／台词；不要在回复里替実雪补心理，也不要复述她刚说的话。\n' +
     '同处时画面里可以看见帳的立绘；如果空间关系是分开，则看不到他。';
 }
+/* 关于実雪的自动记录：不额外多发一次请求，就让主模型在正常回复里顺手带一行指令。 */
+const USER_NOTE_RULE = `【关于実雪的新信息｜顺手记一笔】
+这一轮如果她提到了关于她自己的、上面【关于実雪】里还没有的信息（喜欢或讨厌吃什么、口味、习惯、作息、怕什么、身体的事、喜欢的东西、称呼上的偏好、小小的执念），就在整段回复的最末尾单独一行输出：
+@@USER 実雪喜欢甜的
+一行只写一条，最多两条；用第三人称、一句话说完，不要堆形容词，不要写成他的观察日记。
+没有新信息就一行都不要输出；不要编，也不要把已经记过的再写一遍。这一行不会被显示给她看，绝对不能写进台词或旁白。`;
+
 function spriteGroupForTimeline(timeline) {
   const base = (FS.manifest || {}).sprite || {};
   if (String(timeline || '').toUpperCase() === 'E' && base.child) return base.child;
@@ -761,6 +770,12 @@ function buildSystemBlocks(cfg, channel, pov) {
     return '- (' + (x.t || '') + ')' + (isDream ? '〔梦〕' : '') + ' ' + (x.text || '') +
       (isDream ? '　← 这是梦里发生过的事，现实里并没有发生；不要当成现实经历来讲。' : '');
   }).join('\n') : '【长期记忆】暂无';
+  const aboutList = loadMemory().filter((x) => x.kind === 'user')
+    .sort((a, b) => String(b.t || '').localeCompare(String(a.t || ''))).slice(0, 40);
+  const aboutText = aboutList.length
+    ? '【关于実雪 · 她自己说过的（当常识记着，别一条条念出来，也别拿它当台词）】\n'
+      + aboutList.map((x) => '- ' + (x.text || '')).join('\n')
+    : '';
   const crossText = crossChannelText(channel);
   const blocks = [
     LANGUAGE_LOCK,
@@ -768,7 +783,7 @@ function buildSystemBlocks(cfg, channel, pov) {
     (channel === 'online' ? ONLINE_LOCK : ''),
     (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)),
     (st.dream ? DREAM_RULE + (st.dream_timeline === 'E' ? '\n' + DREAM_CHILD_RULE : '') : ''),
-    readPersona('persona'), scene, timelineText(cfg), ALIAS_RULE, relationRules(cfg), readPersona('user'), memText, crossText,
+    readPersona('persona'), scene, timelineText(cfg), ALIAS_RULE, relationRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, crossText,
     manifestDigest(cfg), readStory(cfg), (FS.rules && FS.rules.format) || '', CAST_RULE,
     channel === 'online' ? '' : NARRATION_RULE,
   ];
@@ -1048,7 +1063,7 @@ function sanitizeModelOutput(raw) {
 }
 function splitReply(raw) {
   raw = sanitizeModelOutput(raw);
-  const statePatch = {}, memos = [];
+  const statePatch = {}, memos = [], userNotes = [];
   let webQuery = '', section = '';
   const keep = [];
   String(raw || '').replace(/\r/g, '').split('\n').forEach((ln) => {
@@ -1072,6 +1087,11 @@ function splitReply(raw) {
       });
       return;
     }
+    if (s.startsWith('@@USER')) {
+      const rest = s.slice(6).trim().replace(/^[：:]+/, '').trim();
+      if (rest) userNotes.push(rest);
+      return;
+    }
     if (s.startsWith('@@MEMO')) {
       section = 'memo';
       const rest = s.slice(6).trim();
@@ -1081,7 +1101,7 @@ function splitReply(raw) {
     if (section === 'memo') { if (s) memos.push(...parseMemoLine(s)); return; }
     keep.push(ln);
   });
-  return { reply: cleanLines(keep.join('\n').trim()), statePatch, memos: memos.slice(0, 4), webQuery };
+  return { reply: cleanLines(keep.join('\n').trim()), statePatch, memos: memos.slice(0, 4), userNotes: userNotes.slice(0, 2), webQuery };
 }
 
 /* ---------------- 配角 / 状态校验 ---------------- */
@@ -1389,6 +1409,10 @@ async function chat(body) {
       && !/apart\s*[=:：]\s*(false|0|together)/i.test(String(raw))) {
     reply = apartReturnFilter(reply);
   }
+  if (parsed.userNotes && parsed.userNotes.length) {
+    // 她这一轮说到的关于自己的新信息，直接进「日记」，下一轮起就在上下文中。
+    addMemory(parsed.userNotes.map((t) => ({ kind: 'user', text: t, weight: 4 })));
+  }
   const applied = sanitizeStatePatch(parsed.statePatch);
   if (Object.keys(FS.manifest.guests || {}).length) {
     const spoke = replySpeaksGuest(reply);
@@ -1548,6 +1572,12 @@ async function request(url, opt) {
     if (path === '/api/memory/update') {
       const ok = updateMemory(body.id, body.text);
       return { ok, error: ok ? undefined : '这条记忆不在了', memory: loadMemory() };
+    }
+    if (path === '/api/memory/add') {
+      const text = String(body.text || '').trim();
+      if (!text) return { ok: false, error: '内容不能为空' };
+      addMemory([{ kind: 'user', text, weight: Number(body.weight) || 4 }]);
+      return { ok: true, memory: loadMemory() };
     }
     if (path === '/api/memory/delete') {
       const ok = deleteMemory(body.id);
