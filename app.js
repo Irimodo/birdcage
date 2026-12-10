@@ -2723,20 +2723,58 @@ $('#btnMute').onclick = () => {
 /* 页面在后台时也保持一个极轻的播放流。
    keepAlive 是独立循环，不跟 BGM 开关走：BGM 关掉或静音后它照常播，
    这样浏览器不会把后台页面当成“无声页”冻结。 */
+const KA_SRC = 'assets/ui/silence.wav?v=2';
+/* 真正把音频会话还给系统：只 pause 不够——iOS 会把「这页还在播放」一直挂在锁屏上。
+   清掉 src 再 load()，媒体信息才会被摘掉。 */
+function releaseKeepAlive() {
+  if (!keepAlive) return;
+  try { if (!keepAlive.paused) keepAlive.pause(); } catch (e) { /* 忽略 */ }
+  try {
+    if (keepAlive.getAttribute('src')) {
+      keepAlive.removeAttribute('src');
+      keepAlive.load();
+    }
+  } catch (e) { /* 忽略 */ }
+  try {
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = null;
+      navigator.mediaSession.playbackState = 'none';
+    }
+  } catch (e) { /* 忽略 */ }
+}
 function syncKeepAlive() {
   if (!keepAlive) return;
   const mode = kaMode();
   const wantAudio = mode === 'audio' || (mode === 'pip' && !pipActive());
-  if (!wantAudio) {
-    if (!keepAlive.paused) { try { keepAlive.pause(); } catch (e) { /* 忽略 */ } }
-    return;
-  }
+  if (!wantAudio) { releaseKeepAlive(); return; }
   keepAlive.muted = false;
   keepAlive.volume = 1; // 文件本身是次声波，听不见，但音频管线有信号
+  if (!keepAlive.getAttribute('src')) {
+    keepAlive.setAttribute('src', KA_SRC);
+    try { keepAlive.load(); } catch (e) { /* 忽略 */ }
+  }
   if (keepAlive.paused) {
     const p = keepAlive.play();
     if (p && p.catch) p.catch(() => { /* 等第一次点击解锁 */ });
   }
+}
+/* 真·一键停：保活关掉 + 画中画退出 + BGM 停 + 媒体会话清空。
+   她已经在锁屏上看到播放条时，这是网页这边唯一能做的收尾。 */
+async function stopAllSound() {
+  setKaMode('off');
+  updateKaUI();
+  await exitPip();
+  releaseKeepAlive();
+  try {
+    if (!audio.paused) audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+  } catch (e) { /* 忽略 */ }
+  audio.dataset.src = '';
+  S.bgmStarted = false;
+  try {
+    if ('mediaSession' in navigator) { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; }
+  } catch (e) { /* 忽略 */ }
 }
 function startAudio() {
   S.bgmStarted = true;
@@ -2745,6 +2783,8 @@ function startAudio() {
   syncKeepAlive();
 }
 setInterval(syncKeepAlive, 5000);
+/* 页面真要走了（划掉、关标签）就先把声音交还系统，别留一条幽灵播放条。 */
+window.addEventListener('pagehide', () => { releaseKeepAlive(); });
 document.addEventListener('visibilitychange', syncKeepAlive);
 document.addEventListener('pointerdown', () => { if (!S.bgmStarted) startAudio(); syncKeepAlive(); }, { passive: true });
 audio.addEventListener('playing', syncKeepAlive);
@@ -2896,6 +2936,12 @@ if ($('#kaSeg')) {
   $('#kaSeg').querySelectorAll('.seg-btn').forEach((b) => {
     b.onclick = () => applyKaMode(b.dataset.mode);
   });
+}
+if ($('#btnStopAll')) {
+  $('#btnStopAll').onclick = async () => {
+    await stopAllSound();
+    toast('已经停掉了；锁屏上还有播放条的话，点它一下暂停');
+  };
 }
 if (pipVideo) {
   ['leavepictureinpicture', 'webkitpresentationmodechanged', 'pause', 'playing']

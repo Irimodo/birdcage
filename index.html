@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="86">
+<html lang="zh-CN" data-build="87">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -320,6 +320,8 @@
             <button class="seg-btn" data-mode="off">关闭</button>
           </div>
           <div class="hint" id="pipOut">二选一：音频最省电；画中画在锁屏、切很久时更稳，会留一个黑屏小窗。</div>
+          <button class="mini-btn" id="btnStopAll">立刻停掉所有声音</button>
+          <div class="hint">把网页从后台划走以后，iOS 有时会把"还在播放"这件事挂在锁屏/控制中心上，网页已经没了却还显示播放条——这是系统的行为，网页自己拦不住。点上面这个按钮能先把它交还回去；还残留的话，在锁屏或控制中心的播放条上点一下暂停。</div>
         </div>
       </div>
 
@@ -409,7 +411,7 @@
 
 <script src="pure-data.js?v=45"></script>
 <script src="engine.js?v=65"></script>
-<script src="app.js?v=78"></script>
+<script src="app.js?v=79"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>
