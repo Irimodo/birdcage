@@ -565,7 +565,7 @@ function presenceRules(st) {
     return '【空间关系 · 分开｜硬规则】你们现在不在同一地点，彼此看不见对方。\n' +
       '不要写对方就在身边、不要写对方站在房间里或伸手碰到你；对方只能通过电话、短信、回忆、书信出现。\n' +
       '「我」视角只写自己所在的地方发生的事；「帳」视角只写他在自己的地方发生的事。切换视角不会把两个人瞬移到一起。\n' +
-      '「我」视角下，他的台词一句都不要写出来——她听不见，也不该读到他没对她说的话。要提他，只能写成你这边能感知到的东西：隔着距离的一串脚步声、听不清的尾音、别人转述给你的一句、或者你心里猜的那一下。不要用引号把他的原话放出来。\n' +
+      '「我」视角下，他的台词一句都不要写出来，也不要替他补一句“他说了什么”。不必用“听不清他说什么”这种句子凑数——直接跳过，接着写你这边正在发生的事。\n' +
       '如果这一轮发生了告别、他先走、你回家、两人分开，就在回复最后单独一行写 `@@STATE apart=true`；如果重逢、回到同一地点，就写 `@@STATE apart=false`。不要只在旁白里说分开。';
   }
   return '【空间关系 · 同处】你们现在在同一地点，可以看见对方、听见对方说话；但仍要遵守当前视角的心理隔离。\n' +
@@ -939,24 +939,19 @@ function dreamFilter(text) {
   const out = keep.join('\n').trim();
   return out || '他没有回答，只是看着我。';
 }
-/* 两人分开、我在自己这边时，他的台词根本传不过来。
-   模型偶尔还是会写出「…」，这里换成一句她真能感知到的旁白，只留一次。 */
-const APART_ECHO = '隔着一段距离，他的声音散在风里，我只听清了尾音。';
+/* 两人分开、我在自己这边时，他的台词根本传不过来：直接丢掉，不补替身句。 */
 function apartFilter(text) {
   const lines = String(text || '').split('\n');
-  let used = false;
   const out = [];
   lines.forEach((ln) => {
     const t = String(ln).trim();
     if (!t) return;
     const himSay = /^(?:雅[樂乐楽]代\s*)?(?:帳|帐)\s*(?:\[[A-Za-z_]+\])?\s*[：:]?\s*[「『]/.test(t) || /^[「『]/.test(t);
-    if (himSay) {
-      if (!used) { out.push(APART_ECHO); used = true; }
-      return;
-    }
+    if (himSay) return;
     out.push(ln);
   });
-  return out.join('\n');
+  const joined = out.join('\n').trim();
+  return joined || '我一个人待着。';
 }
 
 function parseMemoLine(s) {
