@@ -1599,7 +1599,6 @@ function setMode(m) {
   }
 }
 
-let suppressBubbleClick = false;
 function addBubble(who, text, kind, meta) {
   const body = $('#lineBody');
   const row = document.createElement('div');
@@ -1627,13 +1626,7 @@ function addBubble(who, text, kind, meta) {
   b.className = 'bubble ' + (kind || '');
   b.textContent = text;
   row.appendChild(b);
-  if (who === 'me') {
-    // 点自己的气泡：原地出光标直接改。用 click 而不是 pointerup —— iOS 只有 click 算手势。
-    row.addEventListener('click', () => {
-      if (suppressBubbleClick) { suppressBubbleClick = false; return; }
-      editBubble(row);
-    });
-  }
+  if (who === 'me') markEditable(row, b);
   body.appendChild(row);
   body.scrollTop = body.scrollHeight;
   return row;
@@ -1654,54 +1647,56 @@ function isMyRow(row) {
   return !!row && !!row.dataset && row.dataset.kind === 'record';
 }
 
-/* 就在气泡里改：点一下出光标，直接删字加字，点别处或按回车存下来。
-   只改这一条的正文，不重新生成——错字修掉，后面的剧情不用重来。 */
-function editBubble(row) {
-  const b = row.querySelector('.bubble');
+/* 自己的气泡一直是可编辑的，点进去就出光标——iOS 独立模式里，
+   临时把 div 改成 contenteditable 再 focus 是弹不出键盘的，必须让它一开始就是。 */
+async function saveBubble(row, b) {
   const hi = Number(row.dataset.hi);
-  if (!b || b.isContentEditable) return;
-  if (!Number.isInteger(hi) || hi < 0) { toast('这条还没存进记录，改不了'); return; }
-  const orig = String(b.textContent || '');
-  b.contentEditable = 'true';
-  b.classList.add('editing');
-  b.focus();
-  // iOS 上第一次 focus 有时不弹键盘，补一次
-  setTimeout(() => { try { b.focus(); } catch (_) {} }, 80);
+  const orig = String(row.dataset.orig == null ? '' : row.dataset.orig);
+  const next = String(b.textContent || '').replace(/\s+/g, ' ').trim();
+  if (!next) { b.textContent = orig; return; }
+  if (next === orig.trim()) return;
+  if (!Number.isInteger(hi) || hi < 0) { toast('这条还没存进记录，改不了'); b.textContent = orig; return; }
+  b.textContent = next;
+  row.dataset.raw = next;
+  row.dataset.orig = next;
   try {
-    const r = document.createRange();
-    r.selectNodeContents(b);
-    r.collapse(false);
-    const sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(r);
-  } catch (_) {}
-  let done = false;
-  const finish = async (save) => {
-    if (done) return;
-    done = true;
-    b.contentEditable = 'false';
-    b.classList.remove('editing');
-    const next = String(b.textContent || '').replace(/\s+/g, ' ').trim();
-    if (!save || !next || next === orig.trim()) { b.textContent = orig; return; }
-    b.textContent = next;
-    row.dataset.raw = next;
+    const r = await getJSON('/api/history/edit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ channel: 'online', index: hi, text: next }),
+    });
+    if (!r.ok) { toast(r.error || '没改上'); b.textContent = orig; return; }
+    S.histOnline = r.history || S.histOnline;
+  } catch (e) {
+    toast('没改上：' + e.message);
+    b.textContent = orig;
+  }
+}
+
+function markEditable(row, b) {
+  b.contentEditable = 'true';
+  b.spellcheck = false;
+  try { b.setAttribute('tabindex', '0'); } catch (_) {}
+  b.addEventListener('focus', () => {
+    row.dataset.orig = String(b.textContent || '');
+    b.classList.add('editing');
+    // 光标落到最后，接着后面打
     try {
-      const r = await getJSON('/api/history/edit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ channel: 'online', index: hi, text: next }),
-      });
-      if (!r.ok) { toast(r.error || '没改上'); b.textContent = orig; return; }
-      S.histOnline = r.history || S.histOnline;
-    } catch (e) {
-      toast('没改上：' + e.message);
-      b.textContent = orig;
-    }
-  };
-  b.addEventListener('blur', () => finish(true));
+      const r = document.createRange();
+      r.selectNodeContents(b);
+      r.collapse(false);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+    } catch (_) {}
+  });
+  b.addEventListener('blur', () => {
+    b.classList.remove('editing');
+    saveBubble(row, b);
+  });
   b.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); finish(true); b.blur(); }
-    else if (e.key === 'Escape') { e.preventDefault(); finish(false); b.blur(); }
+    if (e.key === 'Enter') { e.preventDefault(); b.blur(); }
+    else if (e.key === 'Escape') { e.preventDefault(); b.textContent = String(row.dataset.orig || ''); b.blur(); }
   });
 }
 
@@ -1765,8 +1760,7 @@ function bindLongPress() {
     clearTimeout(lpTimer);
     lpTimer = setTimeout(() => {
       fired = true;
-      suppressBubbleClick = true;
-      setTimeout(() => { suppressBubbleClick = false; }, 450);   // 万一没等来 click，别把下一次点按吞了
+      try { window.getSelection().removeAllRanges(); } catch (_) {}   // 长按别顺手选中半句
       if (navigator.vibrate) { try { navigator.vibrate(12); } catch (_) {} }
       openDelSheet(row);
     }, 460);
@@ -1796,13 +1790,7 @@ function sysBubble(text) {
   b.className = 'bubble sys';
   b.textContent = text;
   row.appendChild(b);
-  if (who === 'me') {
-    // 点自己的气泡：原地出光标直接改。用 click 而不是 pointerup —— iOS 只有 click 算手势。
-    row.addEventListener('click', () => {
-      if (suppressBubbleClick) { suppressBubbleClick = false; return; }
-      editBubble(row);
-    });
-  }
+  if (who === 'me') markEditable(row, b);
   body.appendChild(row);
   body.scrollTop = body.scrollHeight;
   return row;
