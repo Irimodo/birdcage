@@ -1167,14 +1167,19 @@ async function upload(body) {
 /* ---------------- 梦境 ---------------- */
 /* 她说“我睡过去了……在梦里我……”这一类，就切进梦境线；说“我醒了”才回到现实。 */
 const DREAM_ENTER_RE = /(睡(过去|着|著|下|起来|迷糊)|倒头就睡|合上眼|闭上眼)[\s\S]{0,40}(梦|梦里)/;
-const DREAM_ENTER_RE2 = /(在梦里|我梦见|我梦到|做了(个|一个)梦|梦境|梦里我|梦里的我)/;
-const DREAM_EXIT_RE = /(我醒(了|过来|来)|醒过来|从梦里醒|睁开眼(睛)?|睁开眼睛|梦醒了|我醒了)/;
+/* 只有「此刻正要睡 / 此刻已经在梦里」才算进梦。
+   「我梦见」「在梦里」单独出现都不算——她常常是在讲过去做过的梦，那还坐在现实里说话。 */
+const DREAM_ENTER_RE2 = /(我现在就(要)?睡|我要睡了|让我睡(一)?(会|会儿)|我睡过去了|我(已经)?进到?梦里|我现在在梦里|我(刚|正)在梦里醒着)/;
+const DREAM_RETRO_RE = /(刚刚|刚才|昨晚|昨天|昨夜|前天|之前|上次|那天|以前|前几天)/;
+const DREAM_EXIT_RE = /(我醒(了|过来|来)|醒过来|从梦里醒|梦醒了|我睁开眼(睛)?)/;
 const DREAM_CHILD_RE = /(小时候|小(的)?时候|幼(儿|年)|童年|八岁|小(小)?的(他|帳|帐)|回到(了)?(那(一)?年|从前))/;
 
 function dreamWanted(text) {
   const s = String(text || '');
   if (DREAM_EXIT_RE.test(s)) return 'exit';
   if (DREAM_ENTER_RE.test(s) || DREAM_ENTER_RE2.test(s)) return 'enter';
+  // 讲的是「刚刚／昨晚」那场已经结束的梦：不进梦，就在现实里接着聊。
+  if (DREAM_RETRO_RE.test(s) && /(梦|梦里)/.test(s)) return '';
   return '';
 }
 function enterDream(cfg, text) {
