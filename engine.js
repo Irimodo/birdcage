@@ -566,7 +566,8 @@ function presenceRules(st) {
       '不要写对方就在身边、不要写对方站在房间里或伸手碰到你；对方只能通过电话、短信、回忆、书信出现。\n' +
       '「我」视角只写自己所在的地方发生的事；「帳」视角只写他在自己的地方发生的事。切换视角不会把两个人瞬移到一起。\n' +
       '「我」视角下，他的台词一句都不要写出来，也不要替他补一句“他说了什么”。不必用“听不清他说什么”这种句子凑数——直接跳过，接着写你这边正在发生的事。\n' +
-      '如果这一轮发生了告别、他先走、你回家、两人分开，就在回复最后单独一行写 `@@STATE apart=true`；如果重逢、回到同一地点，就写 `@@STATE apart=false`。不要只在旁白里说分开。';
+      '如果这一轮发生了告别、他先走、你回家、两人分开，就在回复最后单独一行写 `@@STATE apart=true`；如果重逢、回到同一地点，就写 `@@STATE apart=false`。不要只在旁白里说分开。\n' +
+      '【他不能自己回来】他在自己的地方。除非这一轮她自己动身去找他、叫他过来、答应见面、或者走到他所在的地方，否则不要写他回来、出现在房间里、站在她面前、伸手碰她。重逢只能由她推动；她没动，这一整段里他一次都不出现也是对的。不要写“不知什么时候他又回来了”这种没来由的到场。';
   }
   return '【空间关系 · 同处】你们现在在同一地点，可以看见对方、听见对方说话；但仍要遵守当前视角的心理隔离。\n' +
     '如果这一轮发生告别、他先走、你回家、两人分开，就在回复最后单独一行写 `@@STATE apart=true`；如果重逢、回到同一地点，就写 `@@STATE apart=false`。不要只在旁白里说分开。';
@@ -954,6 +955,23 @@ function apartFilter(text) {
   return joined || '我一个人待着。';
 }
 
+/* 分开着，他却凭空站到她面前——这种句子直接丢，不要让它莫名其妙地出现。
+   回忆、梦、转述里的他保留。 */
+function apartReturnFilter(text) {
+  const lines = String(text || '').split('\n');
+  const out = [];
+  lines.forEach((ln) => {
+    const t = String(ln).trim();
+    if (!t) return;
+    if (/(想起|记得|回忆|梦里|梦见|从前|以前|那时|小时候|听说|转述)/.test(t)) { out.push(ln); return; }
+    const cameBack = /(他|雅[樂乐楽]代\s*帳)[^。！？]{0,10}(回来|回来了|走进|走了进来|走过来|站到|站在我|出现在|凑到|凑近|伸手|抱住|揽住|坐到|坐到我)/.test(t);
+    if (cameBack) return;
+    out.push(ln);
+  });
+  const joined = out.join('\n').trim();
+  return joined || text;
+}
+
 function parseMemoLine(s) {
   if (!s || ['-', '无', 'none'].includes(s.trim())) return [];
   const parts = s.split('|').map((x) => x.trim());
@@ -1302,6 +1320,7 @@ async function chat(body) {
     arr.splice(u, arr.length - u);
     writeRaw(HIST_KEY, h);
   }
+  const wasApartBefore = !!loadState().apart;
   let raw;
   try {
     raw = await callModel(cfg, buildMessages(dreamCfg, (dreamChanged === 'enter' ? dreamEnterText(text) : text), [dreamNote, extraSystem].filter(Boolean).join('\n\n'), channel, pov), 90000);
@@ -1321,6 +1340,11 @@ async function chat(body) {
   if (!reply) reply = '他没有开口，只是看着我。';
   if (loadState().dream) reply = dreamFilter(reply);
   if (channel !== 'online' && pov === 'user' && loadState().apart) reply = apartFilter(reply);
+  const rejoinIntent = /(去找|去见|去你家|去他|到他那儿|到他那里|叫他|让他来|来找|见面|见一面|约好|等我|去店|到店|去学校|去本家)/.test(String(text));
+  if (channel !== 'online' && pov === 'user' && wasApartBefore && !rejoinIntent
+      && !/apart\s*[=:：]\s*(false|0|together)/i.test(String(raw))) {
+    reply = apartReturnFilter(reply);
+  }
   const applied = sanitizeStatePatch(parsed.statePatch);
   if (Object.keys(FS.manifest.guests || {}).length) {
     const spoke = replySpeaksGuest(reply);
