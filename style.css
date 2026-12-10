@@ -789,6 +789,9 @@ body.touch .seg-btn { font-size: 19px; padding: 9px 14px; }
 .bubble { -webkit-touch-callout: none; }
 /* 自己的气泡可以直接点进去改字：给光标、给选中能力 */
 .brow.me .bubble { -webkit-user-select: text; user-select: text; cursor: text; }
+/* 线下大对话框：轮到自己说话时也能直接改字 */
+.say[contenteditable="true"] { -webkit-user-select: text; user-select: text; cursor: text; }
+.say[contenteditable="true"]:focus { outline: none; }
 .bubble.editing { outline: 1px dashed rgba(200,169,122,.8); outline-offset: 2px; }
 body.touch .del-sheet { font-size: 15px; padding: 10px 12px; }
 body.touch .ds-cancel, body.touch .ds-del { font-size: 15px; padding: 8px 16px; }

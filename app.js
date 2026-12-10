@@ -1122,6 +1122,9 @@ function enqueue() {
     const el = sayEl();
     el.className = 'say me';
     el.textContent = shown;
+    el.contentEditable = 'true';
+    el.dataset.mine = '1';
+    delete el.dataset.hi;      // 还没落进历史，保存时按最后一条算
   }
   queueLabel();
 
@@ -1522,6 +1525,9 @@ function readImageFile(file, maxSide, quality) {
 
 /* 框里只留最近一句：有历史就接着上一次他的话 */
 function showLastLine(hist) {
+  const sayLock = sayEl();
+  sayLock.contentEditable = 'false';
+  sayLock.dataset.mine = '0';
   const cleanHist = (hist || []).map((x) => x.role === 'assistant' ? Object.assign({}, x, { content: cleanAssistantText(x.content) }) : x)
     .filter((x) => x.role !== 'assistant' || x.content);
   const lastMsg = cleanHist.length ? cleanHist[cleanHist.length - 1] : null;
@@ -1531,6 +1537,10 @@ function showLastLine(hist) {
     const el0 = sayEl();
     el0.className = 'say ' + (lastMsg.pov === 'char' ? 'nar' : 'me');
     el0.textContent = String(lastMsg.content || '');
+    const mine = lastMsg.pov !== 'char';
+    el0.contentEditable = mine ? 'true' : 'false';
+    el0.dataset.mine = mine ? '1' : '0';
+    el0.dataset.hi = String((hist || []).length - 1);
     S.histPageQueue = null;
     nextDot().classList.remove('on');
     return;
@@ -1872,6 +1882,47 @@ $('#lineSend').onclick = () => {
 };
 $('#linePlus').onclick = () => $('#file').click();
 $('#lineMenu').onclick = () => openPanel();   // 线上模式右上角 ☰ = 设置
+/* 线下大对话框：最后一句是自己说的那会儿可以直接改字 */
+(function bindSayEdit() {
+  const el = sayEl();
+  if (!el || el.dataset.editBound) return;
+  el.dataset.editBound = '1';
+  el.addEventListener('focus', () => {
+    if (el.dataset.mine !== '1') return;
+    el.dataset.orig = String(el.textContent || '');
+  });
+  el.addEventListener('keydown', (e) => {
+    if (el.dataset.mine !== '1') return;
+    if (e.key === 'Enter') { e.preventDefault(); el.blur(); }
+    else if (e.key === 'Escape') { e.preventDefault(); el.textContent = String(el.dataset.orig || ''); el.blur(); }
+  });
+  el.addEventListener('blur', async () => {
+    if (el.dataset.mine !== '1') return;
+    const orig = String(el.dataset.orig || '');
+    const next = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!next) { el.textContent = orig; return; }
+    if (next === orig.trim()) return;
+    let hi = Number(el.dataset.hi);
+    const arr = S.histOffline || [];
+    if (!Number.isInteger(hi) || hi < 0) hi = arr.length - 1;
+    if (!arr[hi] || arr[hi].role !== 'user') { toast('这条还没存进记录，改不了'); el.textContent = orig; return; }
+    el.textContent = next;
+    el.dataset.orig = next;
+    try {
+      const r = await getJSON('/api/history/edit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel: 'offline', index: hi, text: next }),
+      });
+      if (!r.ok) { toast(r.error || '没改上'); el.textContent = orig; return; }
+      S.histOffline = r.history || S.histOffline;
+      el.dataset.hi = String(hi);
+    } catch (e) {
+      toast('没改上：' + e.message);
+      el.textContent = orig;
+    }
+  });
+})();
 bindLongPress();
 $('#dsCancel').onclick = () => closeDelSheet();
 $('#dsDel').onclick = async () => {
