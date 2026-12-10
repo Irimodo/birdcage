@@ -287,7 +287,9 @@ function spriteGroupForTimeline(timeline) {
   return base;
 }
 function activeSpriteGroup() {
-  return spriteGroupForTimeline((S.cfg || {}).timeline);
+  const st = S.state || {};
+  const tl = (st.dream && st.dream_timeline) ? st.dream_timeline : (S.cfg || {}).timeline;
+  return spriteGroupForTimeline(tl);
 }
 function fillFaceSelect(preferred, timeline) {
   const faceSel = $('#fFace');
@@ -1224,12 +1226,30 @@ async function sendChat(payload) {
 
     if (channel === 'online') clearSysBubbles();
     S.retry = null;
+    // 梦：进 / 出都要让人一眼看见状态变了，不然会以为在现实里聊天。
+    if (res.dream_changed === 'enter') {
+      S.state.dream = true;
+      S.state.dream_timeline = res.dream_timeline || '';
+      toast(res.dream_timeline === 'E' ? '进入梦境 · 回到了小时候' : '进入梦境');
+    } else if (res.dream_changed === 'exit') {
+      S.state.dream = false;
+      S.state.dream_timeline = '';
+      toast('醒了，回到现实');
+    }
     // 重来不动你那一条（本地没删它），再记一次会出现两条一模一样的话。
     if (payload.regen !== true) {
-      pushHist(channel, 'user', payload.text || '（发来一个文件）', { pov: payload.pov || currentPov() });
+      pushHist(channel, 'user', payload.text || '（发来一个文件）',
+        Object.assign({ pov: payload.pov || currentPov() }, (S.state && S.state.dream) ? { dream: true } : {}));
     }
     if (res.state && channel === 'offline') await applyState(res.state, false);
-    pushHist(channel, 'assistant', res.reply || '', { pov: payload.pov || currentPov() });
+    // 梦境切换后立绘组是不同的（小时候那套），状态落定后重画一次。
+    if (res.dream_changed && channel === 'offline') {
+      const f = (S.state && S.state.expression) || 'normal';
+      setSprite(f, true);
+      setNear((S.state && S.state.dist) || 'far', f, true);
+    }
+    pushHist(channel, 'assistant', res.reply || '',
+      Object.assign({ pov: payload.pov || currentPov() }, res.dream ? { dream: true } : {}));
     if (payload.regen === true) {
       // 兜底：万一哪一步把「你那条」弄丢了，这里补回去并重画，绝不让它凭空消失。
       const arr2 = channel === 'online' ? S.histOnline : S.histOffline;
@@ -1942,6 +1962,48 @@ async function removeMemoryItem(it) {
   renderMemory();
   toast('已删掉这条记忆');
 }
+function syncDreamUI() {
+  const btn = $('#btnDream'), out = $('#dreamOut');
+  if (!btn) return;
+  const inDream = !!(S.state && S.state.dream);
+  btn.textContent = inDream ? '从梦里醒来' : '进到梦里';
+  if (inDream) {
+    out.textContent = (S.state.dream_timeline === 'E' ? '现在在梦里 · 回到了小时候。' : '现在在梦里。')
+      + '梦里的人不知道自己在做梦；想出来就说「我醒了」，或点上面这个按钮。';
+  } else {
+    out.textContent = '平时不用点：你说「我睡过去了……在梦里我……」就会自己进梦，说「我醒了」就回来。梦里的人不知道自己在做梦。';
+  }
+}
+
+if ($('#btnDream')) {
+  $('#btnDream').onclick = async () => {
+    const btn = $('#btnDream'), out = $('#dreamOut');
+    const inDream = !!(S.state && S.state.dream);
+    btn.disabled = true;
+    try {
+      const r = await getJSON('/api/dream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(inDream ? { action: 'exit' } : { action: 'enter' }),
+      });
+      S.state = Object.assign({}, S.state, {
+        dream: !!r.dream, dream_timeline: r.dream_timeline || '',
+      });
+      if (r.state) S.state = Object.assign({}, S.state, r.state);
+      btn.textContent = r.dream ? '从梦里醒来' : '进到梦里';
+      out.textContent = r.dream
+        ? '现在在梦里。梦里的人不知道自己在做梦；想出来就说「我醒了」，或再点一次这个按钮。'
+        : '已回到现实。';
+      if (!r.dream && r.state && r.state.background) await applyState({ background: r.state.background, bg_user: r.state.bg_user, bg_char: r.state.bg_char }, false);
+      syncDreamUI();
+    } catch (e) {
+      out.textContent = '切换失败：' + e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  };
+}
+
 $('#btnMemory').onclick = openMemory;
 $('#memClose').onclick = closeMemory;
 
@@ -2076,6 +2138,7 @@ function fillPanel() {
   const pr = c.prompt || {};
   $('#fHist').value = pr.history_turns ?? 12;
   $('#fSummary').value = pr.summary_every ?? 30;
+  syncDreamUI();
   $('#memOut').textContent = '';
   $('#testOut').textContent = '';
   $('#fPresetName').value = '';

@@ -31,6 +31,7 @@ const STATE_DEFAULT = {
   background: 'bg_010', bg_user: 'bg_010', bg_char: 'bg_010',
   expression: 'normal', dist: 'far', outfit: 'uniform',
   cg: '', bgm: 'bgm_01', muted: false, guest: '', pov: 'user', apart: false,
+  dream: false, dream_timeline: '', dream_pre: null, dream_just: '',
 };
 
 const LANGUAGE_LOCK = `【语言硬规则 · 最高优先，压过用户语言和所有历史示例】不管実雪这一轮用中文、英文、日语，还是直接要求“说中文”，角色说出口的台词和心声都必须保持“日语在前，紧跟（中文翻译）”。例：「……おいで、実雪。」（……过来，实雪。）
@@ -442,13 +443,14 @@ function cleanAssistantForPrompt(text) {
   s = cleanLines(s);
   return s.trim();
 }
-function historyLines(since, channel, stage = 'A') {
+function historyLines(since, channel, stage = 'A', skipDream = false) {
   const h = loadHistory();
   const raw = h[channel === 'online' ? 'online' : 'offline'];
   const lines = [];
   raw.forEach((obj, i) => {
     if (i < (since || 0)) return;
     if (!obj || !['user', 'assistant'].includes(obj.role) || !obj.text) return;
+    if (skipDream && obj.dream) return;      // 梦里的话不进记忆：梦不是现实记录
     if (obj.role === 'assistant' && HISTORY_BAD_RE.test(obj.text)) return;
     if (obj.role === 'assistant' && stage !== 'C' && WIFE_WORD_RE.test(obj.text)) return;
     let text = obj.text;
@@ -700,7 +702,9 @@ function buildSystemBlocks(cfg, channel, pov) {
     LANGUAGE_LOCK,
     TURN_LOCK,
     (channel === 'online' ? ONLINE_LOCK : ''),
-    (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)), readPersona('persona'), scene, timelineText(cfg), ALIAS_RULE, relationRules(cfg), readPersona('user'), memText, crossText,
+    (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)),
+    (st.dream ? DREAM_RULE + (st.dream_timeline === 'E' ? '\n' + DREAM_CHILD_RULE : '') : ''),
+    readPersona('persona'), scene, timelineText(cfg), ALIAS_RULE, relationRules(cfg), readPersona('user'), memText, crossText,
     manifestDigest(cfg), readStory(cfg), (FS.rules && FS.rules.format) || '', CAST_RULE,
     channel === 'online' ? '' : NARRATION_RULE,
   ];
@@ -1060,12 +1064,12 @@ function parseMemoLines(raw) {
 async function summarizeRecent(cfg, turns, channel) {
   const stage = relationStage(cfg);
   let since = summaryCursor(channel);
-  let box = historyLines(since, channel, stage);
+  let box = historyLines(since, channel, stage, true);
   /* 游标失效（首次使用、历史被清过、或已滚出 600 条上限）：退回最近一大段，
      别像以前那样只取最后 summary_every 条——那样每两次总结之间会整段漏掉。 */
   if (since <= 0 || since > box.total) {
     const fallback = Math.max(24, Math.min(80, (Number(turns) || 30) * 2));
-    box = historyLines(0, channel, stage);
+    box = historyLines(0, channel, stage, true);
     box = { lines: box.lines.slice(-fallback), total: box.total };
     since = 0;
   }
@@ -1114,6 +1118,63 @@ async function upload(body) {
   return { ok: true, file: name, note, size: Number(body.size || text.length), chars: text.length, kind: '纯文本' };
 }
 
+/* ---------------- 梦境 ---------------- */
+/* 她说“我睡过去了……在梦里我……”这一类，就切进梦境线；说“我醒了”才回到现实。 */
+const DREAM_ENTER_RE = /(睡(过去|着|著|下|起来|迷糊)|倒头就睡|合上眼|闭上眼)[\s\S]{0,40}(梦|梦里)/;
+const DREAM_ENTER_RE2 = /(在梦里|我梦见|我梦到|做了(个|一个)梦|梦境|梦里我|梦里的我)/;
+const DREAM_EXIT_RE = /(我醒(了|过来|来)|醒过来|从梦里醒|睁开眼(睛)?|睁开眼睛|梦醒了|我醒了)/;
+const DREAM_CHILD_RE = /(小时候|小(的)?时候|幼(儿|年)|童年|八岁|小(小)?的(他|帳|帐)|回到(了)?(那(一)?年|从前))/;
+
+function dreamWanted(text) {
+  const s = String(text || '');
+  if (DREAM_EXIT_RE.test(s)) return 'exit';
+  if (DREAM_ENTER_RE.test(s) || DREAM_ENTER_RE2.test(s)) return 'enter';
+  return '';
+}
+function enterDream(cfg, text) {
+  const st = loadState();
+  const child = DREAM_CHILD_RE.test(String(text || '')) ||
+    (String((cfg || {}).timeline || '').toUpperCase() === 'E');
+  saveState({
+    dream: true,
+    dream_timeline: child ? 'E' : '',
+    dream_pre: {
+      background: st.background, expression: st.expression, dist: st.dist,
+      guest: st.guest, cg: st.cg, apart: st.apart,
+    },
+    expression: 'normal',
+  });
+  return child;
+}
+function exitDream() {
+  const st = loadState();
+  const pre = st.dream_pre || {};
+  const patch = { dream: false, dream_timeline: '', dream_pre: null };
+  if (bgItem(pre.background)) patch.background = pre.background;
+  if (pre.expression) patch.expression = pre.expression;
+  if (['far', 'near'].includes(pre.dist)) patch.dist = pre.dist;
+  if (typeof pre.guest === 'string') patch.guest = pre.guest;
+  if (typeof pre.cg === 'string') patch.cg = pre.cg;
+  if (typeof pre.apart === 'boolean') patch.apart = pre.apart;
+  saveState(patch);
+}
+
+const DREAM_RULE = `【梦境 · 硬规则，压过上面的时间锚点和场景设定】
+现在这一段发生在梦里，不是现实。
+1. 梦里的人不知道自己在做梦。帳绝对不能说“这是梦”“我在做梦”“你该醒了”“这一切不是真的”，也不能用旁白暗示“梦境”。他以为眼前全是真的，照常说话、照常有情绪、照常追问。
+2. 只有実雪可能隐约觉得不对劲。她的疑惑只能由她自己说出来；你不要替她宣布“这是梦”，也不要写“梦里的她”。
+3. 梦可以不讲道理：突然回到小时候、突然换地方、突然出现现实里不可能在场的人、一件事没说完就跳到下一件。不要为这些变化找理由，不要写“画面一转”“场景变了”“时间倒回”这类转场说明，直接写下一句就行。
+4. 现实的事在梦里可以不存在、可以不一样。婚约、破产、债务、打工这些不必与现实的进度一致；不要拿现实时间线去纠正梦，也不要提“你现在不是在做女招待吗”这类现实清算。
+5. 不要推进到醒来。只有実雪自己说醒了，这段才结束；在那之前一直待在梦里，不要写天亮、不要写睁眼、不要写“梦该醒了”。
+6. 梦不是现实记录。这里发生的事不写进长期记忆，天亮后也不必当成真的发生过。
+7. 就算现在是线上模式（隔着手机），这段梦也照面对面的写法来：梦里看得见他、碰得到他，不要写“你在手机那头”“我发消息给你”这种距离感。`;
+
+const DREAM_CHILD_RULE = `【梦里的他 · 小时候】此刻的帳是小孩子的样子和心智（约八到十岁），不是高中生，也没有后来那些算计。说话是孩子的口吻，短、直、会闹、会因为一点小事高兴或赌气；不要用成年人的语气讲婚约、责任、将来。立绘是幼年那套，不要写“他长大了”“他还是那个样子”这类对照。`;
+
+const DREAM_ENTER_NOTE = `【刚刚 · 她睡过去了】実雪刚说她睡过去了，现在已经在梦里。请直接从梦里的场景开始写：她看见的第一样东西、身边是谁、她在哪。不要写“你睡着了”这种旁白，也不要解释这是怎么进的梦。这一轮就把梦打开，让帳在梦里出现并说话。`;
+
+const DREAM_EXIT_NOTE = `【刚刚 · 她醒了】梦结束了，现在回到现实。她刚睁开眼，现实里的地点、时间、身份都恢复原样，梦里发生的事不作数。帳不知道她梦见了什么（除非她自己说），不要提“刚才在梦里”；按现实接着写，可以用一句“你怎么了／脸色不太好”这类现实反应起头。`;
+
 /* ---------------- 聊天 ---------------- */
 async function chat(body) {
   const cfg = loadConfig();
@@ -1124,6 +1185,29 @@ async function chat(body) {
   const extraSystem = String(body.extra_system || '').trim();
   const channel = body.channel === 'online' ? 'online' : 'offline';
   const pov = body.pov === 'char' ? 'char' : 'user';
+
+  /* 梦境：整段对话的进出都靠她自己说。
+     进：睡过去 + 梦；出：我醒了／睁开眼。只认第一人称的实雪消息。 */
+  let dreamNote = '';
+  let dreamChanged = '';
+  if (!attachNote && pov === 'user') {
+    const want = dreamWanted(text);
+    const st0 = loadState();
+    const inDream = !!st0.dream;
+    const just = st0.dream_just || '';
+    if (just) {
+      // 手动按了设置里的「进到梦里／从梦里醒来」：那一轮没有触发句，靠这个把话说清楚。
+      dreamNote = just === 'enter' ? DREAM_ENTER_NOTE : DREAM_EXIT_NOTE;
+      dreamChanged = just;
+      saveState({ dream_just: '' });
+    }
+    if (want === 'exit' && inDream) { exitDream(); dreamNote = DREAM_EXIT_NOTE; dreamChanged = 'exit'; }
+    else if (want === 'enter' && !inDream) { enterDream(cfg, text); dreamNote = DREAM_ENTER_NOTE; dreamChanged = 'enter'; }
+  }
+  const dreamCfg = (() => {
+    const st = loadState();
+    return st.dream && st.dream_timeline ? Object.assign({}, cfg, { timeline: st.dream_timeline }) : cfg;
+  })();
   let histText = text;
   if (attachNote) {
     const head = attachNote.split('【附件正文')[0].trim();
@@ -1149,7 +1233,7 @@ async function chat(body) {
   }
   let raw;
   try {
-    raw = await callModel(cfg, buildMessages(cfg, text, extraSystem, channel, pov), 90000);
+    raw = await callModel(cfg, buildMessages(dreamCfg, text, [dreamNote, extraSystem].filter(Boolean).join('\n\n'), channel, pov), 90000);
   } catch (e) {
     if (regenBackup) {
       const h = loadHistory();
@@ -1188,11 +1272,12 @@ async function chat(body) {
   if (Object.keys(applied).length) saveState(applied);
   // 记忆只由每 30 轮的自动总结写入；忽略模型偶尔漏出的 @@MEMO，避免又变成一句话一条。
   // addMemory(parsed.memos);
-  appendChat('user', histText, { pov }, channel);
-  appendChat('assistant', reply, Object.assign({ pov }, Object.keys(applied).length ? { state: applied } : null), channel);
+  const inDream = !!loadState().dream;
+  appendChat('user', histText, inDream ? { pov, dream: true } : { pov }, channel);
+  appendChat('assistant', reply, Object.assign({ pov }, inDream ? { dream: true } : {}, Object.keys(applied).length ? { state: applied } : null), channel);
   if (channel !== 'online') { clearTouches(); clearScene(); }
   tickSummary(cfg, channel);
-  return { ok: true, reply, state: applied, memo: parsed.memos.length, model: (cfg.api || {}).model || '' };
+  return { ok: true, reply, state: applied, memo: parsed.memos.length, dream: loadState().dream, dream_timeline: loadState().dream_timeline || '', dream_changed: dreamChanged, model: (cfg.api || {}).model || '' };
 }
 
 
@@ -1328,6 +1413,16 @@ async function request(url, opt) {
       setSummaryCounter(0);
       const added = await summarizeRecent(cfg, 80, channel);
       return { ok: true, added, memory: loadMemory() };
+    }
+    if (path === '/api/dream') {
+      const act = String(body.action || '').trim();
+      if (act === 'exit') { exitDream(); saveState({ dream_just: 'exit' }); return { ok: true, dream: false, state: loadState() }; }
+      // 已经在梦里就别再进一次，否则会把「梦境中的画面」存成醒来要还原的现场。
+      if (!loadState().dream) { enterDream(loadConfig(), body.text || ''); saveState({ dream_just: 'enter' }); }
+      if (body.child === true) saveState({ dream_timeline: 'E' });
+      else if (body.child === false) saveState({ dream_timeline: '' });
+      const s = loadState();
+      return { ok: true, dream: !!s.dream, dream_timeline: s.dream_timeline || '', state: s };
     }
     if (path === '/api/memory/clear') {
       clearMemory();
