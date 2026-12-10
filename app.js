@@ -1239,6 +1239,10 @@ async function sendChat(payload) {
       S.state.dream = false;
       S.state.dream_timeline = '';
       toast('醒了，回到现实');
+    } else if (res.dream_changed === 'child') {
+      S.state.dream = true;
+      S.state.dream_timeline = 'E';
+      toast('梦里的他变小了 · 回到了小时候');
     }
     // 重来不动你那一条（本地没删它），再记一次会出现两条一模一样的话。
     if (payload.regen !== true) {

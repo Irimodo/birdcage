@@ -1201,9 +1201,14 @@ async function upload(body) {
 /* ---------------- 梦境 ---------------- */
 /* 她说“我睡过去了……在梦里我……”这一类，就切进梦境线；说“我醒了”才回到现实。 */
 const DREAM_ENTER_RE = /(睡(过去|着|著|下|起来|迷糊)|倒头就睡|合上眼|闭上眼)[\s\S]{0,40}梦/;
+/* 已经睡着的说法本身就是入梦：她常分两句发「（我睡着了）」+「梦见了小时候的他」，
+   第一句不带「梦」字，只靠上一行永远进不去。 */
+const DREAM_SLEPT_RE = /(我|自己|已经)?(都)?睡(着|著)了|睡(过去|著过去)|睡着了以后|沉沉睡去/;
+/* 明确在讲梦见的内容：不再要求带「睡」字。 */
+const DREAM_DREAMT_RE = /(梦见了|梦到了|做了个梦)/;
 /* 光说「睡」只是休息，不算进梦；必须有「梦里」这层意思才算。
    「我现在在梦里」「在梦里我…」这种明确站在梦里说话的，也进。 */
-const DREAM_ENTER_RE2 = /(我现在在梦里|我(已经)?进到?梦里|在梦里我|梦里我|梦境里我)/;
+const DREAM_ENTER_RE2 = /(我现在在梦里|我(已经)?进(到|入)?(了)?梦(里|中)|在梦(里|中)|梦里我|梦境里)/;
 const DREAM_RETRO_RE = /(刚刚|刚才|昨晚|昨天|昨夜|前天|之前|上次|那天|以前|前几天)/;
 const DREAM_EXIT_RE = /(我醒(了|过来|来)|醒过来|从梦里醒|梦醒了|我睁开眼(睛)?)/;
 const DREAM_CHILD_RE = /(小时候|小(的)?时候|幼(儿|年)|童年|八岁|小(小)?的(他|帳|帐)|回到(了)?(那(一)?年|从前))/;
@@ -1211,9 +1216,9 @@ const DREAM_CHILD_RE = /(小时候|小(的)?时候|幼(儿|年)|童年|八岁|�
 function dreamWanted(text) {
   const s = String(text || '');
   if (DREAM_EXIT_RE.test(s)) return 'exit';
-  if (DREAM_ENTER_RE.test(s) || DREAM_ENTER_RE2.test(s)) return 'enter';
-  // 讲的是「刚刚／昨晚」那场已经结束的梦：不进梦，就在现实里接着聊。
+  // 讲的是「刚刚／昨晚」那场已经结束的梦：先进这一条，不然「刚睡醒／昨晚梦见」会被当成入梦。
   if (DREAM_RETRO_RE.test(s) && /(梦|梦里)/.test(s)) return '';
+  if (DREAM_ENTER_RE.test(s) || DREAM_ENTER_RE2.test(s) || DREAM_SLEPT_RE.test(s) || DREAM_DREAMT_RE.test(s)) return 'enter';
   return '';
 }
 function enterDream(cfg, text) {
@@ -1294,6 +1299,12 @@ async function chat(body) {
     }
     if (want === 'exit' && inDream) { exitDream(); dreamNote = DREAM_EXIT_NOTE; dreamChanged = 'exit'; }
     else if (want === 'enter' && !inDream) { enterDream(cfg, text); dreamNote = DREAM_ENTER_NOTE; dreamChanged = 'enter'; }
+    else if (inDream && st0.dream_timeline !== 'E' && DREAM_CHILD_RE.test(String(text || ''))) {
+      // 已经在梦里，这一句才说到小时候的他：就地换成幼年那一套，不用她退出再重进。
+      saveState({ dream_timeline: 'E' });
+      dreamNote = DREAM_CHILD_RULE;
+      dreamChanged = 'child';
+    }
   }
   const dreamCfg = (() => {
     const st = loadState();
@@ -1369,7 +1380,11 @@ async function chat(body) {
     applied.bg_user = applied.bg_char = loadState().background;
   }
   // 梦境里他一定在场：模型顺手写的 apart=true 在梦里一律作废（醒来时 exitDream 会还原真实的关系）。
-  if (loadState().dream && (applied.apart === true)) applied.apart = false;
+  // 包括上一轮遗留的 apart=true——那正是梦里空无一人的原因。
+  if (loadState().dream) {
+    if (applied.apart === true) applied.apart = false;
+    if (loadState().apart) saveState({ apart: false });
+  }
   if (Object.keys(applied).length) saveState(applied);
   // 记忆只由每 30 轮的自动总结写入；忽略模型偶尔漏出的 @@MEMO，避免又变成一句话一条。
   // addMemory(parsed.memos);
