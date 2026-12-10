@@ -1599,6 +1599,7 @@ function setMode(m) {
   }
 }
 
+let suppressBubbleClick = false;
 function addBubble(who, text, kind, meta) {
   const body = $('#lineBody');
   const row = document.createElement('div');
@@ -1626,6 +1627,13 @@ function addBubble(who, text, kind, meta) {
   b.className = 'bubble ' + (kind || '');
   b.textContent = text;
   row.appendChild(b);
+  if (who === 'me') {
+    // 点自己的气泡：原地出光标直接改。用 click 而不是 pointerup —— iOS 只有 click 算手势。
+    row.addEventListener('click', () => {
+      if (suppressBubbleClick) { suppressBubbleClick = false; return; }
+      editBubble(row);
+    });
+  }
   body.appendChild(row);
   body.scrollTop = body.scrollHeight;
   return row;
@@ -1651,7 +1659,8 @@ function isMyRow(row) {
 function editBubble(row) {
   const b = row.querySelector('.bubble');
   const hi = Number(row.dataset.hi);
-  if (!b || !Number.isInteger(hi) || b.isContentEditable) return;
+  if (!b || b.isContentEditable) return;
+  if (!Number.isInteger(hi) || hi < 0) { toast('这条还没存进记录，改不了'); return; }
   const orig = String(b.textContent || '');
   b.contentEditable = 'true';
   b.classList.add('editing');
@@ -1756,19 +1765,15 @@ function bindLongPress() {
     clearTimeout(lpTimer);
     lpTimer = setTimeout(() => {
       fired = true;
+      suppressBubbleClick = true;
+      setTimeout(() => { suppressBubbleClick = false; }, 450);   // 万一没等来 click，别把下一次点按吞了
       if (navigator.vibrate) { try { navigator.vibrate(12); } catch (_) {} }
       openDelSheet(row);
     }, 460);
   });
-  body.addEventListener('pointerup', (e) => {
+  body.addEventListener('pointerup', () => {
     clearTimeout(lpTimer);
-    const st = lpStart;
     lpStart = null;
-    if (fired || !st) return;
-    // 轻点自己最后一条：直接拉回输入框改，不用长按
-    if (Date.now() - st.t > 300) return;
-    if (Math.abs(e.clientX - st.x) > 10 || Math.abs(e.clientY - st.y) > 10) return;
-    if (isMyRow(st.row)) editBubble(st.row);
   });
   ['pointercancel', 'pointerleave'].forEach((t) => {
     body.addEventListener(t, () => { clearTimeout(lpTimer); lpStart = null; });
@@ -1791,6 +1796,13 @@ function sysBubble(text) {
   b.className = 'bubble sys';
   b.textContent = text;
   row.appendChild(b);
+  if (who === 'me') {
+    // 点自己的气泡：原地出光标直接改。用 click 而不是 pointerup —— iOS 只有 click 算手势。
+    row.addEventListener('click', () => {
+      if (suppressBubbleClick) { suppressBubbleClick = false; return; }
+      editBubble(row);
+    });
+  }
   body.appendChild(row);
   body.scrollTop = body.scrollHeight;
   return row;

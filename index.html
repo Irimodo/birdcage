@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-build="68">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -8,6 +8,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="鳥籠">
 <meta name="theme-color" content="#14100e">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta http-equiv="expires" content="0">
 <title>鸟笼</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
@@ -383,6 +386,28 @@
 
 <script src="pure-data.js?v=44"></script>
 <script src="engine.js?v=54"></script>
-<script src="app.js?v=67"></script>
+<script src="app.js?v=68"></script>
+<script>
+/* 加到桌面图标以后，Safari 会把 index.html 自己缓存住，页面里的脚本版本号也跟着不动，
+   于是推送了新版但打开还是旧的。这里每次打开偷取一次线上 index.html，
+   版本对不上就换个带参数的地址重开，保证拿到的永远是当前版本。 */
+(function () {
+  try {
+    var cur = document.documentElement.getAttribute('data-build') || '';
+    fetch('index.html?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.text(); })
+      .then(function (t) {
+        var m = t.match(/data-build="(\d+)"/);
+        if (!m || m[1] === cur) return;
+        var key = 'bc_build_' + m[1];
+        try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch (e) {}
+        var u = new URL(location.href);
+        u.searchParams.set('b', m[1]);
+        location.replace(u.toString());
+      })
+      .catch(function () {});
+  } catch (e) {}
+})();
+</script>
 </body>
 </html>
