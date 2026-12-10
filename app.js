@@ -27,8 +27,6 @@ const S = {
   queue: [],
   queueTimer: null,
   look: { bg: '', ava: '' },   // 线上聊天：自定义壁纸 / 对方头像（只存本机）
-  editAt: null,                // 正在改的是哪一条已发消息（历史下标）
-  forceNow: false,             // 改完重发时跳过「多发送延迟」，立刻发
 };
 
 const FACE_ORDER = ['normal', 'smile', 'sulk', 'down', 'closed_smile', 'surprised', 'angry',
@@ -1107,15 +1105,6 @@ function enqueue() {
   const notes = S.attachNotes.slice();
   if (!text && !notes.length) return;
 
-  // 改错字重发：先撤掉原来那条和它后面的回复，再按新文字发一遍
-  if (Number.isInteger(S.editAt) && S.mode === 'online') {
-    const at = S.editAt;
-    S.editAt = null;
-    $('#lineInput').classList.remove('editing');
-    replaceSent(at, text, notes);
-    return;
-  }
-
   inputEl.value = '';
   clearAttach();
   const pov = currentPov();
@@ -1136,37 +1125,10 @@ function enqueue() {
   }
   queueLabel();
 
-  const delay = S.forceNow ? 0 : Number((S.cfg.ui || {}).multi_send_delay ?? 8) * 1000;
-  S.forceNow = false;
+  const delay = Number((S.cfg.ui || {}).multi_send_delay ?? 8) * 1000;
   if (delay <= 0) { flushQueue(); return; }
   clearTimeout(S.queueTimer);
   S.queueTimer = setTimeout(flushQueue, delay);
-}
-
-/* 撤回「那条 + 它后面那条回复」，再把新文字按正常流程发出去 */
-async function replaceSent(idx, text, notes) {
-  const arr = S.histOnline || [];
-  let cnt = 1;
-  if (arr[idx] && arr[idx].role === 'user' && arr[idx + 1] && arr[idx + 1].role === 'assistant') cnt = 2;
-  try {
-    const r = await getJSON('/api/history/delete', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ channel: 'online', index: idx, count: cnt }),
-    });
-    if (!r.ok) { toast(r.error || '换不掉这条'); $('#lineInput').value = text; return; }
-    S.histOnline = r.history || [];
-    renderOnlineHistory(S.histOnline);
-    updateRetryBtn();
-  } catch (e) {
-    toast('换不掉这条：' + e.message);
-    $('#lineInput').value = text;
-    return;
-  }
-  inputEl.value = text;
-  S.attachNotes = notes.slice();
-  S.forceNow = true;
-  enqueue();
 }
 
 const retryBtn = $('#btnRetry');
@@ -1562,6 +1524,17 @@ function readImageFile(file, maxSide, quality) {
 function showLastLine(hist) {
   const cleanHist = (hist || []).map((x) => x.role === 'assistant' ? Object.assign({}, x, { content: cleanAssistantText(x.content) }) : x)
     .filter((x) => x.role !== 'assistant' || x.content);
+  const lastMsg = cleanHist.length ? cleanHist[cleanHist.length - 1] : null;
+  // 最后一句是我说的：框里留我的这句话，左上角挂上名字（以前这里被清空了）
+  if (lastMsg && lastMsg.role === 'user') {
+    setSpeaker(lastMsg.pov === 'char' ? NAME_HIM : NAME_ME);
+    const el0 = sayEl();
+    el0.className = 'say ' + (lastMsg.pov === 'char' ? 'nar' : 'me');
+    el0.textContent = String(lastMsg.content || '');
+    S.histPageQueue = null;
+    nextDot().classList.remove('on');
+    return;
+  }
   const lastAssistant = [...cleanHist].reverse().find((x) => x.role === 'assistant');
   if (!lastAssistant) {
     setSpeaker('');
@@ -1612,11 +1585,6 @@ async function refreshAfterRegen(channel) {
 
 function setMode(m) {
   S.mode = m;
-  if (m !== 'online') {           // 换到线下就不该还挂着「替换某条线上消息」
-    S.editAt = null;
-    const li = $('#lineInput');
-    if (li) { li.classList.remove('editing'); li.value = ''; }
-  }
   $('#online').classList.toggle('show', m === 'online');
   $('#btnMode').textContent = m === 'online' ? '线下' : '线上';
   const pb = $('#btnPov'); if (pb) pb.classList.toggle('hide', m === 'online');
@@ -1674,22 +1642,58 @@ function lastUserIdx() {
   return -1;
 }
 
-function canEditRow(row) {
-  if (!row || !row.dataset || row.dataset.kind !== 'record') return false;
-  const hi = Number(row.dataset.hi);
-  return Number.isInteger(hi) && hi === lastUserIdx();
+function isMyRow(row) {
+  return !!row && !!row.dataset && row.dataset.kind === 'record';
 }
 
-function startEdit(row) {
+/* 就在气泡里改：点一下出光标，直接删字加字，点别处或按回车存下来。
+   只改这一条的正文，不重新生成——错字修掉，后面的剧情不用重来。 */
+function editBubble(row) {
+  const b = row.querySelector('.bubble');
   const hi = Number(row.dataset.hi);
-  const item = (S.histOnline || [])[hi];
-  if (!item) { toast('这条找不到了'); return; }
-  S.editAt = hi;
-  $('#lineInput').value = String(item.content || '');
-  $('#lineInput').classList.add('editing');
-  $('#lineInput').focus();
-  try { $('#lineInput').setSelectionRange(9999, 9999); } catch (_) {}
-  toast('改完直接发，会把刚才那条换掉');
+  if (!b || !Number.isInteger(hi) || b.isContentEditable) return;
+  const orig = String(b.textContent || '');
+  b.contentEditable = 'true';
+  b.classList.add('editing');
+  b.focus();
+  // iOS 上第一次 focus 有时不弹键盘，补一次
+  setTimeout(() => { try { b.focus(); } catch (_) {} }, 80);
+  try {
+    const r = document.createRange();
+    r.selectNodeContents(b);
+    r.collapse(false);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+  } catch (_) {}
+  let done = false;
+  const finish = async (save) => {
+    if (done) return;
+    done = true;
+    b.contentEditable = 'false';
+    b.classList.remove('editing');
+    const next = String(b.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!save || !next || next === orig.trim()) { b.textContent = orig; return; }
+    b.textContent = next;
+    row.dataset.raw = next;
+    try {
+      const r = await getJSON('/api/history/edit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel: 'online', index: hi, text: next }),
+      });
+      if (!r.ok) { toast(r.error || '没改上'); b.textContent = orig; return; }
+      S.histOnline = r.history || S.histOnline;
+    } catch (e) {
+      toast('没改上：' + e.message);
+      b.textContent = orig;
+    }
+  };
+  b.addEventListener('blur', () => finish(true));
+  b.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); finish(true); b.blur(); }
+    else if (e.key === 'Escape') { e.preventDefault(); finish(false); b.blur(); }
+  });
 }
 
 function openDelSheet(row) {
@@ -1698,8 +1702,6 @@ function openDelSheet(row) {
   row.classList.add('sel');
   const raw = (row.dataset.raw || row.textContent || '').trim();
   $('#dsText').textContent = raw.length > 28 ? raw.slice(0, 28) + '…' : raw;
-  const ed = $('#dsEdit');
-  if (ed) ed.hidden = !canEditRow(row);
   const sheet = $('#delSheet');
   const comp = document.querySelector('.line-composer');
   if (comp) {
@@ -1766,7 +1768,7 @@ function bindLongPress() {
     // 轻点自己最后一条：直接拉回输入框改，不用长按
     if (Date.now() - st.t > 300) return;
     if (Math.abs(e.clientX - st.x) > 10 || Math.abs(e.clientY - st.y) > 10) return;
-    if (canEditRow(st.row)) startEdit(st.row);
+    if (isMyRow(st.row)) editBubble(st.row);
   });
   ['pointercancel', 'pointerleave'].forEach((t) => {
     body.addEventListener(t, () => { clearTimeout(lpTimer); lpStart = null; });
@@ -1872,24 +1874,13 @@ $('#linePlus').onclick = () => $('#file').click();
 $('#lineMenu').onclick = () => openPanel();   // 线上模式右上角 ☰ = 设置
 bindLongPress();
 $('#dsCancel').onclick = () => closeDelSheet();
-$('#dsEdit').onclick = () => {
-  const row = delTarget;
-  closeDelSheet();
-  if (row) startEdit(row);
-};
 $('#dsDel').onclick = async () => {
   const row = delTarget;
   closeDelSheet();
   if (row) await deleteOneBubble(row);
 };
 $('#lineBody').addEventListener('scroll', () => { if (delTarget) closeDelSheet(); }, { passive: true });
-$('#lineInput').addEventListener('input', () => {
-  if (!String($('#lineInput').value || '').trim() && Number.isInteger(S.editAt)) {
-    S.editAt = null;
-    $('#lineInput').classList.remove('editing');
-  }
-  updateRetryBtn();
-});
+$('#lineInput').addEventListener('input', updateRetryBtn);
 $('#lineHint').onclick = () => flushQueue();
 $('#lineInput').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#lineSend').click(); }

@@ -735,8 +735,6 @@ body.touch .seg-btn { font-size: 19px; padding: 9px 14px; }
   outline: none;
 }
 .line-field input::placeholder { color: rgba(236,231,221,.42); }
-/* 正在改一条已发的消息时，输入框描一圈，免得忘了这是「替换」不是「新发」 */
-.line-field input.editing { box-shadow: inset 0 -1px 0 rgba(200,169,122,.85); }
 .line-plus {
   width: 36px; height: 36px; border-radius: 50%;
   background: #1d1a16; border: 1px solid rgba(200,169,122,.28);
@@ -782,16 +780,18 @@ body.touch .seg-btn { font-size: 19px; padding: 9px 14px; }
 .del-sheet.on { display: flex; }
 .ds-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .86; }
 .ds-btns { display: flex; gap: 6px; flex: none; }
-.ds-cancel, .ds-del, .ds-edit {
+.ds-cancel, .ds-del {
   font: inherit; font-size: 12px; padding: 5px 11px; border-radius: 8px; cursor: pointer;
   border: 1px solid rgba(200,169,122,.34); background: transparent; color: #ece3d4;
 }
-.ds-edit { border-color: rgba(200,169,122,.6); color: #c8a97a; }
 .ds-del { background: #a2453b; border-color: #a2453b; color: #fff; }
 .brow.sel .bubble { outline: 2px solid rgba(200,169,122,.75); outline-offset: 2px; }
 .bubble { -webkit-touch-callout: none; }
+/* 自己的气泡可以直接点进去改字：给光标、给选中能力 */
+.brow.me .bubble { -webkit-user-select: text; user-select: text; cursor: text; }
+.bubble.editing { outline: 1px dashed rgba(200,169,122,.8); outline-offset: 2px; }
 body.touch .del-sheet { font-size: 15px; padding: 10px 12px; }
-body.touch .ds-cancel, body.touch .ds-del, body.touch .ds-edit { font-size: 15px; padding: 8px 16px; }
+body.touch .ds-cancel, body.touch .ds-del { font-size: 15px; padding: 8px 16px; }
 
 /* ================= 手机版适配（iOS/安卓浏览器 + 加到主屏幕） ================= */
 /* 舞台仍是 816×624 的等比缩放；这里只是把「单位」里的字号/控件放大，

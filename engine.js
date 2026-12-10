@@ -1485,6 +1485,20 @@ async function request(url, opt) {
         return { ok: true };
       } catch (e) { return { ok: false, error: e.message || String(e) }; }
     }
+    if (path === '/api/history/edit') {
+      const ch = body.channel === 'online' ? 'online' : 'offline';
+      const idx = Number(body.index);
+      const text = String(body.text == null ? '' : body.text).trim();
+      const h = loadHistory();
+      if (!Number.isInteger(idx) || idx < 0 || idx >= h[ch].length) {
+        return { ok: false, error: '这条记录不在了' };
+      }
+      if (!text) return { ok: false, error: '不能改成空的' };
+      // 只改这一条的正文，不触发生成：错字就地改掉，后面的剧情不用重来。
+      h[ch][idx] = Object.assign({}, h[ch][idx], { text });
+      writeRaw(HIST_KEY, h);
+      return { ok: true, history: historyForApi(ch) };
+    }
     if (path === '/api/history/delete') {
       const ch = body.channel === 'online' ? 'online' : 'offline';
       const idx = Number(body.index);
