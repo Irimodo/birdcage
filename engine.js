@@ -443,6 +443,40 @@ function cleanAssistantForPrompt(text) {
   s = cleanLines(s);
   return s.trim();
 }
+/* 进梦那一句「我睡过去了…在梦里我梦到…」不是台词，是昏沉里的念头。
+   如果原样当 user 消息喂进去，模型会把它当她说出口的话念回去（“梦里我梦到了我们小时候……”我喃喃出声）。
+   这里剥掉引导词，改写成旁白式的场景说明。 */
+function dreamEnterText(s) {
+  const PUNC = /^[，。,.、！!？?…：:；;—\-\s]+/;
+  let t = String(s || '').replace(/\s+/g, ' ').trim();
+  t = t.replace(/^[^，。,.！!？?…]*?(睡过去|睡着|睡著|睡下|睡熟|闭上眼|闭上眼睛|合上眼|倒头就睡)[^，。,.！!？?…]*[，。,.！!？?…]*/, '');
+  // 连剥几轮：「我做了个梦，梦里我梦到了…」这种套娃要一层层脱。
+  const STEP = [
+    /^(昨晚|昨天夜里|昨天|今天|今晚|刚才|刚刚)/,
+    /^(我)?(又)?(做|作)(了)?(个|一个)?梦/,
+    /^(我)?(又)?(梦到|梦见|夢見|夢到)/,
+    /^(在)?梦(里|中|境)(面)?(我)?(又)?/,
+    /^(在)?梦(我)?(又)?/,
+    /^(我)?(看到了|看见了|看到了|回到|回到|来到)(了)?/,
+    /^了/,
+  ];
+  for (let i = 0; i < 10; i++) {
+    t = t.replace(PUNC, '');
+    let hit = false;
+    for (const re of STEP) {
+      const n = t.replace(re, '');
+      if (n !== t) { t = n; hit = true; break; }
+    }
+    if (!hit) break;
+  }
+  t = t.replace(PUNC, '').trim();
+  if (/梦/.test(t)) t = t.replace(/[^，。！？、,.!?]*梦[^，。！？、,.!?]*[，。！？、,.!?]?/g, '').replace(PUNC, '').trim();
+  if (!t || t.length < 2) t = '一片看不出是哪里的地方';
+  // 这段会被当成 user 消息喂回去，所以它自己绝对不能带“梦”字，否则模型下一轮就跟着说梦。
+  return '（我已经睡过去了。这不是说出口的话，只是我昏沉里冒出来的念头，谁也没听见。'
+    + '眼前的画面从这里接下去：' + t + '。）';
+}
+
 function historyLines(since, channel, stage = 'A', skipDream = false) {
   const h = loadHistory();
   const raw = h[channel === 'online' ? 'online' : 'offline'];
@@ -454,6 +488,7 @@ function historyLines(since, channel, stage = 'A', skipDream = false) {
     if (obj.role === 'assistant' && HISTORY_BAD_RE.test(obj.text)) return;
     if (obj.role === 'assistant' && stage !== 'C' && WIFE_WORD_RE.test(obj.text)) return;
     let text = obj.text;
+    if (obj.role === 'user' && (obj.dreamEnter || (obj.dream && /(睡过去|睡着了|做了?个?梦|在梦里|梦里我|我梦见|我梦到)/.test(obj.text)))) text = dreamEnterText(text);
     if (obj.role === 'assistant') {
       text = cleanAssistantForPrompt(text);
       if (!text) return;
@@ -888,9 +923,20 @@ function povFilter(text, pov) {
   if (pov !== 'user') return text;
   const lines = String(text || '').split('\n').map((x) => x.trim()).filter(Boolean)
     .filter((x) => !/^[（(]/.test(x))                                   // 裸括号：当成帳的心声，删
-    .filter((x) => !/^(?:雅[樂乐]代\s*)?(?:帳|帐)\s*(?:\[[A-Za-z_]+\])?\s*[：:]?\s*[（(]/.test(x))  // 「帳：（…）」这种带名字的心声，删
+    .filter((x) => !/^(?:雅[樂乐楽]代\s*)?(?:帳|帐)\s*(?:\[[A-Za-z_]+\])?\s*[：:]?\s*[（(]/.test(x))  // 「帳：（…）」这种带名字的心声，删
     .filter((x) => !/^(?:帳|帐)[^「『（(:：]{0,6}(心想|心里想|内心)/.test(x));
   return lines.join('\n') || '他没有开口，只是看着我。';
+}
+
+/* 梦中兜底：梦里的人不知道自己在做梦，「梦」这个字不该从任何人嘴里出来。
+   只掐那些一定是漏了馅的句子，剩下的照留，避免整段被删空。 */
+const DREAM_LEAK_RE = /(这是梦|在做梦|在做夢|我梦到|我梦见|梦里我|夢里我|像梦一样|像夢一樣|梦醒了|夢醒了|梦里的我|这是我的梦|你该醒了)/;
+function dreamFilter(text) {
+  const lines = String(text || '').split('\n');
+  const keep = lines.filter((x) => !DREAM_LEAK_RE.test(x));
+  if (keep.length === lines.length) return text;
+  const out = keep.join('\n').trim();
+  return out || '他没有回答，只是看着我。';
 }
 function parseMemoLine(s) {
   if (!s || ['-', '无', 'none'].includes(s.trim())) return [];
@@ -980,8 +1026,8 @@ function splitReply(raw) {
 /* ---------------- 配角 / 状态校验 ---------------- */
 const GUEST_PEOPLE = {
   kagami: /(?:平井\s*)?(?:鏡太郎|镜太郎)/,
-  father: /(?:雅[樂乐]代\s*)?暁/,
-  mother: /(?:雅[樂乐]代\s*)?(?:香[穗穂]留|かほる)/,
+  father: /(?:雅[樂乐楽]代\s*)?暁/,
+  mother: /(?:雅[樂乐楽]代\s*)?(?:香[穗穂]留|かほる)/,
 };
 function guestLineRes() {
   const out = {};
@@ -1167,11 +1213,13 @@ const DREAM_RULE = `【梦境 · 硬规则，压过上面的时间锚点和场�
 4. 现实的事在梦里可以不存在、可以不一样。婚约、破产、债务、打工这些不必与现实的进度一致；不要拿现实时间线去纠正梦，也不要提“你现在不是在做女招待吗”这类现实清算。
 5. 不要推进到醒来。只有実雪自己说醒了，这段才结束；在那之前一直待在梦里，不要写天亮、不要写睁眼、不要写“梦该醒了”。
 6. 梦不是现实记录。这里发生的事不写进长期记忆，天亮后也不必当成真的发生过。
-7. 就算现在是线上模式（隔着手机），这段梦也照面对面的写法来：梦里看得见他、碰得到他，不要写“你在手机那头”“我发消息给你”这种距离感。`;
+7. 就算现在是线上模式（隔着手机），这段梦也照面对面的写法来：梦里看得见他、碰得到他，不要写“你在手机那头”“我发消息给你”这种距离感。
+8. 【“梦”这个字一次都不许出现】帳的话里、旁白里、実雪的台词里，都不准出现“梦”“梦里”“做梦”“梦到”“梦见”“梦中”“这是梦”“像梦一样”。已經在梦里了，梦里的一切对里面的人就是事实，没有人会管它叫梦。実雪要是心里犯疑，只能写“这里不太对”“怎么会有这个味道”这种具体的疑，不许点破成“梦”。
+9. 她进梦前那句“我睡过去了……在梦里我……”，不是台词，你也没听见。不要复述它、不要让它出现在引号里、不要写“我喃喃出声”“我自言自语”。你只需要把她眼前的画面接下去写。`;
 
 const DREAM_CHILD_RULE = `【梦里的他 · 小时候】此刻的帳是小孩子的样子和心智（约八到十岁），不是高中生，也没有后来那些算计。说话是孩子的口吻，短、直、会闹、会因为一点小事高兴或赌气；不要用成年人的语气讲婚约、责任、将来。立绘是幼年那套，不要写“他长大了”“他还是那个样子”这类对照。`;
 
-const DREAM_ENTER_NOTE = `【刚刚 · 她睡过去了】実雪刚说她睡过去了，现在已经在梦里。请直接从梦里的场景开始写：她看见的第一样东西、身边是谁、她在哪。不要写“你睡着了”这种旁白，也不要解释这是怎么进的梦。这一轮就把梦打开，让帳在梦里出现并说话。`;
+const DREAM_ENTER_NOTE = `【刚刚 · 她睡过去了】実雪刚睡过去，现在已经在梦里。她刚才发的那段不是台词，是昏沉里的念头，梦里没人听见，不要复述、不要写成她开口说话。请直接从梦里的场景开始写：她睁开眼看见的第一样东西、周围什么味道和声音、身边是谁。不要写“你睡着了”，不要解释怎么进的梦，也不要出现“梦”这个字。这一轮就把画面打开，让帳在梦里出现并说话。`;
 
 const DREAM_EXIT_NOTE = `【刚刚 · 她醒了】梦结束了，现在回到现实。她刚睁开眼，现实里的地点、时间、身份都恢复原样，梦里发生的事不作数。帳不知道她梦见了什么（除非她自己说），不要提“刚才在梦里”；按现实接着写，可以用一句“你怎么了／脸色不太好”这类现实反应起头。`;
 
@@ -1233,7 +1281,7 @@ async function chat(body) {
   }
   let raw;
   try {
-    raw = await callModel(cfg, buildMessages(dreamCfg, text, [dreamNote, extraSystem].filter(Boolean).join('\n\n'), channel, pov), 90000);
+    raw = await callModel(cfg, buildMessages(dreamCfg, (dreamChanged === 'enter' ? dreamEnterText(text) : text), [dreamNote, extraSystem].filter(Boolean).join('\n\n'), channel, pov), 90000);
   } catch (e) {
     if (regenBackup) {
       const h = loadHistory();
@@ -1248,6 +1296,7 @@ async function chat(body) {
   if (channel === 'online') reply = onlineFilter(reply);
   else reply = povFilter(reply, pov);
   if (!reply) reply = '他没有开口，只是看着我。';
+  if (loadState().dream) reply = dreamFilter(reply);
   const applied = sanitizeStatePatch(parsed.statePatch);
   if (Object.keys(FS.manifest.guests || {}).length) {
     const spoke = replySpeaksGuest(reply);
@@ -1273,7 +1322,7 @@ async function chat(body) {
   // 记忆只由每 30 轮的自动总结写入；忽略模型偶尔漏出的 @@MEMO，避免又变成一句话一条。
   // addMemory(parsed.memos);
   const inDream = !!loadState().dream;
-  appendChat('user', histText, inDream ? { pov, dream: true } : { pov }, channel);
+  appendChat('user', histText, dreamChanged === 'enter' ? { pov, dream: true, dreamEnter: true } : (inDream ? { pov, dream: true } : { pov }), channel);
   appendChat('assistant', reply, Object.assign({ pov }, inDream ? { dream: true } : {}, Object.keys(applied).length ? { state: applied } : null), channel);
   if (channel !== 'online') { clearTouches(); clearScene(); }
   tickSummary(cfg, channel);

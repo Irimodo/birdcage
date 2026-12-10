@@ -568,7 +568,7 @@ function ambientSpeaker(scan) {
 /* 一行是谁说的：`鏡太郎[cold]：「…」` 归配角；「…」归帳；括号里是心声；其余是旁白/动作（不显示名字） */
 function parseLine(line) {
   const raw = String(line);
-  const m = raw.match(/^(?:(?:平井|雅[樂乐]代)\s*)?(鏡太郎|镜太郎|暁|香[穗穂]留|かほる)\s*(?:\[([A-Za-z_]+)\])?\s*[：:]\s*/);
+  const m = raw.match(/^(?:(?:平井|雅[樂乐楽]代)\s*)?(鏡太郎|镜太郎|暁|香[穗穂]留|かほる)\s*(?:\[([A-Za-z_]+)\])?\s*[：:]\s*/);
   if (m) {
     const n = m[2];
     const gid = (n === '鏡太郎' || n === '镜太郎') ? 'kagami' : (n === '暁' ? 'father' : 'mother');
@@ -579,8 +579,8 @@ function parseLine(line) {
   const scan = wrapped ? wrapped[1] : raw;
   /* 模型会照原包脚本的样子把名字和表情键漏出来（帳[grin_blush]：「…」）。
      界面上不该出现这串东西：名字前缀吃掉，表情键拿去换立绘。 */
-  const selfLab = raw.match(/^(?:雅[樂乐]代\s*)?(帳|帐|実雪|实雪)\s*(?:\[([A-Za-z_]+)\])?\s*[：:]\s*/) ||
-                  raw.match(/^(?:雅[樂乐]代\s*)?(帳|帐|実雪|实雪)\s*(?:\[([A-Za-z_]+)\])?\s*(?=[「『])/);
+  const selfLab = raw.match(/^(?:雅[樂乐楽]代\s*)?(帳|帐|実雪|实雪)\s*(?:\[([A-Za-z_]+)\])?\s*[：:]\s*/) ||
+                  raw.match(/^(?:雅[樂乐楽]代\s*)?(帳|帐|実雪|实雪)\s*(?:\[([A-Za-z_]+)\])?\s*(?=[「『])/);
   if (selfLab) {
     const me = (selfLab[1] === '実雪' || selfLab[1] === '实雪');
     const fk = selfLab[2] ? selfLab[2].toLowerCase() : '';
