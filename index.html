@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="85">
+<html lang="zh-CN" data-build="86">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
 <link rel="icon" href="icon-192.png?v=22">
-<link rel="stylesheet" href="style.css?v=55">
+<link rel="stylesheet" href="style.css?v=56">
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
@@ -129,6 +129,14 @@
     <div class="log memlog" id="diaryLog"></div>
     <div class="memfoot">
       <div class="diary-add">
+        <select id="diaryTag">
+          <option value="">其他</option>
+          <option value="外貌">外貌</option>
+          <option value="身体">身体</option>
+          <option value="喜好">喜好</option>
+          <option value="习惯">习惯</option>
+          <option value="身份">身份</option>
+        </select>
         <input id="diaryInput" type="text" placeholder="比如：実雪喜欢吃甜的">
         <button class="btn" id="btnDiaryAdd">记下</button>
       </div>
@@ -400,8 +408,8 @@
 </div>
 
 <script src="pure-data.js?v=45"></script>
-<script src="engine.js?v=64"></script>
-<script src="app.js?v=77"></script>
+<script src="engine.js?v=65"></script>
+<script src="app.js?v=78"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>

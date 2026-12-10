@@ -2134,7 +2134,8 @@ function memoryRow(it) {
   const kind = document.createElement('span');
   kind.className = 'mkind';
   const isDream = !!(it.dream || it.kind === 'dream');
-  kind.textContent = isDream ? '梦里' : (MEM_KIND[it.kind] || '事实');
+  const tag = String(it.tag || '').trim();
+  kind.textContent = isDream ? '梦里' : (it.kind === 'user' ? (tag || MEM_KIND.user) : (MEM_KIND[it.kind] || '事实'));
   if (isDream) { kind.classList.add('dream'); row.classList.add('dream'); }
   if (it.kind === 'user') kind.classList.add('user');
   const time = document.createElement('span');
@@ -2259,7 +2260,7 @@ if ($('#btnDiaryAdd')) {
     try {
       const r = await getJSON('/api/memory/add', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, tag: ($('#diaryTag') && $('#diaryTag').value) || '' }),
       });
       if (!r.ok) { toast(r.error || '没记上'); return; }
       S.memory = r.memory || [];

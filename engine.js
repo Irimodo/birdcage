@@ -326,7 +326,11 @@ function addMemory(items) {
     let mid = 'm' + Math.floor(Date.now() / 1000) + pad2(added);
     while (ids.has(mid)) mid += 'x';
     const isDream = !!(it.dream || it.kind === 'dream');
-    mem.push({ id: mid, t: stamp(false), kind: isDream ? 'dream' : (it.kind || 'fact'), dream: isDream || undefined, text, weight: Number(it.weight) || 3 });
+    const tag = String(it.tag || '').trim().slice(0, 6);
+    mem.push({
+      id: mid, t: stamp(false), kind: isDream ? 'dream' : (it.kind || 'fact'),
+      dream: isDream || undefined, tag: tag || undefined, text, weight: Number(it.weight) || 3,
+    });
     if (fp) seen.add(fp);
     ids.add(mid);
     added++;
@@ -624,10 +628,20 @@ function povRules(pov) {
 }
 /* 关于実雪的自动记录：不额外多发一次请求，就让主模型在正常回复里顺手带一行指令。 */
 const USER_NOTE_RULE = `【关于実雪的新信息｜顺手记一笔】
-这一轮如果她提到了关于她自己的、上面【关于実雪】里还没有的信息（喜欢或讨厌吃什么、口味、习惯、作息、怕什么、身体的事、喜欢的东西、称呼上的偏好、小小的执念），就在整段回复的最末尾单独一行输出：
-@@USER 実雪喜欢甜的
-一行只写一条，最多两条；用第三人称、一句话说完，不要堆形容词，不要写成他的观察日记。
-没有新信息就一行都不要输出；不要编，也不要把已经记过的再写一遍。这一行不会被显示给她看，绝对不能写进台词或旁白。`;
+这一轮如果她（或旁白）透露了关于她自己的、上面【关于実雪】里还没有的信息，就在整段回复最末尾单独输出，格式固定为：
+@@USER 分类|実雪喜欢吃甜的
+分类只能从这里选一个：外貌、身体、喜好、习惯、身份、其他。
+- 外貌：头发长度与发质、发色、眼睛、脸、身高、体型、常穿的打扮、饰物、身上的疤或痣。例如 @@USER 外貌|実雪的头发长到腰上，发梢有点自然卷
+- 身体：容易累、怕冷、旧伤、过敏、生理期、睡眠浅这类。
+- 喜好：吃的口味、讨厌什么、喜欢的花/颜色/天气/声音、怕什么。
+- 习惯：作息、睡前做什么、出门带什么、说话的小动作。
+- 身份：生日、年龄、学校专业、家里的情况、认识的人。
+- 其他：不属于上面几类的固定设定。
+规则：
+一行只写一条，最多两条；第三人称，一句话说完，带具体细节（数量、长度、时间），不要形容词堆砌，不要写成他的观察日记。
+只写她这一轮真的说过的；没提到就一行都不要输出，不要编，也不要把已经记过的换个说法再写一遍。
+如果她说的和现有档案冲突，以她这次说的为准，照实记。
+这一行不会被显示给她看，绝对不能写进台词或旁白。`;
 
 function spriteGroupForTimeline(timeline) {
   const base = (FS.manifest || {}).sprite || {};
@@ -774,7 +788,7 @@ function buildSystemBlocks(cfg, channel, pov) {
     .sort((a, b) => String(b.t || '').localeCompare(String(a.t || ''))).slice(0, 40);
   const aboutText = aboutList.length
     ? '【关于実雪 · 她自己说过的（当常识记着，别一条条念出来，也别拿它当台词）】\n'
-      + aboutList.map((x) => '- ' + (x.text || '')).join('\n')
+      + aboutList.map((x) => '- ' + (x.tag ? '[' + x.tag + '] ' : '') + (x.text || '')).join('\n')
     : '';
   const crossText = crossChannelText(channel);
   const blocks = [
@@ -1088,8 +1102,11 @@ function splitReply(raw) {
       return;
     }
     if (s.startsWith('@@USER')) {
-      const rest = s.slice(6).trim().replace(/^[：:]+/, '').trim();
-      if (rest) userNotes.push(rest);
+      let rest = s.slice(6).trim().replace(/^[：:]+/, '').trim();
+      let tag = '';
+      const m = rest.match(/^[【\[]?([^|｜\]】]{1,6})[】\]]?\s*[|｜]\s*([\s\S]+)$/);
+      if (m) { tag = m[1].trim(); rest = m[2].trim(); }
+      if (rest) userNotes.push({ text: rest, tag });
       return;
     }
     if (s.startsWith('@@MEMO')) {
@@ -1411,7 +1428,7 @@ async function chat(body) {
   }
   if (parsed.userNotes && parsed.userNotes.length) {
     // 她这一轮说到的关于自己的新信息，直接进「日记」，下一轮起就在上下文中。
-    addMemory(parsed.userNotes.map((t) => ({ kind: 'user', text: t, weight: 4 })));
+    addMemory(parsed.userNotes.map((n) => ({ kind: 'user', text: n.text, tag: n.tag || '', weight: 4 })));
   }
   const applied = sanitizeStatePatch(parsed.statePatch);
   if (Object.keys(FS.manifest.guests || {}).length) {
@@ -1576,7 +1593,7 @@ async function request(url, opt) {
     if (path === '/api/memory/add') {
       const text = String(body.text || '').trim();
       if (!text) return { ok: false, error: '内容不能为空' };
-      addMemory([{ kind: 'user', text, weight: Number(body.weight) || 4 }]);
+      addMemory([{ kind: 'user', tag: body.tag, text, weight: Number(body.weight) || 4 }]);
       return { ok: true, memory: loadMemory() };
     }
     if (path === '/api/memory/delete') {

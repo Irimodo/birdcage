@@ -426,6 +426,13 @@ body.timeline-e .sprite { height: 75% !important; background-size: auto 100% !im
   font: inherit; font-size: 15px; padding: 7px 10px;
 }
 .diary-add input:focus { outline: none; border-color: rgba(200,169,122,.7); }
+.diary-add select {
+  flex: none; max-width: 92px;
+  background: rgba(255,255,255,.04);
+  border: 1px solid rgba(200,169,122,.28);
+  border-radius: 4px; color: var(--text);
+  font: inherit; font-size: 14px; padding: 7px 4px;
+}
 .diary-add .btn { flex: none; }
 .mrow {
   margin: 0 0 12px; padding: 11px 12px 9px;
