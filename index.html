@@ -111,7 +111,11 @@
     <h3><span>记 忆</span><span class="mini" id="memCount"></span>
       <button class="drawer-x" id="memClose">关闭</button></h3>
     <div class="log memlog" id="memLog"></div>
-    <div class="memfoot">这些是每次对话都会带给他的长期记忆。改一条、删一条都只影响那一条。</div>
+    <div class="memfoot">
+      <button class="btn" id="btnSumNow">整理最近对话</button>
+      <div id="sumOut" class="hint">会把还没整理进记忆的最近对话再读一遍，补成几条。要花一次接口请求。</div>
+      这些是每次对话都会带给他的长期记忆。改一条、删一条都只影响那一条。
+    </div>
   </div>
 
   <!-- 设置 -->
@@ -373,7 +377,7 @@
 </div>
 
 <script src="pure-data.js?v=44"></script>
-<script src="engine.js?v=50"></script>
-<script src="app.js?v=62"></script>
+<script src="engine.js?v=51"></script>
+<script src="app.js?v=63"></script>
 </body>
 </html>

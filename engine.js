@@ -110,12 +110,20 @@ APART=%APART%
 最近对话：
 %TRANSCRIPT%`;
 
-const SUMMARY_PROMPT = `【记忆整理 · 帳的日记】你是长期记忆的整理员。下面是一段角色（雅楽代 帳）与用户（九重 実雪）的最近对话。
-请只写 1 条长期记忆，格式严格为 \`kind|weight|text\`，只输出这一行；不要编号、不要解释、不要分成多条。
+const SUMMARY_PROMPT = `【记忆整理 · 帳的日记】你是长期记忆的整理员。下面是一段角色（雅楽代 帳）与用户（九重 実雪）的对话。
+请把这段对话里所有值得记住的事写成 2 到 5 条长期记忆，一条一行，格式严格为 \`kind|weight|text\`；不要编号、不要小标题、不要解释、不要写前言或结尾。
 kind 取 event / mood / promise / prefer / fact；weight 1-5（越重要越高）。
-text 必须用雅楽代帳的第一人称「我」写，像他写给自己看的日记：先写今天实际发生了什么，再写一个他当面没说出口的细节或心情。60-110 个汉字，短句，克制，不要总结陈词，不要分析关系，不要写「她让我明白」这种升华。
+text 必须用雅楽代帳的第一人称「我」写，像他写给自己看的日记：先写实际发生了什么，再写一个他当面没说出口的细节或心情。每条 50-160 个汉字，短句，克制，不要总结陈词，不要分析关系，不要写「她让我明白」这种升华。
 这是日记，不是第三人称摘要：不要写「実雪如何如何」的旁观句；日期和时间由界面显示，正文不要重复年月日。
-只写这段对话里真实出现过的事；没有值得留下的内容时，只输出 \`fact|1|-\`。`;
+【不要漏】下面这几类必须各占一条，哪怕看起来很小：
+1. 具体事件：去了哪里、做了什么、谁在场、谁说了关键的一句话。
+2. 承诺与约定：答应了什么、约好什么时候、什么条件。
+3. 称呼与关系的变化：她怎么叫他、他怎么叫她、称呼什么时候改了。
+4. 身体接触与距离：谁先伸手、碰到哪里、她躲了还是没躲。
+5. 她的情绪转折点：哭、笑、生气、沉默，由什么引起。
+6. 他自己的失态：说漏的话、没能说出口的话、被看穿的反应。
+不要把几条不同的事压成一条概括；一条只写一件事。同一件事的前后两半如果都重要，就分成两条写。
+只写这段对话里真实出现过的事，不要补写、不要推测动机；实在没有值得留下的内容时，只输出 \`fact|1|-\`。`;
 
 const HISTORY_BAD_RE = /吃撑|放你回去|做好觉悟|覚悟して|ご主人様|主人大人|你的狗|君の犬|犬にな|牙だけ|獠牙|去勢|絶育|押し倒|ペット/;
 const WIFE_WORD_RE = /妻子|老婆|奥さん|お嫁さん|俺の妻|我的妻子/;
@@ -297,36 +305,52 @@ function bgLabel(id) { const it = bgItem(id); return it ? (it.label || '') : '';
 
 /* ---------------- 记忆 ---------------- */
 function loadMemory() { const m = readRaw(MEM_KEY, []); return Array.isArray(m) ? m : []; }
+/* 重复检查：同一件事被总结两遍（尤其「补整理」之后）就会在列表里看到两条几乎一样的。
+   这里按去掉标点后的前 18 个字做指纹，已经有的就不再写。 */
+function memFingerprint(s) {
+  return String(s || '').replace(/[\s，。、！？…「」『』（）()【】\[\]·—\-~〜]/g, '').slice(0, 18);
+}
 function addMemory(items) {
   if (!items || !items.length) return 0;
   const mem = loadMemory();
   const ids = new Set(mem.map((x) => x.id));
+  const seen = new Set(mem.map((x) => memFingerprint(x.text)));
   let added = 0;
   items.forEach((it) => {
     const text = String((it && it.text) || '').trim();
     if (!text) return;
+    const fp = memFingerprint(text);
+    if (fp && seen.has(fp)) return;
     let mid = 'm' + Math.floor(Date.now() / 1000) + pad2(added);
     while (ids.has(mid)) mid += 'x';
     mem.push({ id: mid, t: stamp(false), kind: it.kind || 'fact', text, weight: Number(it.weight) || 3 });
+    if (fp) seen.add(fp);
     ids.add(mid);
     added++;
   });
   if (mem.length > 400) {
-    mem.sort((a, b) => (Number(a.weight) || 3) - (Number(b.weight) || 3) || String(a.t || '').localeCompare(String(b.t || '')));
-    const drop = mem.slice(0, mem.length - 400);
-    const rest = mem.filter((x) => !drop.includes(x)).sort((a, b) => String(a.t || '').localeCompare(String(b.t || '')));
-    rest.unshift({
-      id: 'm_archived', t: stamp(false), kind: 'fact', weight: 2,
-      text: '早期记忆（压缩）：' + drop.slice(0, 30).map((x) => x.text || '').join('；'),
-    });
-    writeRaw(MEM_KEY, rest);
+    const byW = mem.slice().sort((a, b) => (Number(a.weight) || 3) - (Number(b.weight) || 3) || String(a.t || '').localeCompare(String(b.t || '')));
+    const drop = byW.slice(0, mem.length - 400);
+    const dropIds = new Set(drop.map((x) => x.id));
+    const rest = mem.filter((x) => !dropIds.has(x.id)).sort((a, b) => String(a.t || '').localeCompare(String(b.t || '')));
+    /* 以前把几十条挤进一句话，等于全丢了。现在每 20 条压成一条，最多留 5 条压缩记忆。 */
+    const chunks = [];
+    for (let i = 0; i < drop.length; i += 20) chunks.push(drop.slice(i, i + 20));
+    const arch = chunks.slice(-5).map((c, i) => ({
+      id: 'm_archived_' + Date.now() + '_' + i, t: stamp(false), kind: 'fact', weight: 2,
+      text: '早期记忆（压缩）：' + c.map((x) => x.text || '').join('；'),
+    }));
+    writeRaw(MEM_KEY, arch.concat(rest));
   } else {
     writeRaw(MEM_KEY, mem);
   }
   return added;
 }
 function pickMemory(limit) {
-  return loadMemory().sort((a, b) => (Number(b.weight) || 3) - (Number(a.weight) || 3) || String(b.t || '').localeCompare(String(a.t || ''))).slice(0, limit);
+  // 记忆是「他记得的事」，喂太少等于失忆。默认从 12 条抬到 24 条，
+  // 但仍然是按权重、新的优先排，预算不够时先丢低权重的旧条目。
+  const n = Math.max(Number(limit) || 12, 24);
+  return loadMemory().sort((a, b) => (Number(b.weight) || 3) - (Number(a.weight) || 3) || String(b.t || '').localeCompare(String(a.t || ''))).slice(0, n);
 }
 function updateMemory(mid, text) {
   mid = String(mid || '').trim();
@@ -418,10 +442,12 @@ function cleanAssistantForPrompt(text) {
   s = cleanLines(s);
   return s.trim();
 }
-function recentHistory(turns, channel, stage = 'A') {
+function historyLines(since, channel, stage = 'A') {
   const h = loadHistory();
+  const raw = h[channel === 'online' ? 'online' : 'offline'];
   const lines = [];
-  h[channel === 'online' ? 'online' : 'offline'].forEach((obj) => {
+  raw.forEach((obj, i) => {
+    if (i < (since || 0)) return;
     if (!obj || !['user', 'assistant'].includes(obj.role) || !obj.text) return;
     if (obj.role === 'assistant' && HISTORY_BAD_RE.test(obj.text)) return;
     if (obj.role === 'assistant' && stage !== 'C' && WIFE_WORD_RE.test(obj.text)) return;
@@ -433,6 +459,10 @@ function recentHistory(turns, channel, stage = 'A') {
     }
     lines.push({ role: obj.role, content: text });
   });
+  return { lines, total: raw.length };
+}
+function recentHistory(turns, channel, stage = 'A') {
+  const lines = historyLines(0, channel, stage).lines;
   // 设置里写的是「聊天上下文条数」，按消息条数算；旧版误乘 2，
   // 填 100 实际会塞 200 条，容易让模型把更早的 user 也当成待回答的问题。
   const n = Math.max(2, Number(turns) || 12);
@@ -1000,11 +1030,24 @@ function sanitizeStatePatch(patch) {
 
 /* ---------------- 记忆自动总结 ---------------- */
 function summaryCounter() { const d = readRaw(SUMMARY_KEY, {}); return Number(d.n || 0) || 0; }
-function setSummaryCounter(n) { writeRaw(SUMMARY_KEY, { n: Number(n) || 0, t: stamp(false) }); }
+function setSummaryCounter(n) {
+  const d = readRaw(SUMMARY_KEY, {});
+  writeRaw(SUMMARY_KEY, Object.assign({}, d, { n: Number(n) || 0, t: stamp(false) }));
+}
+function summaryCursor(channel) {
+  const d = readRaw(SUMMARY_KEY, {});
+  return Number(channel === 'online' ? (d.curOn || 0) : (d.curOff || 0)) || 0;
+}
+function setSummaryCursor(channel, v) {
+  const d = readRaw(SUMMARY_KEY, {});
+  const k = channel === 'online' ? 'curOn' : 'curOff';
+  d[k] = Math.max(0, Number(v) || 0);
+  writeRaw(SUMMARY_KEY, d);
+}
 function parseMemoLines(raw) {
   const items = [];
   String(raw || '').split('\n').forEach((line) => {
-    line = line.trim().replace(/`/g, '').trim();
+    line = line.trim().replace(/^[-*·]\s*/, '').replace(/`/g, '').trim();
     if (!line || !line.includes('|')) return;
     const parts = line.split('|').map((x) => x.trim());
     if (parts.length < 3) return;
@@ -1012,15 +1055,29 @@ function parseMemoLines(raw) {
     if (!text || text === '-') return;
     items.push({ kind: kind || 'fact', weight: Number.isFinite(weight) ? Math.max(1, Math.min(5, weight)) : 3, text });
   });
-  return items.slice(0, 8);
+  return items.slice(0, 12);
 }
 async function summarizeRecent(cfg, turns, channel) {
-  const lines = recentHistory(turns, channel, relationStage(cfg));
-  if (!lines.length) return 0;
-  const transcript = '【现在】' + nowText() + '\n' + lines.map((m) => (m.role === 'user' ? '実雪：' : '帳：') + m.content).join('\n');
+  const stage = relationStage(cfg);
+  let since = summaryCursor(channel);
+  let box = historyLines(since, channel, stage);
+  /* 游标失效（首次使用、历史被清过、或已滚出 600 条上限）：退回最近一大段，
+     别像以前那样只取最后 summary_every 条——那样每两次总结之间会整段漏掉。 */
+  if (since <= 0 || since > box.total) {
+    const fallback = Math.max(24, Math.min(80, (Number(turns) || 30) * 2));
+    box = historyLines(0, channel, stage);
+    box = { lines: box.lines.slice(-fallback), total: box.total };
+    since = 0;
+  }
+  if (!box.lines.length) { setSummaryCursor(channel, box.total); return 0; }
+  const transcript = '【现在】' + nowText() + '\n' + box.lines.map((m) => (m.role === 'user' ? '実雪：' : '帳：') + m.content).join('\n');
+  const known = pickMemory(20).map((x) => '- ' + (x.text || '')).join('\n');
+  const userMsg = (known ? '【已经记过的（这些不要重复写）】\n' + known + '\n\n' : '') + transcript;
   try {
-    const raw = await callModel(cfg, [{ role: 'system', content: SUMMARY_PROMPT }, { role: 'user', content: transcript }], 90000);
-    return addMemory(parseMemoLines(raw));
+    const raw = await callModel(cfg, [{ role: 'system', content: SUMMARY_PROMPT }, { role: 'user', content: userMsg }], 90000);
+    const added = addMemory(parseMemoLines(raw));
+    setSummaryCursor(channel, box.total);   // 只有真的总结成了才前移，失败下轮重来
+    return added;
   } catch (e) { return 0; }
 }
 function tickSummary(cfg, channel) {
@@ -1263,6 +1320,14 @@ async function request(url, opt) {
     if (path === '/api/memory/delete') {
       const ok = deleteMemory(body.id);
       return { ok, error: ok ? undefined : '这条记忆不在了', memory: loadMemory() };
+    }
+    if (path === '/api/memory/summarize') {
+      const cfg = loadConfig();
+      const channel = body.channel === 'online' ? 'online' : 'offline';
+      setSummaryCursor(channel, 0);       // 从整段重新整理，把以前漏掉的补回来
+      setSummaryCounter(0);
+      const added = await summarizeRecent(cfg, 80, channel);
+      return { ok: true, added, memory: loadMemory() };
     }
     if (path === '/api/memory/clear') {
       clearMemory();

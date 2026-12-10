@@ -1945,6 +1945,32 @@ async function removeMemoryItem(it) {
 $('#btnMemory').onclick = openMemory;
 $('#memClose').onclick = closeMemory;
 
+if ($('#btnSumNow')) {
+  $('#btnSumNow').onclick = async () => {
+    const btn = $('#btnSumNow'), out = $('#sumOut');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.textContent = '整理中…';
+    out.textContent = '正在读最近一段对话，可能要十几秒。';
+    try {
+      const r = await getJSON('/api/memory/summarize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel: S.mode === 'online' ? 'online' : 'offline' }),
+      });
+      S.memory = r.memory || [];
+      renderMemory();
+      out.textContent = r.added ? '补进了 ' + r.added + ' 条。' : '这段对话里没找到还能补的事（或者接口没返回内容）。';
+    } catch (e) {
+      out.textContent = '整理失败：' + e.message;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  };
+}
+
 /* ---------------- API 预设：几套地址/密钥/模型，一键换 ---------------- */
 const PRESET_KEY = 'tobari_api_presets_v1';
 function loadPresets() {
