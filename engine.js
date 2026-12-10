@@ -1227,6 +1227,8 @@ function enterDream(cfg, text) {
       background: st.background, expression: st.expression, dist: st.dist,
       guest: st.guest, cg: st.cg, apart: st.apart, outfit: st.outfit,
     },
+    // 梦里他在场（小时候的他），必须先把「分开」按下去，否则立绘被 apart 藏掉，梦里什么都没有。
+    apart: false,
     expression: 'normal',
   });
   return child;
@@ -1366,6 +1368,8 @@ async function chat(body) {
     // 模型判断“重新同处”时，两边地点一起回到当前画面，避免切视角跳回旧地点。
     applied.bg_user = applied.bg_char = loadState().background;
   }
+  // 梦境里他一定在场：模型顺手写的 apart=true 在梦里一律作废（醒来时 exitDream 会还原真实的关系）。
+  if (loadState().dream && (applied.apart === true)) applied.apart = false;
   if (Object.keys(applied).length) saveState(applied);
   // 记忆只由每 30 轮的自动总结写入；忽略模型偶尔漏出的 @@MEMO，避免又变成一句话一条。
   // addMemory(parsed.memos);

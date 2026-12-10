@@ -286,10 +286,12 @@ function spriteGroupForTimeline(timeline) {
   if (String(timeline || '').toUpperCase() === 'E' && base.child) return base.child;
   return base;
 }
-function activeSpriteGroup() {
+function effectiveTimeline() {
   const st = S.state || {};
-  const tl = (st.dream && st.dream_timeline) ? st.dream_timeline : (S.cfg || {}).timeline;
-  return spriteGroupForTimeline(tl);
+  return (st.dream && st.dream_timeline) ? st.dream_timeline : (S.cfg || {}).timeline;
+}
+function activeSpriteGroup() {
+  return spriteGroupForTimeline(effectiveTimeline());
 }
 function fillFaceSelect(preferred, timeline) {
   const faceSel = $('#fFace');
@@ -371,7 +373,7 @@ function setNear(dist, faceKey, instant) {
   const el = $('#near');
   const bust = $('#sprite');
   const near = activeSpriteGroup().near || {};
-  if (String((S.cfg || {}).timeline || '').toUpperCase() === 'E' || currentPov() === 'char' || dist !== 'near' || S.state.guest) {
+  if (String(effectiveTimeline() || '').toUpperCase() === 'E' || currentPov() === 'char' || dist !== 'near' || S.state.guest) {
     el.classList.remove('show');
     bust.classList.remove('away');
     return;
@@ -421,8 +423,9 @@ function syncPovUi(pov) {
   const isChar = pov === 'char';
   document.body.classList.toggle('pov-char', isChar);
   document.body.classList.toggle('pov-user', !isChar);
-  document.body.classList.toggle('apart', !!(S.state && S.state.apart));
-  document.body.classList.toggle('timeline-e', String((S.cfg || {}).timeline || '').toUpperCase() === 'E');
+  // 梦里他就在眼前，不能因为「现实里分开了」把立绘藏掉。
+  document.body.classList.toggle('apart', !!(S.state && S.state.apart) && !(S.state && S.state.dream));
+  document.body.classList.toggle('timeline-e', String(effectiveTimeline() || '').toUpperCase() === 'E');
   const b = $('#btnPov');
   if (b) {
     b.textContent = isChar ? '帳' : '我';
@@ -472,7 +475,8 @@ async function applyState(patch, instant) {
     audio.muted = !!patch.muted;
   }
   if (patch.background) setBackground(patch.background, instant);
-  const nextApart = patch.apart === undefined ? !!(S.state && S.state.apart) : !!patch.apart;
+  const nextApart = (patch.apart === undefined ? !!(S.state && S.state.apart) : !!patch.apart)
+    && !(S.state && S.state.dream);
   if (patch.expression && !(currentPov() === 'user' && nextApart)) setSprite(patch.expression, instant);
   if (patch.bgm) setBgm(patch.bgm);
   if (patch.cg !== undefined) showCg(patch.cg);
@@ -483,7 +487,6 @@ async function applyState(patch, instant) {
   if (patch.apart === false) { S.state.bg_user = S.state.background; S.state.bg_char = S.state.background; }
   if (patch.guest !== undefined) setGuest(S.state.guest, S.guestFace || 'calm', instant);
   syncPovUi(S.state.pov || 'user');
-  document.body.classList.toggle('apart', !!S.state.apart);
   setNear(S.state.dist || 'far', S.state.expression || 'normal', instant);
   if (S.mode === 'online') paintAvatar();
 }
@@ -510,7 +513,6 @@ async function refreshPovScene(pov) {
       if (label) toast('地点：' + label);
     } else {
       syncPovUi(currentPov());
-      document.body.classList.toggle('apart', !!S.state.apart);
     }
   } catch (e) { /* 判断失败就维持当前画面，不打断 */ }
 }
@@ -1246,6 +1248,16 @@ async function sendChat(payload) {
     if (res.state && channel === 'offline') await applyState(res.state, false);
     // 梦境切换后立绘组是不同的（小时候那套），状态落定后重画一次。
     if (res.dream_changed && channel === 'offline') {
+      // 后端进梦时把 apart 按成 false、醒来再还原；前端要把这个关系同步过来，否则立绘还按旧状态藏着。
+      const stNow = await getJSON('/api/state').catch(() => null);
+      if (stNow && stNow.state) {
+        S.state.apart = !!stNow.state.apart;
+        S.state.background = stNow.state.background || S.state.background;
+        S.state.dist = stNow.state.dist || S.state.dist;
+        S.state.guest = stNow.state.guest || '';
+        S.state.cg = stNow.state.cg || '';
+      }
+      syncPovUi(currentPov());
       const f = (S.state && S.state.expression) || 'normal';
       setSprite(f, true);
       setNear((S.state && S.state.dist) || 'far', f, true);
