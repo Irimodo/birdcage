@@ -113,7 +113,8 @@ APART=%APART%
 
 const SUMMARY_PROMPT = `【记忆整理 · 帳的日记】你是长期记忆的整理员。下面是一段角色（雅楽代 帳）与用户（九重 実雪）的对话。
 请把这段对话里所有值得记住的事写成 2 到 5 条长期记忆，一条一行，格式严格为 \`kind|weight|text\`；不要编号、不要小标题、不要解释、不要写前言或结尾。
-kind 取 event / mood / promise / prefer / fact；weight 1-5（越重要越高）。
+kind 取 event / mood / promise / prefer / fact / dream；weight 1-5（越重要越高）。
+转写里标着〔梦〕的段落是梦。梦里的内容 kind 一律写 dream，正文开头写「梦里」两个字，只写梦里看到的事；现实里没有发生过的，绝对不能写成现实里发生过。反过来，现实里的事也不要写成 dream。
 text 必须用雅楽代帳的第一人称「我」写，像他写给自己看的日记：先写实际发生了什么，再写一个他当面没说出口的细节或心情。每条 50-160 个汉字，短句，克制，不要总结陈词，不要分析关系，不要写「她让我明白」这种升华。
 这是日记，不是第三人称摘要：不要写「実雪如何如何」的旁观句；日期和时间由界面显示，正文不要重复年月日。
 【不要漏】下面这几类必须各占一条，哪怕看起来很小：
@@ -324,7 +325,8 @@ function addMemory(items) {
     if (fp && seen.has(fp)) return;
     let mid = 'm' + Math.floor(Date.now() / 1000) + pad2(added);
     while (ids.has(mid)) mid += 'x';
-    mem.push({ id: mid, t: stamp(false), kind: it.kind || 'fact', text, weight: Number(it.weight) || 3 });
+    const isDream = !!(it.dream || it.kind === 'dream');
+    mem.push({ id: mid, t: stamp(false), kind: isDream ? 'dream' : (it.kind || 'fact'), dream: isDream || undefined, text, weight: Number(it.weight) || 3 });
     if (fp) seen.add(fp);
     ids.add(mid);
     added++;
@@ -495,6 +497,27 @@ function historyLines(since, channel, stage = 'A', skipDream = false) {
       text = text.replace('雅楽代君', '\u0000NAME\u0000').replace(/君/g, 'あなた').replace(/\u0000NAME\u0000/g, '雅楽代君');
     }
     lines.push({ role: obj.role, content: text });
+  });
+  return { lines, total: raw.length };
+}
+/* 总结专用：梦里的段落也保留下来，但打上 dream 标记，
+   让整理员能把「梦里」和「真发生过」分成两类记忆，而不是整段丢掉或混在一起。 */
+function historyLinesForSummary(since, channel, stage = 'A') {
+  const h = loadHistory();
+  const raw = h[channel === 'online' ? 'online' : 'offline'];
+  const lines = [];
+  raw.forEach((obj, i) => {
+    if (i < (since || 0)) return;
+    if (!obj || !['user', 'assistant'].includes(obj.role) || !obj.text) return;
+    if (obj.role === 'assistant' && HISTORY_BAD_RE.test(obj.text)) return;
+    if (obj.role === 'assistant' && stage !== 'C' && WIFE_WORD_RE.test(obj.text)) return;
+    let text = obj.text;
+    if (obj.role === 'assistant') {
+      text = cleanAssistantForPrompt(text);
+      if (!text) return;
+      text = text.replace('雅楽代君', '\u0000NAME\u0000').replace(/君/g, 'あなた').replace(/\u0000NAME\u0000/g, '雅楽代君');
+    }
+    lines.push({ role: obj.role, content: text, dream: !!obj.dream });
   });
   return { lines, total: raw.length };
 }
@@ -733,7 +756,11 @@ function buildSystemBlocks(cfg, channel, pov) {
       (st.apart ? '两人现在分开，不在同一地点。' : '两人现在在同一地点。') + '\n' +
       '【地点性质（必须遵守）】' + scenePlaceNote(st.background, bg);
   const mem = pickMemory(Number((cfg.prompt || {}).memory_top_n || 12));
-  const memText = mem.length ? '【长期记忆】\n' + mem.map((x) => '- (' + (x.t || '') + ') ' + (x.text || '')).join('\n') : '【长期记忆】暂无';
+  const memText = mem.length ? '【长期记忆】\n' + mem.map((x) => {
+    const isDream = !!(x.dream || x.kind === 'dream');
+    return '- (' + (x.t || '') + ')' + (isDream ? '〔梦〕' : '') + ' ' + (x.text || '') +
+      (isDream ? '　← 这是梦里发生过的事，现实里并没有发生；不要当成现实经历来讲。' : '');
+  }).join('\n') : '【长期记忆】暂无';
   const crossText = crossChannelText(channel);
   const blocks = [
     LANGUAGE_LOCK,
@@ -1135,26 +1162,30 @@ function parseMemoLines(raw) {
     if (!line || !line.includes('|')) return;
     const parts = line.split('|').map((x) => x.trim());
     if (parts.length < 3) return;
-    const kind = parts[0], weight = parseInt(parts[1], 10), text = parts.slice(2).join('|').trim();
+    let kind = parts[0], weight = parseInt(parts[1], 10), text = parts.slice(2).join('|').trim();
     if (!text || text === '-') return;
-    items.push({ kind: kind || 'fact', weight: Number.isFinite(weight) ? Math.max(1, Math.min(5, weight)) : 3, text });
+    const isDream = /^(dream|梦|夢)$/i.test(kind) || /^[【\[]?(梦|夢)[】\]]/.test(text);
+    if (isDream) { kind = 'dream'; text = text.replace(/^[【\[]?(梦|夢)[】\]]\s*/, '').trim(); }
+    if (!text) return;
+    items.push({ kind: kind || 'fact', dream: isDream, weight: Number.isFinite(weight) ? Math.max(1, Math.min(5, weight)) : 3, text });
   });
   return items.slice(0, 12);
 }
 async function summarizeRecent(cfg, turns, channel) {
   const stage = relationStage(cfg);
   let since = summaryCursor(channel);
-  let box = historyLines(since, channel, stage, true);
+  let box = historyLinesForSummary(since, channel, stage);
   /* 游标失效（首次使用、历史被清过、或已滚出 600 条上限）：退回最近一大段，
      别像以前那样只取最后 summary_every 条——那样每两次总结之间会整段漏掉。 */
   if (since <= 0 || since > box.total) {
     const fallback = Math.max(24, Math.min(80, (Number(turns) || 30) * 2));
-    box = historyLines(0, channel, stage, true);
+    box = historyLinesForSummary(0, channel, stage);
     box = { lines: box.lines.slice(-fallback), total: box.total };
     since = 0;
   }
   if (!box.lines.length) { setSummaryCursor(channel, box.total); return 0; }
-  const transcript = '【现在】' + nowText() + '\n' + box.lines.map((m) => (m.role === 'user' ? '実雪：' : '帳：') + m.content).join('\n');
+  const transcript = '【现在】' + nowText() + '\n' + box.lines
+    .map((m) => (m.dream ? '〔梦〕' : '') + (m.role === 'user' ? '実雪：' : '帳：') + m.content).join('\n');
   const known = pickMemory(20).map((x) => '- ' + (x.text || '')).join('\n');
   const userMsg = (known ? '【已经记过的（这些不要重复写）】\n' + known + '\n\n' : '') + transcript;
   try {

@@ -2039,7 +2039,7 @@ $('#drawerClose').onclick = closeDrawer;
 $('#scrim').onclick = () => { closePanel(); closeDrawer(); closeMemory(); };
 
 /* ---------------- 记忆抽屉：看得见、能改、能单条删 ---------------- */
-const MEM_KIND = { fact: '事实', event: '事件', prefer: '偏好', promise: '约定', mood: '心情' };
+const MEM_KIND = { fact: '事实', event: '事件', prefer: '偏好', promise: '约定', mood: '心情', dream: '梦里' };
 function closeMemory() {
   $('#memDrawer').classList.remove('open');
   syncScrim();
@@ -2091,7 +2091,9 @@ function memoryRow(it) {
   head.className = 'mhead';
   const kind = document.createElement('span');
   kind.className = 'mkind';
-  kind.textContent = MEM_KIND[it.kind] || '事实';
+  const isDream = !!(it.dream || it.kind === 'dream');
+  kind.textContent = isDream ? '梦里' : (MEM_KIND[it.kind] || '事实');
+  if (isDream) { kind.classList.add('dream'); row.classList.add('dream'); }
   const time = document.createElement('span');
   time.className = 'mtime';
   time.textContent = memoryTime(it.t);
