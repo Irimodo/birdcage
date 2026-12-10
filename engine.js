@@ -1186,7 +1186,7 @@ function enterDream(cfg, text) {
     dream_timeline: child ? 'E' : '',
     dream_pre: {
       background: st.background, expression: st.expression, dist: st.dist,
-      guest: st.guest, cg: st.cg, apart: st.apart,
+      guest: st.guest, cg: st.cg, apart: st.apart, outfit: st.outfit,
     },
     expression: 'normal',
   });
@@ -1202,6 +1202,8 @@ function exitDream() {
   if (typeof pre.guest === 'string') patch.guest = pre.guest;
   if (typeof pre.cg === 'string') patch.cg = pre.cg;
   if (typeof pre.apart === 'boolean') patch.apart = pre.apart;
+  if (typeof pre.outfit === 'string') patch.outfit = pre.outfit;
+  if (!patch.expression) patch.expression = 'normal';   // 兜底：一定回大人那张脸
   saveState(patch);
 }
 
