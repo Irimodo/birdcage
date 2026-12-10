@@ -1534,7 +1534,9 @@ function showLastLine(hist) {
     setSpeaker(lastMsg.pov === 'char' ? NAME_HIM : NAME_ME);
     const el0 = sayEl();
     el0.className = 'say ' + (lastMsg.pov === 'char' ? 'nar' : 'me');
-    el0.textContent = String(lastMsg.content || '');
+    const full = String(lastMsg.content || '');
+    const myLines = full.split('\n').map((x) => x.trim()).filter(Boolean);
+    el0.textContent = myLines.length ? myLines[myLines.length - 1] : full;   // 只留最后一句
     const mine = lastMsg.pov !== 'char';
     el0.dataset.mine = mine ? '1' : '0';
     el0.dataset.hi = String((hist || []).length - 1);
@@ -1735,12 +1737,19 @@ async function saveSayText(next) {
   const arr = S.histOffline || [];
   if (!Number.isInteger(hi) || hi < 0) hi = arr.length - 1;
   if (!arr[hi] || arr[hi].role !== 'user') { toast('这条还没存进记录，改不了'); return; }
-  if (next === String(arr[hi].content || '').trim()) return;
+  const full = String(arr[hi].content || '');
+  const rows = full.split('\n').map((x) => x.trim()).filter(Boolean);
+  let merged = next;
+  if (rows.length > 1) {
+    rows[rows.length - 1] = next;
+    merged = rows.join('\n');
+  }
+  if (merged === full.trim()) return;
   try {
     const r = await getJSON('/api/history/edit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ channel: 'offline', index: hi, text: next }),
+      body: JSON.stringify({ channel: 'offline', index: hi, text: merged }),
     });
     if (!r.ok) { toast(r.error || '没改上'); return; }
     S.histOffline = r.history || S.histOffline;
