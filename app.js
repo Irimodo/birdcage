@@ -27,6 +27,8 @@ const S = {
   queue: [],
   queueTimer: null,
   look: { bg: '', ava: '' },   // 线上聊天：自定义壁纸 / 对方头像（只存本机）
+  editAt: null,                // 正在改的是哪一条已发消息（历史下标）
+  forceNow: false,             // 改完重发时跳过「多发送延迟」，立刻发
 };
 
 const FACE_ORDER = ['normal', 'smile', 'sulk', 'down', 'closed_smile', 'surprised', 'angry',
@@ -1105,6 +1107,15 @@ function enqueue() {
   const notes = S.attachNotes.slice();
   if (!text && !notes.length) return;
 
+  // 改错字重发：先撤掉原来那条和它后面的回复，再按新文字发一遍
+  if (Number.isInteger(S.editAt) && S.mode === 'online') {
+    const at = S.editAt;
+    S.editAt = null;
+    $('#lineInput').classList.remove('editing');
+    replaceSent(at, text, notes);
+    return;
+  }
+
   inputEl.value = '';
   clearAttach();
   const pov = currentPov();
@@ -1125,10 +1136,37 @@ function enqueue() {
   }
   queueLabel();
 
-  const delay = Number((S.cfg.ui || {}).multi_send_delay ?? 8) * 1000;
+  const delay = S.forceNow ? 0 : Number((S.cfg.ui || {}).multi_send_delay ?? 8) * 1000;
+  S.forceNow = false;
   if (delay <= 0) { flushQueue(); return; }
   clearTimeout(S.queueTimer);
   S.queueTimer = setTimeout(flushQueue, delay);
+}
+
+/* 撤回「那条 + 它后面那条回复」，再把新文字按正常流程发出去 */
+async function replaceSent(idx, text, notes) {
+  const arr = S.histOnline || [];
+  let cnt = 1;
+  if (arr[idx] && arr[idx].role === 'user' && arr[idx + 1] && arr[idx + 1].role === 'assistant') cnt = 2;
+  try {
+    const r = await getJSON('/api/history/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ channel: 'online', index: idx, count: cnt }),
+    });
+    if (!r.ok) { toast(r.error || '换不掉这条'); $('#lineInput').value = text; return; }
+    S.histOnline = r.history || [];
+    renderOnlineHistory(S.histOnline);
+    updateRetryBtn();
+  } catch (e) {
+    toast('换不掉这条：' + e.message);
+    $('#lineInput').value = text;
+    return;
+  }
+  inputEl.value = text;
+  S.attachNotes = notes.slice();
+  S.forceNow = true;
+  enqueue();
 }
 
 const retryBtn = $('#btnRetry');
@@ -1574,6 +1612,11 @@ async function refreshAfterRegen(channel) {
 
 function setMode(m) {
   S.mode = m;
+  if (m !== 'online') {           // 换到线下就不该还挂着「替换某条线上消息」
+    S.editAt = null;
+    const li = $('#lineInput');
+    if (li) { li.classList.remove('editing'); li.value = ''; }
+  }
   $('#online').classList.toggle('show', m === 'online');
   $('#btnMode').textContent = m === 'online' ? '线下' : '线上';
   const pb = $('#btnPov'); if (pb) pb.classList.toggle('hide', m === 'online');
@@ -1623,12 +1666,40 @@ function addBubble(who, text, kind, meta) {
 /* ---------- 长按气泡：只删选中的这一条（对方的多句里删一句，自己的删一整条） ---------- */
 let delTarget = null, lpTimer = null, lpStart = null;
 
+/* 只有「最后一条自己发的」能改：改完重发会把它和它后面那条回复一起撤掉，
+   中间的消息动了会让后面的上下文对不上。 */
+function lastUserIdx() {
+  const arr = S.histOnline || [];
+  for (let i = arr.length - 1; i >= 0; i--) if (arr[i] && arr[i].role === 'user') return i;
+  return -1;
+}
+
+function canEditRow(row) {
+  if (!row || !row.dataset || row.dataset.kind !== 'record') return false;
+  const hi = Number(row.dataset.hi);
+  return Number.isInteger(hi) && hi === lastUserIdx();
+}
+
+function startEdit(row) {
+  const hi = Number(row.dataset.hi);
+  const item = (S.histOnline || [])[hi];
+  if (!item) { toast('这条找不到了'); return; }
+  S.editAt = hi;
+  $('#lineInput').value = String(item.content || '');
+  $('#lineInput').classList.add('editing');
+  $('#lineInput').focus();
+  try { $('#lineInput').setSelectionRange(9999, 9999); } catch (_) {}
+  toast('改完直接发，会把刚才那条换掉');
+}
+
 function openDelSheet(row) {
   delTarget = row;
   document.querySelectorAll('#lineBody .brow.sel').forEach((n) => n.classList.remove('sel'));
   row.classList.add('sel');
   const raw = (row.dataset.raw || row.textContent || '').trim();
   $('#dsText').textContent = raw.length > 28 ? raw.slice(0, 28) + '…' : raw;
+  const ed = $('#dsEdit');
+  if (ed) ed.hidden = !canEditRow(row);
   const sheet = $('#delSheet');
   const comp = document.querySelector('.line-composer');
   if (comp) {
@@ -1674,17 +1745,30 @@ function bindLongPress() {
   const body = $('#lineBody');
   if (!body || body.dataset.lp) return;
   body.dataset.lp = '1';
+  let fired = false;
   body.addEventListener('pointerdown', (e) => {
     const row = e.target && e.target.closest ? e.target.closest('.brow') : null;
     if (!row || !row.dataset.hi || row.classList.contains('sys')) return;
-    lpStart = { x: e.clientX, y: e.clientY };
+    lpStart = { x: e.clientX, y: e.clientY, t: Date.now(), row };
+    fired = false;
     clearTimeout(lpTimer);
     lpTimer = setTimeout(() => {
+      fired = true;
       if (navigator.vibrate) { try { navigator.vibrate(12); } catch (_) {} }
       openDelSheet(row);
     }, 460);
   });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => {
+  body.addEventListener('pointerup', (e) => {
+    clearTimeout(lpTimer);
+    const st = lpStart;
+    lpStart = null;
+    if (fired || !st) return;
+    // 轻点自己最后一条：直接拉回输入框改，不用长按
+    if (Date.now() - st.t > 300) return;
+    if (Math.abs(e.clientX - st.x) > 10 || Math.abs(e.clientY - st.y) > 10) return;
+    if (canEditRow(st.row)) startEdit(st.row);
+  });
+  ['pointercancel', 'pointerleave'].forEach((t) => {
     body.addEventListener(t, () => { clearTimeout(lpTimer); lpStart = null; });
   });
   body.addEventListener('pointermove', (e) => {
@@ -1788,13 +1872,24 @@ $('#linePlus').onclick = () => $('#file').click();
 $('#lineMenu').onclick = () => openPanel();   // 线上模式右上角 ☰ = 设置
 bindLongPress();
 $('#dsCancel').onclick = () => closeDelSheet();
+$('#dsEdit').onclick = () => {
+  const row = delTarget;
+  closeDelSheet();
+  if (row) startEdit(row);
+};
 $('#dsDel').onclick = async () => {
   const row = delTarget;
   closeDelSheet();
   if (row) await deleteOneBubble(row);
 };
 $('#lineBody').addEventListener('scroll', () => { if (delTarget) closeDelSheet(); }, { passive: true });
-$('#lineInput').addEventListener('input', updateRetryBtn);
+$('#lineInput').addEventListener('input', () => {
+  if (!String($('#lineInput').value || '').trim() && Number.isInteger(S.editAt)) {
+    S.editAt = null;
+    $('#lineInput').classList.remove('editing');
+  }
+  updateRetryBtn();
+});
 $('#lineHint').onclick = () => flushQueue();
 $('#lineInput').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#lineSend').click(); }
