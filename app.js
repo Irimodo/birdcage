@@ -1122,7 +1122,6 @@ function enqueue() {
     const el = sayEl();
     el.className = 'say me';
     el.textContent = shown;
-    el.contentEditable = 'true';
     el.dataset.mine = '1';
     delete el.dataset.hi;      // 还没落进历史，保存时按最后一条算
   }
@@ -1526,7 +1525,6 @@ function readImageFile(file, maxSide, quality) {
 /* 框里只留最近一句：有历史就接着上一次他的话 */
 function showLastLine(hist) {
   const sayLock = sayEl();
-  sayLock.contentEditable = 'false';
   sayLock.dataset.mine = '0';
   const cleanHist = (hist || []).map((x) => x.role === 'assistant' ? Object.assign({}, x, { content: cleanAssistantText(x.content) }) : x)
     .filter((x) => x.role !== 'assistant' || x.content);
@@ -1538,7 +1536,6 @@ function showLastLine(hist) {
     el0.className = 'say ' + (lastMsg.pov === 'char' ? 'nar' : 'me');
     el0.textContent = String(lastMsg.content || '');
     const mine = lastMsg.pov !== 'char';
-    el0.contentEditable = mine ? 'true' : 'false';
     el0.dataset.mine = mine ? '1' : '0';
     el0.dataset.hi = String((hist || []).length - 1);
     S.histPageQueue = null;
@@ -1636,7 +1633,11 @@ function addBubble(who, text, kind, meta) {
   b.className = 'bubble ' + (kind || '');
   b.textContent = text;
   row.appendChild(b);
-  if (who === 'me') markEditable(row, b);
+  if (who === 'me') {
+    row.addEventListener('click', () => {
+      openEdit(String(b.textContent || ''), (next) => saveBubbleText(row, next));
+    });
+  }
   body.appendChild(row);
   body.scrollTop = body.scrollHeight;
   return row;
@@ -1659,55 +1660,95 @@ function isMyRow(row) {
 
 /* 自己的气泡一直是可编辑的，点进去就出光标——iOS 独立模式里，
    临时把 div 改成 contenteditable 再 focus 是弹不出键盘的，必须让它一开始就是。 */
-async function saveBubble(row, b) {
+/* iOS 独立模式里，div 就算设成 contenteditable 也不弹键盘。
+   所以点一下改用真输入框：底部浮出一个小卡片，聚焦就一定有键盘。 */
+let editSaveCb = null;
+
+function ensureEditLayer() {
+  const layer = $('#editLayer');
+  if (!layer || layer.dataset.bound) return layer;
+  layer.dataset.bound = '1';
+  $('#editCancel').onclick = closeEdit;
+  $('#editOk').onclick = () => {
+    const t = String($('#editInput').value || '').trim();
+    const cb = editSaveCb;
+    closeEdit();
+    if (cb && t) cb(t);
+  };
+  $('#editInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#editOk').click(); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeEdit(); }
+  });
+  layer.addEventListener('click', (e) => { if (e.target === layer) closeEdit(); });
+  return layer;
+}
+
+function openEdit(text, cb) {
+  const layer = ensureEditLayer();
+  const inp = $('#editInput');
+  if (!layer || !inp) return;
+  editSaveCb = cb;
+  inp.value = String(text || '');
+  layer.classList.add('on');
+  inp.focus();
+  setTimeout(() => {
+    try {
+      const n = inp.value.length;
+      inp.setSelectionRange(n, n);
+      inp.focus();
+    } catch (_) {}
+  }, 60);
+}
+
+function closeEdit() {
+  const layer = $('#editLayer');
+  if (layer) layer.classList.remove('on');
+  editSaveCb = null;
+}
+
+async function saveBubbleText(row, next) {
+  const b = row.querySelector('.bubble');
   const hi = Number(row.dataset.hi);
-  const orig = String(row.dataset.orig == null ? '' : row.dataset.orig);
-  const next = String(b.textContent || '').replace(/\s+/g, ' ').trim();
-  if (!next) { b.textContent = orig; return; }
+  if (!b || !next) return;
+  if (!Number.isInteger(hi) || hi < 0) { toast('这条还没存进记录，改不了'); return; }
+  const orig = String(((S.histOnline || [])[hi] || {}).content || b.textContent || '');
   if (next === orig.trim()) return;
-  if (!Number.isInteger(hi) || hi < 0) { toast('这条还没存进记录，改不了'); b.textContent = orig; return; }
-  b.textContent = next;
-  row.dataset.raw = next;
-  row.dataset.orig = next;
   try {
     const r = await getJSON('/api/history/edit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ channel: 'online', index: hi, text: next }),
     });
-    if (!r.ok) { toast(r.error || '没改上'); b.textContent = orig; return; }
+    if (!r.ok) { toast(r.error || '没改上'); return; }
     S.histOnline = r.history || S.histOnline;
+    b.textContent = next;
+    row.dataset.raw = next;
   } catch (e) {
     toast('没改上：' + e.message);
-    b.textContent = orig;
   }
 }
 
-function markEditable(row, b) {
-  b.contentEditable = 'true';
-  b.spellcheck = false;
-  try { b.setAttribute('tabindex', '0'); } catch (_) {}
-  b.addEventListener('focus', () => {
-    row.dataset.orig = String(b.textContent || '');
-    b.classList.add('editing');
-    // 光标落到最后，接着后面打
-    try {
-      const r = document.createRange();
-      r.selectNodeContents(b);
-      r.collapse(false);
-      const sel = window.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(r);
-    } catch (_) {}
-  });
-  b.addEventListener('blur', () => {
-    b.classList.remove('editing');
-    saveBubble(row, b);
-  });
-  b.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); b.blur(); }
-    else if (e.key === 'Escape') { e.preventDefault(); b.textContent = String(row.dataset.orig || ''); b.blur(); }
-  });
+async function saveSayText(next) {
+  const el = sayEl();
+  if (!el || !next) return;
+  let hi = Number(el.dataset.hi);
+  const arr = S.histOffline || [];
+  if (!Number.isInteger(hi) || hi < 0) hi = arr.length - 1;
+  if (!arr[hi] || arr[hi].role !== 'user') { toast('这条还没存进记录，改不了'); return; }
+  if (next === String(arr[hi].content || '').trim()) return;
+  try {
+    const r = await getJSON('/api/history/edit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ channel: 'offline', index: hi, text: next }),
+    });
+    if (!r.ok) { toast(r.error || '没改上'); return; }
+    S.histOffline = r.history || S.histOffline;
+    el.textContent = next;
+    el.dataset.hi = String(hi);
+  } catch (e) {
+    toast('没改上：' + e.message);
+  }
 }
 
 function openDelSheet(row) {
@@ -1800,7 +1841,6 @@ function sysBubble(text) {
   b.className = 'bubble sys';
   b.textContent = text;
   row.appendChild(b);
-  if (who === 'me') markEditable(row, b);
   body.appendChild(row);
   body.scrollTop = body.scrollHeight;
   return row;
@@ -1882,45 +1922,15 @@ $('#lineSend').onclick = () => {
 };
 $('#linePlus').onclick = () => $('#file').click();
 $('#lineMenu').onclick = () => openPanel();   // 线上模式右上角 ☰ = 设置
-/* 线下大对话框：最后一句是自己说的那会儿可以直接改字 */
+/* 线下大对话框：最后一句是自己说的那会儿，点一下弹输入框改 */
 (function bindSayEdit() {
   const el = sayEl();
   if (!el || el.dataset.editBound) return;
   el.dataset.editBound = '1';
-  el.addEventListener('focus', () => {
+  el.addEventListener('click', () => {
+    if (S.mode !== 'offline') return;
     if (el.dataset.mine !== '1') return;
-    el.dataset.orig = String(el.textContent || '');
-  });
-  el.addEventListener('keydown', (e) => {
-    if (el.dataset.mine !== '1') return;
-    if (e.key === 'Enter') { e.preventDefault(); el.blur(); }
-    else if (e.key === 'Escape') { e.preventDefault(); el.textContent = String(el.dataset.orig || ''); el.blur(); }
-  });
-  el.addEventListener('blur', async () => {
-    if (el.dataset.mine !== '1') return;
-    const orig = String(el.dataset.orig || '');
-    const next = String(el.textContent || '').replace(/\s+/g, ' ').trim();
-    if (!next) { el.textContent = orig; return; }
-    if (next === orig.trim()) return;
-    let hi = Number(el.dataset.hi);
-    const arr = S.histOffline || [];
-    if (!Number.isInteger(hi) || hi < 0) hi = arr.length - 1;
-    if (!arr[hi] || arr[hi].role !== 'user') { toast('这条还没存进记录，改不了'); el.textContent = orig; return; }
-    el.textContent = next;
-    el.dataset.orig = next;
-    try {
-      const r = await getJSON('/api/history/edit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ channel: 'offline', index: hi, text: next }),
-      });
-      if (!r.ok) { toast(r.error || '没改上'); el.textContent = orig; return; }
-      S.histOffline = r.history || S.histOffline;
-      el.dataset.hi = String(hi);
-    } catch (e) {
-      toast('没改上：' + e.message);
-      el.textContent = orig;
-    }
+    openEdit(String(el.textContent || ''), (next) => saveSayText(next));
   });
 })();
 bindLongPress();

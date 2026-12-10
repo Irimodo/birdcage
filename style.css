@@ -986,3 +986,39 @@ body.touch .hdel-inline {
   padding: 6px 12px; border-radius: 8px; max-width: 78%;
   backdrop-filter: blur(2px);
 }
+
+/* ================= 改字浮层（真输入框：iOS 一定弹键盘） ================= */
+.edit-layer {
+  position: fixed; inset: 0; z-index: 80;
+  display: none; align-items: flex-end; justify-content: center;
+  background: rgba(0,0,0,.55);
+  padding: 0 14px calc(14px + env(safe-area-inset-bottom));
+}
+.edit-layer.on { display: flex; }
+.edit-card {
+  width: 100%; max-width: 560px;
+  background: #1b1814;
+  border: 1px solid rgba(200,169,122,.34);
+  border-radius: 14px;
+  padding: 12px 12px 10px;
+  box-shadow: 0 -10px 34px rgba(0,0,0,.62);
+}
+.edit-title {
+  font-size: 13px; color: #a99d8a; letter-spacing: 1px; margin: 0 0 8px 2px;
+}
+.edit-card textarea {
+  width: 100%; box-sizing: border-box;
+  min-height: 78px; max-height: 40vh;
+  background: #12100d; color: #ece7dd;
+  border: 1px solid rgba(200,169,122,.24); border-radius: 10px;
+  padding: 10px 11px;
+  font: inherit; font-size: 17px; line-height: 1.5;
+  -webkit-user-select: text; user-select: text;
+  resize: vertical; outline: none;
+}
+.edit-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.edit-btns button {
+  font: inherit; font-size: 15px; padding: 8px 18px; border-radius: 9px;
+  border: 1px solid rgba(200,169,122,.35); background: transparent; color: #ece7da;
+}
+#editOk { background: #7e9e63; border-color: #7e9e63; color: #10140d; }

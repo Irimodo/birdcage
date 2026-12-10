@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="71">
+<html lang="zh-CN" data-build="72">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
 <link rel="icon" href="icon-192.png?v=22">
-<link rel="stylesheet" href="style.css?v=51">
+<link rel="stylesheet" href="style.css?v=52">
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
@@ -386,7 +386,17 @@
 
 <script src="pure-data.js?v=45"></script>
 <script src="engine.js?v=54"></script>
-<script src="app.js?v=70"></script>
+<script src="app.js?v=71"></script>
+<div class="edit-layer" id="editLayer">
+  <div class="edit-card">
+    <div class="edit-title">改一下这段话</div>
+    <textarea id="editInput" rows="3" placeholder="在这里改"></textarea>
+    <div class="edit-btns">
+      <button class="edit-cancel" id="editCancel">取消</button>
+      <button class="edit-ok" id="editOk">改好了</button>
+    </div>
+  </div>
+</div>
 <script>
 /* 加到桌面图标以后，Safari 会把 index.html 自己缓存住，页面里的脚本版本号也跟着不动，
    于是推送了新版但打开还是旧的。这里每次打开偷取一次线上 index.html，
