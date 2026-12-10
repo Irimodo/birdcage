@@ -162,6 +162,9 @@ html, body {
   padding-left: 2.2em;
   font-size: 24px;            /* 原包 defaultFontSize=24 */
   line-height: 1.55;
+  -webkit-touch-callout: none;   /* 长按改字时别弹系统选择／放大镜 */
+  -webkit-user-select: none;
+  user-select: none;
   color: var(--text);
   white-space: pre-wrap;
   word-break: break-word;

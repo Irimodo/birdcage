@@ -1076,8 +1076,14 @@ function tapPat(zone) {
 $('#sprite').addEventListener('click', (e) => tapPat(hitZone(e, $('#sprite'), 'bust')));
 $('#near').addEventListener('click', (e) => { if ($('#near').classList.contains('show')) tapPat(hitZone(e, $('#near'), 'near')); });
 
+/* 线下对话框长按改字的状态（单击要留给翻页，不能被抢） */
+var sayHold = { timer: 0, fired: false, firedAt: 0, x: 0, y: 0 };
+
 /* 点对话框 = 跳过打字 / 直接下一句 */
 $('#dialog').addEventListener('click', () => {
+  // 刚长按改过字，抬手那一下别顺带翻一页
+  if (sayHold.fired && Date.now() - sayHold.firedAt < 1500) { sayHold.fired = false; return; }
+  sayHold.fired = false;
   if (S.typing) { S.skip = true; return; }
   if (S.waitFn) { S.waitFn(); return; }
   if (S.histPageQueue && S.histPageQueue.pages.length) showNextHistoryPage();
@@ -1948,15 +1954,33 @@ $('#lineSend').onclick = () => {
 $('#linePlus').onclick = () => $('#file').click();
 $('#lineMenu').onclick = () => openPanel();   // 线上模式右上角 ☰ = 设置
 /* 线下大对话框：最后一句是自己说的那会儿，点一下弹输入框改 */
+/* 线下大对话框：长按 0.55 秒才改自己那句。
+   以前是单击就开编辑，正常翻页十次有八次误触，所以挪成长按。 */
 (function bindSayEdit() {
   const el = sayEl();
   if (!el || el.dataset.editBound) return;
   el.dataset.editBound = '1';
-  el.addEventListener('click', () => {
-    if (S.mode !== 'offline') return;
-    if (el.dataset.mine !== '1') return;
-    openEdit(String(el.textContent || ''), (next) => saveSayText(next));
+  const canEdit = () => S.mode === 'offline' && el.dataset.mine === '1';
+  el.addEventListener('pointerdown', (e) => {
+    if (!canEdit()) return;
+    sayHold.fired = false;
+    sayHold.x = e.clientX; sayHold.y = e.clientY;
+    clearTimeout(sayHold.timer);
+    sayHold.timer = setTimeout(() => {
+      sayHold.fired = true;
+      sayHold.firedAt = Date.now();
+      try { window.getSelection().removeAllRanges(); } catch (_) {}
+      if (navigator.vibrate) { try { navigator.vibrate(12); } catch (_) {} }
+      openEdit(String(el.textContent || ''), (next) => saveSayText(next));
+    }, 550);
   });
+  el.addEventListener('pointerup', () => { clearTimeout(sayHold.timer); });
+  el.addEventListener('pointercancel', () => { clearTimeout(sayHold.timer); });
+  el.addEventListener('pointermove', (e) => {
+    if (!sayHold.timer) return;
+    if (Math.abs(e.clientX - sayHold.x) > 12 || Math.abs(e.clientY - sayHold.y) > 12) clearTimeout(sayHold.timer);
+  });
+  el.addEventListener('contextmenu', (e) => { e.preventDefault(); });
 })();
 bindLongPress();
 $('#dsCancel').onclick = () => closeDelSheet();
