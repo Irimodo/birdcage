@@ -2165,11 +2165,15 @@ function memoryRow(it) {
   edit.className = 'mini-btn';
   edit.textContent = '编辑';
   edit.onclick = () => editMemoryRow(it, row);
+  const tagBtn = document.createElement('button');
+  tagBtn.className = 'mini-btn';
+  tagBtn.textContent = isDream ? '改成现实' : '标为梦里';
+  tagBtn.onclick = () => toggleDreamTag(it);
   const del = document.createElement('button');
   del.className = 'mini-btn danger';
   del.textContent = '删除';
   del.onclick = () => removeMemoryItem(it);
-  acts.append(edit, del);
+  acts.append(tagBtn, edit, del);
   row.append(head, text, acts);
   return row;
 }
@@ -2204,6 +2208,18 @@ function editMemoryRow(it, row) {
   acts.append(save, cancel);
   row.append(ta, acts);
   ta.focus();
+}
+async function toggleDreamTag(it) {
+  const toDream = !(it.dream || it.kind === 'dream');
+  const r = await getJSON('/api/memory/tag', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: it.id, dream: toDream }),
+  });
+  if (!r.ok) { toast(r.error || '没改成'); return; }
+  S.memory = r.memory || [];
+  renderMemory();
+  renderDiary();
+  toast(toDream ? '已标成梦里的事' : '已标成现实里的事');
 }
 async function removeMemoryItem(it) {
   if (!confirm('删掉这条记忆？\n\n' + (it.text || ''))) return;

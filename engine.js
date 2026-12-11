@@ -779,11 +779,17 @@ function buildSystemBlocks(cfg, channel, pov) {
       (st.apart ? '两人现在分开，不在同一地点。' : '两人现在在同一地点。') + '\n' +
       '【地点性质（必须遵守）】' + scenePlaceNote(st.background, bg);
   const mem = pickMemory(Number((cfg.prompt || {}).memory_top_n || 12));
-  const memText = mem.length ? '【长期记忆】\n' + mem.map((x) => {
-    const isDream = !!(x.dream || x.kind === 'dream');
-    return '- (' + (x.t || '') + ')' + (isDream ? '〔梦〕' : '') + ' ' + (x.text || '') +
-      (isDream ? '　← 这是梦里发生过的事，现实里并没有发生；不要当成现实经历来讲。' : '');
-  }).join('\n') : '【长期记忆】暂无';
+  const memReal = mem.filter((x) => !(x.dream || x.kind === 'dream'));
+  const memDream = mem.filter((x) => x.dream || x.kind === 'dream');
+  const memText = memReal.length
+    ? '【长期记忆 · 现实里发生过的】\n' + memReal.map((x) => '- (' + (x.t || '') + ') ' + (x.text || '')).join('\n')
+    : '【长期记忆 · 现实里发生过的】暂无';
+  /* 梦单独立一块：不和时间线、现实经历混在一起，模型才不会把梦里的事当成真发生过。 */
+  const dreamMemText = memDream.length
+    ? '【只发生在梦里的事 · 现实里并没有发生】\n'
+      + memDream.map((x) => '- (' + (x.t || '') + ') ' + (x.text || '')).join('\n')
+      + '\n这些是他和她在梦里经历过的事。可以记得、可以影响情绪，但不能当成现实里真的发生过的事去提；现实剧情里不要说「上次我们…」把梦里的事当经历，除非她自己先提起那场梦。'
+    : '';
   const aboutList = loadMemory().filter((x) => x.kind === 'user')
     .sort((a, b) => String(b.t || '').localeCompare(String(a.t || ''))).slice(0, 40);
   const aboutText = aboutList.length
@@ -797,7 +803,7 @@ function buildSystemBlocks(cfg, channel, pov) {
     (channel === 'online' ? ONLINE_LOCK : ''),
     (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)),
     (st.dream ? DREAM_RULE + (st.dream_timeline === 'E' ? '\n' + DREAM_CHILD_RULE : '') + (st.dream_form ? '\n' + dreamFormNote(st.dream_form) : '') : ''),
-    readPersona('persona'), scene, timelineText(cfg), ALIAS_RULE, relationRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, crossText,
+    readPersona('persona'), scene, timelineText(cfg), ALIAS_RULE, relationRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, dreamMemText, crossText,
     manifestDigest(cfg), readStory(cfg), (FS.rules && FS.rules.format) || '', CAST_RULE,
     channel === 'online' ? '' : NARRATION_RULE,
   ];
@@ -1637,6 +1643,17 @@ async function request(url, opt) {
       if (!text) return { ok: false, error: '内容不能为空' };
       addMemory([{ kind: 'user', tag: body.tag, text, weight: Number(body.weight) || 4 }]);
       return { ok: true, memory: loadMemory() };
+    }
+    if (path === '/api/memory/tag') {
+      const id = String(body.id || '').trim();
+      const mem = loadMemory();
+      const it = mem.find((x) => x.id === id);
+      if (!it) return { ok: false, error: '这条记忆不在了' };
+      const d = !!body.dream;
+      if (d) { it.dream = true; it.kind = 'dream'; }
+      else { delete it.dream; if (it.kind === 'dream') it.kind = 'fact'; }
+      writeRaw(MEM_KEY, mem);
+      return { ok: true, memory: mem };
     }
     if (path === '/api/memory/delete') {
       const ok = deleteMemory(body.id);
