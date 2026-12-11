@@ -1277,7 +1277,7 @@ async function sendChat(payload) {
     } else if (res.flash_changed === 'exit') {
       S.state.flashback = false;
       S.state.flashback_timeline = '';
-      toast('回到现在');
+      if (res.dream_changed !== 'exit') toast('回到现在');
     }
     // 重来不动你那一条（本地没删它），再记一次会出现两条一模一样的话。
     if (payload.regen !== true) {
@@ -1298,6 +1298,10 @@ async function sendChat(payload) {
       const stNow = await getJSON('/api/state').catch(() => null);
       if (stNow && stNow.state) {
         S.state.dream_form = stNow.state.dream_form || '';
+        // 后端可能已经退出梦境（她说「回到现实」），前端这边要跟着同步，
+        // 不然 effectiveTimeline 还挂在 dream_timeline='E'，立绘永远是幼年。
+        S.state.dream = !!stNow.state.dream;
+        S.state.dream_timeline = stNow.state.dream_timeline || '';
         S.state.flashback = !!stNow.state.flashback;
         S.state.flashback_timeline = stNow.state.flashback_timeline || '';
         S.state.apart = !!stNow.state.apart;

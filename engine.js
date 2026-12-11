@@ -1396,7 +1396,8 @@ function flashIsChild(text) {
   if (FLASH_TEEN_RE.test(t)) return false;   // 高中的回忆一律用大人立绘
   return FLASH_CHILD_ONLY_RE.test(t);
 }
-const FLASH_EXIT_RE = /(回过神|回过神来|回到现在|从回忆|从那时醒|不想了|思绪回到|拉回现实|现在才想起)/;
+const FLASH_EXIT_STRONG_RE = /(回到现实|回到现在|回到此刻|回到当下|拉回现实|拉回现在|醒来|睁开眼|睡醒)/;
+const FLASH_EXIT_RE = /(回过神|回过神来|回神|醒过来|清醒过来|回到现在|回到现实|回到此刻|回到当下|从回忆中|从回忆里|从回忆|从那时醒|不想了|思绪回到|拉回现实|拉回现在|现在才想起|现实里)/;
 
 const FLASH_RULE = `【回忆 · 正在回想过去】
 现在写的是她脑海里翻出来的一段过去，不是此刻正在发生的事。
@@ -1474,8 +1475,12 @@ async function chat(body) {
     // 回忆：只有「想起 + 小时候」才进回忆态并切幼年立绘；几天前、上个月那种回忆不换画面。
     {
       const fs = loadState();
-      if (fs.flashback && !inDreamNow && FLASH_EXIT_RE.test(String(text || ''))) {
+      // 「回到现实／回到现在」这类是明确回到此刻：即使状态还挂在梦里，也要一起退干净，
+      // 否则画面会一直停在幼年那一套立绘上。
+      const strongExit = FLASH_EXIT_STRONG_RE.test(String(text || ''));
+      if ((fs.flashback || (strongExit && inDreamNow)) && FLASH_EXIT_RE.test(String(text || ''))) {
         saveState({ flashback: false, flashback_timeline: '' });
+        if (strongExit && inDreamNow) { exitDream(); dreamChanged = 'exit'; }
         flashChanged = 'exit';
       } else if (FLASH_ENTER_RE.test(String(text || ''))) {
         // 只有「小时候」才换幼年立绘；几天前、上个月的回忆只进回忆口气，画面不动。
