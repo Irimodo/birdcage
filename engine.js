@@ -114,8 +114,10 @@ APART=%APART%
 
 const SUMMARY_PROMPT = `【记忆整理 · 帳的日记】你是长期记忆的整理员。下面是一段角色（雅楽代 帳）与用户（九重 実雪）的对话。
 请把这段对话里所有值得记住的事写成 2 到 5 条长期记忆，一条一行，格式严格为 \`kind|weight|text\`；不要编号、不要小标题、不要解释、不要写前言或结尾。
-kind 取 event / mood / promise / prefer / fact / dream；weight 1-5（越重要越高）。
-转写里标着〔梦〕的段落是梦。梦里的内容 kind 一律写 dream，正文开头写「梦里」两个字，只写梦里看到的事；现实里没有发生过的，绝对不能写成现实里发生过。反过来，现实里的事也不要写成 dream。
+kind 取 event / mood / promise / prefer / fact / dream / recollect；weight 1-5（越重要越高）。
+转写里标着〔回忆〕的段落是她回想起的过去（不是现在发生的）；这部分 kind 写 recollect，正文用「那时候」开头，只写回忆里的事，不要混进现在的进度。
+转写里标着〔梦〕的段落是梦。
+梦里的内容 kind 一律写 dream，正文开头写「梦里」两个字，只写梦里看到的事；现实里没有发生过的，绝对不能写成现实里发生过。反过来，现实里的事也不要写成 dream。
 text 必须用雅楽代帳的第一人称「我」写，像他写给自己看的日记：先写实际发生了什么，再写一个他当面没说出口的细节或心情。每条 50-160 个汉字，短句，克制，不要总结陈词，不要分析关系，不要写「她让我明白」这种升华。
 这是日记，不是第三人称摘要：不要写「実雪如何如何」的旁观句；日期和时间由界面显示，正文不要重复年月日。
 【不要漏】下面这几类必须各占一条，哪怕看起来很小：
@@ -327,10 +329,13 @@ function addMemory(items) {
     let mid = 'm' + Math.floor(Date.now() / 1000) + pad2(added);
     while (ids.has(mid)) mid += 'x';
     const isDream = !!(it.dream || it.kind === 'dream');
+    const isRec = !!(it.recolect || it.kind === 'recollect');
     const tag = String(it.tag || '').trim().slice(0, 6);
     mem.push({
-      id: mid, t: stamp(false), kind: isDream ? 'dream' : (it.kind || 'fact'),
-      dream: isDream || undefined, tag: tag || undefined, text, weight: Number(it.weight) || 3,
+      id: mid, t: stamp(false),
+      kind: isDream ? 'dream' : (isRec ? 'recollect' : (it.kind || 'fact')),
+      dream: isDream || undefined, recolect: isRec || undefined, tag: tag || undefined,
+      text, weight: Number(it.weight) || 3,
     });
     if (fp) seen.add(fp);
     ids.add(mid);
@@ -524,7 +529,7 @@ function historyLinesForSummary(since, channel, stage = 'A') {
       if (!text) return;
       text = text.replace('雅楽代君', '\u0000NAME\u0000').replace(/君/g, 'あなた').replace(/\u0000NAME\u0000/g, '雅楽代君');
     }
-    lines.push({ role: obj.role, content: text, dream: !!obj.dream });
+    lines.push({ role: obj.role, content: text, dream: !!obj.dream, flash: !!obj.flash });
   });
   return { lines, total: raw.length };
 }
@@ -780,8 +785,9 @@ function buildSystemBlocks(cfg, channel, pov) {
       (st.apart ? '两人现在分开，不在同一地点。' : '两人现在在同一地点。') + '\n' +
       '【地点性质（必须遵守）】' + scenePlaceNote(st.background, bg);
   const mem = pickMemory(Number((cfg.prompt || {}).memory_top_n || 12));
-  const memReal = mem.filter((x) => !(x.dream || x.kind === 'dream'));
+  const memReal = mem.filter((x) => !(x.dream || x.kind === 'dream') && x.kind !== 'recollect');
   const memDream = mem.filter((x) => x.dream || x.kind === 'dream');
+  const memRec = mem.filter((x) => !x.dream && x.kind !== 'dream' && x.kind === 'recollect');
   const memText = memReal.length
     ? '【长期记忆 · 现实里发生过的】\n' + memReal.map((x) => '- (' + (x.t || '') + ') ' + (x.text || '')).join('\n')
     : '【长期记忆 · 现实里发生过的】暂无';
@@ -797,17 +803,26 @@ function buildSystemBlocks(cfg, channel, pov) {
     ? '【关于実雪 · 她自己说过的（当常识记着，别一条条念出来，也别拿它当台词）】\n'
       + aboutList.map((x) => '- ' + (x.tag ? '[' + x.tag + '] ' : '') + (x.text || '')).join('\n')
     : '';
+  /* 回忆也单独立一块：那是过去的事，不是眼下正在发生的。 */
+  const recMemText = memRec.length
+    ? '【她回想起来的过去 · 已经发生过的事】\n'
+      + memRec.map((x) => '- (' + (x.t || '') + ') ' + (x.text || '')).join('\n')
+      + '\n这些是过去的事。可以拿来当背景、当情绪的来源，但不要说成现在正在发生；也不要把它当成两个人刚刚一起做过的事。'
+    : '';
   const crossText = crossChannelText(channel);
   const blocks = [
     LANGUAGE_LOCK,
     TURN_LOCK,
     (channel === 'online' ? ONLINE_LOCK : ''),
     (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)),
-    (st.dream ? DREAM_RULE + (st.dream_timeline === 'E' ? '\n' + DREAM_CHILD_RULE : '') + (st.dream_form ? '\n' + dreamFormNote(st.dream_form) : '') : (st.flashback ? FLASH_RULE + (st.flashback_timeline === 'E' ? '\n' + FLASH_CHILD_RULE : '') : '')),
-    readPersona('persona'), scene, timelineText(cfg), ALIAS_RULE, relationRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, dreamMemText, crossText,
+    readPersona('persona'), scene, timelineText(cfg), ALIAS_RULE, relationRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
     manifestDigest(cfg), readStory(cfg), (FS.rules && FS.rules.format) || '', CAST_RULE,
     channel === 'online' ? '' : NARRATION_RULE,
   ];
+  // 梦里/回忆里的身份规则放最后一条：人设是成年帳，越靠后会越容易被当成“当前设定”。
+  blocks.push(st.dream
+    ? DREAM_RULE + (st.dream_timeline === 'E' ? '\n' + DREAM_CHILD_RULE : '') + (st.dream_form ? '\n' + dreamFormNote(st.dream_form) : '')
+    : (st.flashback ? FLASH_RULE + (st.flashback_timeline === 'E' ? '\n' + FLASH_CHILD_RULE : '') : ''));
   if (channel === 'online') blocks.push((FS.rules && FS.rules.online) || '');  if (channel !== 'online') {
     const sc = pendingScene();
     if (sc && sc.bg) {
@@ -1208,10 +1223,15 @@ function parseMemoLines(raw) {
     if (parts.length < 3) return;
     let kind = parts[0], weight = parseInt(parts[1], 10), text = parts.slice(2).join('|').trim();
     if (!text || text === '-') return;
-    const isDream = /^(dream|梦|夢)$/i.test(kind) || /^[【\[]?(梦|夢)[】\]]/.test(text);
+    const isRec = /^(recollect|flashback|回忆|追忆|回憶)$/i.test(kind) || /^[【\[]?(回忆|回憶|那时候)[】\]]/.test(text);
+    const isDream = !isRec && (/^(dream|梦|夢)$/i.test(kind) || /^[【\[]?(梦|夢)[】\]]/.test(text));
     if (isDream) { kind = 'dream'; text = text.replace(/^[【\[]?(梦|夢)[】\]]\s*/, '').trim(); }
+    if (isRec) { kind = 'recollect'; text = text.replace(/^[【\[]?(回忆|回憶|那时候)[】\]]\s*/, '').trim(); }
     if (!text) return;
-    items.push({ kind: kind || 'fact', dream: isDream, weight: Number.isFinite(weight) ? Math.max(1, Math.min(5, weight)) : 3, text });
+    items.push({
+      kind: kind || 'fact', dream: isDream, recolect: isRec,
+      weight: Number.isFinite(weight) ? Math.max(1, Math.min(5, weight)) : 3, text,
+    });
   });
   return items.slice(0, 12);
 }
@@ -1229,7 +1249,7 @@ async function summarizeRecent(cfg, turns, channel) {
   }
   if (!box.lines.length) { setSummaryCursor(channel, box.total); return 0; }
   const transcript = '【现在】' + nowText() + '\n' + box.lines
-    .map((m) => (m.dream ? '〔梦〕' : '') + (m.role === 'user' ? '実雪：' : '帳：') + m.content).join('\n');
+    .map((m) => (m.dream ? '〔梦〕' : (m.flash ? '〔回忆〕' : '')) + (m.role === 'user' ? '実雪：' : '帳：') + m.content).join('\n');
   const known = pickMemory(20).map((x) => '- ' + (x.text || '')).join('\n');
   const userMsg = (known ? '【已经记过的（这些不要重复写）】\n' + known + '\n\n' : '') + transcript;
   try {
@@ -1379,7 +1399,13 @@ const FLASH_RULE = `【回忆 · 正在回想过去】
 4. 她没回过神之前，这一整段都留在回忆里；她说“我回过神”“回到现在”之后才回到此刻。
 5. 这不是梦：不要说“像是在梦里”，不要用梦的写法。`;
 
-const FLASH_CHILD_RULE = `【这段回忆 · 小时候】她想起的是小时候，那时候的帳也是小孩子（约八到十岁）：说话短、直、会闹、会因为一点小事高兴或赌气，不要用成年人语气讲婚约、责任、将来；也不要写“他长大后”“他后来变成”。立绘是幼年那一套。`;
+const FLASH_CHILD_RULE = `【这段回忆 · 小时候｜压过上面所有人设里成年人的部分】
+她想起的是小时候，那时候的帳也是小孩子（约八到十岁），不是高中生，也不是后来那个会算计的人。
+1. 说话：孩子的口吻，短、直、会闹、会赌气、会为了一颗糖或一句话高兴。不用敬语腔，不绕弯，不讲道理。
+2. 内容边界：这个小孩子不知道婚约、破产、债务、工作、将来这些事；不许从嘴里说出来，也不许在旁白里出现他现在才懂的东西。他的世界就是院子、走廊、家里的人、今天玩什么。
+3. 不许拿成年人的口气接话：不要突然说“我一直都记得你”“这些年”“我们以后”这种只有长大后才会说的话。她说什么，他就按那个年纪的孩子去接。
+4. 不要写“他长大后”“后来他变成”“他还是那个样子”这种对照；也不要让回忆里的人自己跳到成年。
+5. 立绘是幼年那一套，别再描述制服、身高、成年人的手。`;
 
 /* 梦里他这一刻是什么（小孩／大人／会说人话的狗／影子……），由她的说法决定，原样喂给模型。 */
 function dreamFormNote(form) {
@@ -1547,8 +1573,13 @@ async function chat(body) {
   // 记忆只由每 30 轮的自动总结写入；忽略模型偶尔漏出的 @@MEMO，避免又变成一句话一条。
   // addMemory(parsed.memos);
   const inDream = !!loadState().dream;
-  appendChat('user', histText, dreamChanged === 'enter' ? { pov, dream: true, dreamEnter: true } : (inDream ? { pov, dream: true } : { pov }), channel);
-  appendChat('assistant', reply, Object.assign({ pov }, inDream ? { dream: true } : {}, Object.keys(applied).length ? { state: applied } : null), channel);
+  const inFlash = !inDream && !!loadState().flashback;
+  const flashMark = inFlash ? { flash: true } : {};
+  appendChat('user', histText,
+    dreamChanged === 'enter' ? { pov, dream: true, dreamEnter: true }
+      : Object.assign(inDream ? { pov, dream: true } : { pov }, inDream ? {} : flashMark), channel);
+  appendChat('assistant', reply,
+    Object.assign({ pov }, inDream ? { dream: true } : (inFlash ? { flash: true } : {}), Object.keys(applied).length ? { state: applied } : null), channel);
   if (channel !== 'online') { clearTouches(); clearScene(); }
   tickSummary(cfg, channel);
   return { ok: true, reply, state: applied, memo: parsed.memos.length, dream: loadState().dream, dream_timeline: loadState().dream_timeline || '', dream_form: loadState().dream_form || '', dream_changed: dreamChanged,
@@ -1688,9 +1719,11 @@ async function request(url, opt) {
       const mem = loadMemory();
       const it = mem.find((x) => x.id === id);
       if (!it) return { ok: false, error: '这条记忆不在了' };
-      const d = !!body.dream;
-      if (d) { it.dream = true; it.kind = 'dream'; }
-      else { delete it.dream; if (it.kind === 'dream') it.kind = 'fact'; }
+      const t = String(body.tag || (body.dream ? 'dream' : 'real'));
+      delete it.dream; delete it.recolect;
+      if (t === 'dream') { it.dream = true; it.kind = 'dream'; }
+      else if (t === 'recollect') { it.recolect = true; it.kind = 'recollect'; }
+      else if (it.kind === 'dream' || it.kind === 'recollect') it.kind = 'fact';
       writeRaw(MEM_KEY, mem);
       return { ok: true, memory: mem };
     }
