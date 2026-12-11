@@ -32,6 +32,7 @@ const STATE_DEFAULT = {
   expression: 'normal', dist: 'far', outfit: 'uniform',
   cg: '', bgm: 'bgm_01', muted: false, guest: '', pov: 'user', apart: false,
   dream: false, dream_timeline: '', dream_pre: null, dream_just: '', dream_form: '',
+  flashback: false, flashback_timeline: '',
 };
 
 const LANGUAGE_LOCK = `【语言硬规则 · 最高优先，压过用户语言和所有历史示例】不管実雪这一轮用中文、英文、日语，还是直接要求“说中文”，角色说出口的台词和心声都必须保持“日语在前，紧跟（中文翻译）”。例：「……おいで、実雪。」（……过来，实雪。）
@@ -802,7 +803,7 @@ function buildSystemBlocks(cfg, channel, pov) {
     TURN_LOCK,
     (channel === 'online' ? ONLINE_LOCK : ''),
     (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)),
-    (st.dream ? DREAM_RULE + (st.dream_timeline === 'E' ? '\n' + DREAM_CHILD_RULE : '') + (st.dream_form ? '\n' + dreamFormNote(st.dream_form) : '') : ''),
+    (st.dream ? DREAM_RULE + (st.dream_timeline === 'E' ? '\n' + DREAM_CHILD_RULE : '') + (st.dream_form ? '\n' + dreamFormNote(st.dream_form) : '') : (st.flashback ? FLASH_RULE + (st.flashback_timeline === 'E' ? '\n' + FLASH_CHILD_RULE : '') : '')),
     readPersona('persona'), scene, timelineText(cfg), ALIAS_RULE, relationRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, dreamMemText, crossText,
     manifestDigest(cfg), readStory(cfg), (FS.rules && FS.rules.format) || '', CAST_RULE,
     channel === 'online' ? '' : NARRATION_RULE,
@@ -1364,6 +1365,22 @@ const DREAM_RULE = `【梦境 · 硬规则，压过上面的时间锚点和场�
 9. 她进梦前那句“我睡过去了……在梦里我……”，不是台词，你也没听见。不要复述它、不要让它出现在引号里、不要写“我喃喃出声”“我自言自语”。你只需要把她眼前的画面接下去写。
 10. 梦里谁是什么样子都不必讲道理：他这一刻是大人，下一刻可以是小孩，也可以是一条会说人话的狗、一只鸟、一团影子、一株植物、一件会开口的东西；动物能说人话，动物也能变成人，人也能变成动物，物件也能有心情。变了就是变了：可以让她惊讶一句，但不要解释原因、不要写“神奇地”“不知为何”，也不要写“变回来了”这种复原说明。她说什么就是什么，别用现实的物理和物种去纠正她。`;
 
+/* 回忆：不是梦，是她在现实里想起来的一段过去。
+   只有「想起 + 小时候／童年」这种才切幼年立绘；「几天前／上个月」的回忆不换画面。 */
+const FLASH_ENTER_RE = /(回想|回忆|想起|记起|记得|忆起|记忆里|脑海里|脑子里|又想起)[\s\S]{0,30}(小时候|童年|幼年|儿时|七八岁|八岁|那年|那一年|那天|几天前|几个月前|上个月|从前|当时|那时候)/;
+const FLASH_CHILD_ONLY_RE = /(小时候|童年|幼年|儿时|那时候的?他|小时候的他)/;
+const FLASH_EXIT_RE = /(回过神|回过神来|回到现在|从回忆|从那时醒|不想了|思绪回到|拉回现实|现在才想起)/;
+
+const FLASH_RULE = `【回忆 · 正在回想过去】
+现在写的是她脑海里翻出来的一段过去，不是此刻正在发生的事。
+1. 用回忆的口气：那一天的天气、味道、声音、当时谁在做什么，写具体的细节，不要写“回忆像潮水一样涌来”这种空话。
+2. 回忆里的人按那时候的年纪写，不要拿现在的身份、现在的处境去套那段过去；他说话的口气也要对得上那时候。
+3. 不要点破“这只是回忆”“他已经不在了”。也不要把回忆和现在接在一起，不要在回忆里忽然出现现在的时间、现在的场景。
+4. 她没回过神之前，这一整段都留在回忆里；她说“我回过神”“回到现在”之后才回到此刻。
+5. 这不是梦：不要说“像是在梦里”，不要用梦的写法。`;
+
+const FLASH_CHILD_RULE = `【这段回忆 · 小时候】她想起的是小时候，那时候的帳也是小孩子（约八到十岁）：说话短、直、会闹、会因为一点小事高兴或赌气，不要用成年人语气讲婚约、责任、将来；也不要写“他长大后”“他后来变成”。立绘是幼年那一套。`;
+
 /* 梦里他这一刻是什么（小孩／大人／会说人话的狗／影子……），由她的说法决定，原样喂给模型。 */
 function dreamFormNote(form) {
   const f = String(form || '').trim();
@@ -1395,6 +1412,7 @@ async function chat(body) {
      进：睡过去 + 梦；出：我醒了／睁开眼。只认第一人称的实雪消息。 */
   let dreamNote = '';
   let dreamChanged = '';
+  let flashChanged = '';
   if (!attachNote && pov === 'user') {
     const want = dreamWanted(text);
     const st0 = loadState();
@@ -1414,6 +1432,19 @@ async function chat(body) {
     if (inDreamNow) {
       if (form) { saveState({ dream_form: form }); }
       else if (DREAM_FORM_REVERT_RE.test(String(text || '')) && loadState().dream_form) saveState({ dream_form: '' });
+    }
+    // 回忆：只有「想起 + 小时候」才进回忆态并切幼年立绘；几天前、上个月那种回忆不换画面。
+    if (!inDreamNow) {
+      const fs = loadState();
+      if (fs.flashback && FLASH_EXIT_RE.test(String(text || ''))) {
+        saveState({ flashback: false, flashback_timeline: '' });
+        flashChanged = 'exit';
+      } else if (!fs.flashback && FLASH_ENTER_RE.test(String(text || ''))) {
+        // 只有「小时候」才换幼年立绘；几天前、上个月的回忆只进回忆口气，画面不动。
+        const isChild = FLASH_CHILD_ONLY_RE.test(String(text || ''));
+        saveState({ flashback: true, flashback_timeline: isChild ? 'E' : '' });
+        flashChanged = 'enter';
+      }
     }
     if (inDreamNow && !form && loadState().dream_timeline !== 'E' && DREAM_CHILD_RE.test(String(text || ''))) {
       // 已经在梦里，这一句才说到小时候的他：就地换成幼年那一套，不用她退出再重进。
@@ -1513,7 +1544,8 @@ async function chat(body) {
   appendChat('assistant', reply, Object.assign({ pov }, inDream ? { dream: true } : {}, Object.keys(applied).length ? { state: applied } : null), channel);
   if (channel !== 'online') { clearTouches(); clearScene(); }
   tickSummary(cfg, channel);
-  return { ok: true, reply, state: applied, memo: parsed.memos.length, dream: loadState().dream, dream_timeline: loadState().dream_timeline || '', dream_form: loadState().dream_form || '', dream_changed: dreamChanged, model: (cfg.api || {}).model || '' };
+  return { ok: true, reply, state: applied, memo: parsed.memos.length, dream: loadState().dream, dream_timeline: loadState().dream_timeline || '', dream_form: loadState().dream_form || '', dream_changed: dreamChanged,
+    flashback: !!loadState().flashback, flash_changed: flashChanged, model: (cfg.api || {}).model || '' };
 }
 
 

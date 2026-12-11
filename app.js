@@ -288,7 +288,10 @@ function spriteGroupForTimeline(timeline) {
 }
 function effectiveTimeline() {
   const st = S.state || {};
-  return (st.dream && st.dream_timeline) ? st.dream_timeline : (S.cfg || {}).timeline;
+  if (st.dream && st.dream_timeline) return st.dream_timeline;
+  // 回忆里的画面只换立绘组，不改现实的时间锚点
+  if (st.flashback && st.flashback_timeline) return st.flashback_timeline;
+  return (S.cfg || {}).timeline;
 }
 function activeSpriteGroup() {
   return spriteGroupForTimeline(effectiveTimeline());
@@ -1262,6 +1265,17 @@ async function sendChat(payload) {
       S.state.dream_timeline = 'E';
       toast('梦里的他变小了 · 回到了小时候');
     }
+    // 回忆：只有想起小时候才切幼年立绘
+    if (res.flash_changed === 'enter') {
+      S.state.flashback = true;
+      const stF = await getJSON('/api/state').catch(() => null);
+      S.state.flashback_timeline = (stF && stF.state && stF.state.flashback_timeline) || '';
+      toast(S.state.flashback_timeline === 'E' ? '进入回忆 · 那时候的他也是小孩' : '进入回忆');
+    } else if (res.flash_changed === 'exit') {
+      S.state.flashback = false;
+      S.state.flashback_timeline = '';
+      toast('回到现在');
+    }
     // 重来不动你那一条（本地没删它），再记一次会出现两条一模一样的话。
     if (payload.regen !== true) {
       pushHist(channel, 'user', payload.text || '（发来一个文件）',
@@ -1276,11 +1290,13 @@ async function sendChat(payload) {
     }
     if (res.state && channel === 'offline') await applyState(res.state, false);
     // 梦境切换后立绘组是不同的（小时候那套），状态落定后重画一次。
-    if (res.dream_changed && channel === 'offline') {
+    if ((res.dream_changed || res.flash_changed) && channel === 'offline') {
       // 后端进梦时把 apart 按成 false、醒来再还原；前端要把这个关系同步过来，否则立绘还按旧状态藏着。
       const stNow = await getJSON('/api/state').catch(() => null);
       if (stNow && stNow.state) {
         S.state.dream_form = stNow.state.dream_form || '';
+        S.state.flashback = !!stNow.state.flashback;
+        S.state.flashback_timeline = stNow.state.flashback_timeline || '';
         S.state.apart = !!stNow.state.apart;
         S.state.background = stNow.state.background || S.state.background;
         S.state.dist = stNow.state.dist || S.state.dist;
