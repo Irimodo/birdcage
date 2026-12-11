@@ -1060,9 +1060,9 @@ async function pat(zone) {
     await typeText('（……刚才那一下，他没有接上。）', 'inner');
   } finally {
     S.busy = false;
+    S.pendingText = '';
     btnSend.disabled = false;
     btnSend.textContent = '发送';
-    updateRetryBtn();
     updateRetryBtn();
   }
 }
@@ -1179,6 +1179,7 @@ function autoRetryLimit() {
 }
 
 async function sendChat(payload) {
+  S.pendingText = String(payload && payload.text || '');
   const channel = payload.channel || S.mode;
   if (S.waitFn) S.waitFn();          // 手动模式卡在等点击时，新消息直接放行
   S.retry = null;
@@ -1265,6 +1266,13 @@ async function sendChat(payload) {
     if (payload.regen !== true) {
       pushHist(channel, 'user', payload.text || '（发来一个文件）',
         Object.assign({ pov: payload.pov || currentPov() }, (S.state && S.state.dream) ? { dream: true } : {}));
+      // 发出去之前她改过这一句：现在记录里有了，补上改动
+      if (S.pendingEdit) {
+        const t = S.pendingEdit; S.pendingEdit = null;
+        await applyPendingEdit(t);
+        const el0 = sayEl();
+        if (el0 && el0.dataset.mine === '1') el0.textContent = t;
+      }
     }
     if (res.state && channel === 'offline') await applyState(res.state, false);
     // 梦境切换后立绘组是不同的（小时候那套），状态落定后重画一次。
@@ -1764,13 +1772,57 @@ async function saveBubbleText(row, next) {
   }
 }
 
+/* 还没落进历史的那一句（排队中／正在等回复）也能改：
+   排队里改队列，正在发的记一笔待补，等回复回来再补到记录上。 */
+function patchUnstoredSay(next) {
+  for (let i = S.queue.length - 1; i >= 0; i--) {
+    const q = S.queue[i];
+    if (!q || !q.text) continue;
+    const rows = String(q.text).split('\n');
+    rows[rows.length - 1] = next;
+    q.text = rows.join('\n');
+    return 'queue';
+  }
+  if (S.pendingText) {
+    const rows = String(S.pendingText).split('\n');
+    rows[rows.length - 1] = next;
+    S.pendingText = rows.join('\n');
+    S.pendingEdit = next;      // 回复回来、真的存下以后，再把这一句覆盖上去
+    return 'pending';
+  }
+  return '';
+}
+async function applyPendingEdit(next) {
+  const arr = S.histOffline || [];
+  let hi = -1;
+  for (let i = arr.length - 1; i >= 0; i--) { if (arr[i] && arr[i].role === 'user') { hi = i; break; } }
+  if (hi < 0) return false;
+  const full = String(arr[hi].content || '');
+  const rows = full.split('\n').map((x) => x.trim()).filter(Boolean);
+  if (rows.length > 1) { rows[rows.length - 1] = next; }
+  const merged = rows.length > 1 ? rows.join('\n') : next;
+  try {
+    const r = await getJSON('/api/history/edit', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ channel: 'offline', index: hi, text: merged }),
+    });
+    if (r.ok && r.history) S.histOffline = r.history;
+  } catch (e) { /* 静默 */ }
+  return true;
+}
+
 async function saveSayText(next) {
   const el = sayEl();
   if (!el || !next) return;
   let hi = Number(el.dataset.hi);
   const arr = S.histOffline || [];
   if (!Number.isInteger(hi) || hi < 0) hi = arr.length - 1;
-  if (!arr[hi] || arr[hi].role !== 'user') { toast('这条还没存进记录，改不了'); return; }
+  if (!arr[hi] || arr[hi].role !== 'user') {
+    const where = patchUnstoredSay(next);
+    if (where) { el.textContent = next; return; }
+    toast('这条还没存进记录，改不了');
+    return;
+  }
   const full = String(arr[hi].content || '');
   const rows = full.split('\n').map((x) => x.trim()).filter(Boolean);
   let merged = next;
