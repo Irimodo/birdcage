@@ -31,7 +31,7 @@ const STATE_DEFAULT = {
   background: 'bg_010', bg_user: 'bg_010', bg_char: 'bg_010',
   expression: 'normal', dist: 'far', outfit: 'uniform',
   cg: '', bgm: 'bgm_01', muted: false, guest: '', pov: 'user', apart: false,
-  dream: false, dream_timeline: '', dream_pre: null, dream_just: '',
+  dream: false, dream_timeline: '', dream_pre: null, dream_just: '', dream_form: '',
 };
 
 const LANGUAGE_LOCK = `【语言硬规则 · 最高优先，压过用户语言和所有历史示例】不管実雪这一轮用中文、英文、日语，还是直接要求“说中文”，角色说出口的台词和心声都必须保持“日语在前，紧跟（中文翻译）”。例：「……おいで、実雪。」（……过来，实雪。）
@@ -796,7 +796,7 @@ function buildSystemBlocks(cfg, channel, pov) {
     TURN_LOCK,
     (channel === 'online' ? ONLINE_LOCK : ''),
     (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)),
-    (st.dream ? DREAM_RULE + (st.dream_timeline === 'E' ? '\n' + DREAM_CHILD_RULE : '') : ''),
+    (st.dream ? DREAM_RULE + (st.dream_timeline === 'E' ? '\n' + DREAM_CHILD_RULE : '') + (st.dream_form ? '\n' + dreamFormNote(st.dream_form) : '') : ''),
     readPersona('persona'), scene, timelineText(cfg), ALIAS_RULE, relationRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, crossText,
     manifestDigest(cfg), readStory(cfg), (FS.rules && FS.rules.format) || '', CAST_RULE,
     channel === 'online' ? '' : NARRATION_RULE,
@@ -1289,6 +1289,29 @@ function dreamWanted(text) {
   if (DREAM_ENTER_RE.test(s) || DREAM_ENTER_RE2.test(s) || DREAM_SLEPT_RE.test(s) || DREAM_DREAMT_RE.test(s)) return 'enter';
   return '';
 }
+/* 梦里他变成什么了：从她的话里认出形态，存进 dream_form。
+   认的是「变成/成了 + 狗｜猫｜鸟｜影子…」以及「他是大人／变回来」这种复位。 */
+const DREAM_FORM_ANIMAL_RE = /(狗|犬|貓|猫|鸟|鳥|乌鸦|烏鴉|燕子|狼|狐狸|狐|兔子|兔|蛇|鱼|魚|蝴蝶|蝶|鹿|马|馬|牛|羊|熊|虎|豹|兽|獸|动物|動物|玩偶|人偶|木偶|影子|幽灵|幽靈|雕像|石像|树|樹|花|风|風|雪|光|书|書|镜子|鏡子|娃娃|布偶|纸|紙)/;
+const DREAM_FORM_CHANGE_RE = /(他|你)?\s*(变成|变作|化为|化作|化成|成了|变为|变形为)(了)?\s*([^，。！？、\n]{0,10})/;
+const DREAM_FORM_REVERT_RE = /(他)?(还是|就是|变回|恢复成?|本来)(了)?.{0,4}(大人|原来的样子|原样|高中生|成年)/;
+
+function dreamFormFrom(text) {
+  const s = String(text || '').trim();
+  if (!s) return '';
+  if (DREAM_FORM_REVERT_RE.test(s)) return '';
+  // 「动物变成人」：人形，不算异形
+  if (/(狗|犬|貓|猫|鸟|鳥|动物|動物|兽|獸)[^，。！？]{0,6}(变成?了?人|成了人|化作人|化身为人)/.test(s)) return '';
+  const m = s.match(DREAM_FORM_CHANGE_RE);
+  if (m && DREAM_FORM_ANIMAL_RE.test(m[4] || '')) {
+    // 取「他变成…」到句末，保留她原本的写法
+    const clause = s.slice(s.indexOf(m[0])).split(/[。！？\n]/)[0].trim();
+    return clause.slice(0, 40);
+  }
+  if (/(他|你)?(是|成了|变成)(了)?\s*(一条|一只|个)?\s*[^，。！？]{0,6}(狗|犬|貓|猫|鸟|鳥|狼|狐狸|影子|幽灵|幽靈)/.test(s)) {
+    return s.split(/[。！？\n]/)[0].trim().slice(0, 40);
+  }
+  return '';
+}
 function enterDream(cfg, text) {
   const st = loadState();
   const child = DREAM_CHILD_RE.test(String(text || '')) ||
@@ -1302,6 +1325,7 @@ function enterDream(cfg, text) {
     },
     // 梦里他在场（小时候的他），必须先把「分开」按下去，否则立绘被 apart 藏掉，梦里什么都没有。
     apart: false,
+    dream_form: '',
     expression: 'normal',
   });
   return child;
@@ -1309,7 +1333,7 @@ function enterDream(cfg, text) {
 function exitDream() {
   const st = loadState();
   const pre = st.dream_pre || {};
-  const patch = { dream: false, dream_timeline: '', dream_pre: null };
+  const patch = { dream: false, dream_timeline: '', dream_pre: null, dream_form: '' };
   if (bgItem(pre.background)) patch.background = pre.background;
   if (pre.expression) patch.expression = pre.expression;
   if (['far', 'near'].includes(pre.dist)) patch.dist = pre.dist;
@@ -1331,7 +1355,18 @@ const DREAM_RULE = `【梦境 · 硬规则，压过上面的时间锚点和场�
 6. 梦不是现实记录。这里发生的事不写进长期记忆，天亮后也不必当成真的发生过。
 7. 就算现在是线上模式（隔着手机），这段梦也照面对面的写法来：梦里看得见他、碰得到他，不要写“你在手机那头”“我发消息给你”这种距离感。
 8. 【“梦”这个字一次都不许出现】帳的话里、旁白里、実雪的台词里，都不准出现“梦”“梦里”“做梦”“梦到”“梦见”“梦中”“这是梦”“像梦一样”。已經在梦里了，梦里的一切对里面的人就是事实，没有人会管它叫梦。実雪要是心里犯疑，只能写“这里不太对”“怎么会有这个味道”这种具体的疑，不许点破成“梦”。
-9. 她进梦前那句“我睡过去了……在梦里我……”，不是台词，你也没听见。不要复述它、不要让它出现在引号里、不要写“我喃喃出声”“我自言自语”。你只需要把她眼前的画面接下去写。`;
+9. 她进梦前那句“我睡过去了……在梦里我……”，不是台词，你也没听见。不要复述它、不要让它出现在引号里、不要写“我喃喃出声”“我自言自语”。你只需要把她眼前的画面接下去写。
+10. 梦里谁是什么样子都不必讲道理：他这一刻是大人，下一刻可以是小孩，也可以是一条会说人话的狗、一只鸟、一团影子、一株植物、一件会开口的东西；动物能说人话，动物也能变成人，人也能变成动物，物件也能有心情。变了就是变了：可以让她惊讶一句，但不要解释原因、不要写“神奇地”“不知为何”，也不要写“变回来了”这种复原说明。她说什么就是什么，别用现实的物理和物种去纠正她。`;
+
+/* 梦里他这一刻是什么（小孩／大人／会说人话的狗／影子……），由她的说法决定，原样喂给模型。 */
+function dreamFormNote(form) {
+  const f = String(form || '').trim();
+  if (!f) return '';
+  return '【梦里他的形态 · 以这个为准】他现在的样子是：' + f + '。\n'
+    + '外形按这个写，但人格、语气、记忆、对她的在意都还是雅楽代帳本人，别改成另一个人。\n'
+    + '不要再写高中制服的细节、不要再拿成年人的身高体型去对照；要是这条和「小时候」冲突，以这一条为准。\n'
+    + '不要解释他为什么会变成这样，也不要安排他变回去。';
+}
 
 const DREAM_CHILD_RULE = `【梦里的他 · 小时候】此刻的帳是小孩子的样子和心智（约八到十岁），不是高中生，也没有后来那些算计。说话是孩子的口吻，短、直、会闹、会因为一点小事高兴或赌气；不要用成年人的语气讲婚约、责任、将来。立绘是幼年那套，不要写“他长大了”“他还是那个样子”这类对照。`;
 
@@ -1367,7 +1402,14 @@ async function chat(body) {
     }
     if (want === 'exit' && inDream) { exitDream(); dreamNote = DREAM_EXIT_NOTE; dreamChanged = 'exit'; }
     else if (want === 'enter' && !inDream) { enterDream(cfg, text); dreamNote = DREAM_ENTER_NOTE; dreamChanged = 'enter'; }
-    else if (inDream && st0.dream_timeline !== 'E' && DREAM_CHILD_RE.test(String(text || ''))) {
+    // 进梦/在梦里都要认形态：她这一句说他变成什么，就照这个写。
+    const inDreamNow = !!loadState().dream;
+    const form = inDreamNow ? dreamFormFrom(text) : '';
+    if (inDreamNow) {
+      if (form) { saveState({ dream_form: form }); }
+      else if (DREAM_FORM_REVERT_RE.test(String(text || '')) && loadState().dream_form) saveState({ dream_form: '' });
+    }
+    if (inDreamNow && !form && loadState().dream_timeline !== 'E' && DREAM_CHILD_RE.test(String(text || ''))) {
       // 已经在梦里，这一句才说到小时候的他：就地换成幼年那一套，不用她退出再重进。
       saveState({ dream_timeline: 'E' });
       dreamNote = DREAM_CHILD_RULE;
@@ -1465,7 +1507,7 @@ async function chat(body) {
   appendChat('assistant', reply, Object.assign({ pov }, inDream ? { dream: true } : {}, Object.keys(applied).length ? { state: applied } : null), channel);
   if (channel !== 'online') { clearTouches(); clearScene(); }
   tickSummary(cfg, channel);
-  return { ok: true, reply, state: applied, memo: parsed.memos.length, dream: loadState().dream, dream_timeline: loadState().dream_timeline || '', dream_changed: dreamChanged, model: (cfg.api || {}).model || '' };
+  return { ok: true, reply, state: applied, memo: parsed.memos.length, dream: loadState().dream, dream_timeline: loadState().dream_timeline || '', dream_form: loadState().dream_form || '', dream_changed: dreamChanged, model: (cfg.api || {}).model || '' };
 }
 
 

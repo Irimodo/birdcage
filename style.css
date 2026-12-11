@@ -331,6 +331,9 @@ body.touch .hrow { font-size: 26px; line-height: 1.7; }
 body.pov-char .near { opacity: 0 !important; pointer-events: none; }
 body.pov-user.apart .sprite,
 body.pov-user.apart .near { opacity: 0 !important; pointer-events: none; }
+/* 梦里他成了动物／影子／物件：没有对应立绘，画面留空只走文字 */
+body.formless .sprite,
+body.formless .near { opacity: 0 !important; pointer-events: none; }
 body.timeline-e .sprite { height: 75% !important; background-size: auto 100% !important; background-position: center bottom !important; }
 .pov-flag {
   display: none;

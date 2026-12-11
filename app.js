@@ -419,12 +419,20 @@ function preloadImage(url) {
   return p;
 }
 function currentPov() { return (S.state && S.state.pov) === 'char' ? 'char' : 'user'; }
+/* 梦里的他如果是动物／影子／物件，画面里没有这套立绘，就只走文字，别让人形站在那儿说自己是狗。 */
+const FORM_NONHUMAN_RE = /(狗|犬|貓|猫|鸟|鳥|狼|狐狸|狐|兔子|兔|蛇|鱼|魚|蝴蝶|蝶|鹿|马|馬|牛|羊|熊|虎|豹|兽|獸|动物|動物|玩偶|人偶|木偶|影子|幽灵|幽靈|雕像|石像|树|樹|花|风|風|雪|光|书|書|镜子|鏡子|娃娃|布偶|纸|紙)/;
+function syncFormUI() {
+  const st = S.state || {};
+  const form = st.dream ? String(st.dream_form || '') : '';
+  document.body.classList.toggle('formless', !!form && FORM_NONHUMAN_RE.test(form));
+}
 function syncPovUi(pov) {
   const isChar = pov === 'char';
   document.body.classList.toggle('pov-char', isChar);
   document.body.classList.toggle('pov-user', !isChar);
   // 梦里他就在眼前，不能因为「现实里分开了」把立绘藏掉。
   document.body.classList.toggle('apart', !!(S.state && S.state.apart) && !(S.state && S.state.dream));
+  syncFormUI();
   document.body.classList.toggle('timeline-e', String(effectiveTimeline() || '').toUpperCase() === 'E');
   const b = $('#btnPov');
   if (b) {
@@ -1237,6 +1245,8 @@ async function sendChat(payload) {
 
     if (channel === 'online') clearSysBubbles();
     S.retry = null;
+    // 梦里他换了个样子（狗／影子／又变回人），画面跟着收放立绘
+    if (res.dream_form !== undefined) { S.state.dream_form = res.dream_form || ''; syncFormUI(); }
     // 梦：进 / 出都要让人一眼看见状态变了，不然会以为在现实里聊天。
     if (res.dream_changed === 'enter') {
       S.state.dream = true;
@@ -1262,6 +1272,7 @@ async function sendChat(payload) {
       // 后端进梦时把 apart 按成 false、醒来再还原；前端要把这个关系同步过来，否则立绘还按旧状态藏着。
       const stNow = await getJSON('/api/state').catch(() => null);
       if (stNow && stNow.state) {
+        S.state.dream_form = stNow.state.dream_form || '';
         S.state.apart = !!stNow.state.apart;
         S.state.background = stNow.state.background || S.state.background;
         S.state.dist = stNow.state.dist || S.state.dist;
@@ -2219,6 +2230,20 @@ function syncDreamUI() {
   }
 }
 
+if ($('#fDreamForm')) {
+  const inp = $('#fDreamForm');
+  const push = async () => {
+    const v = (inp.value || '').trim();
+    S.state.dream_form = v;
+    syncFormUI();
+    await getJSON('/api/state', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ state: { dream_form: v }, silent: true }),
+    }).catch(() => null);
+  };
+  inp.addEventListener('change', push);
+  inp.addEventListener('blur', push);
+}
 if ($('#btnDream')) {
   $('#btnDream').onclick = async () => {
     const btn = $('#btnDream'), out = $('#dreamOut');
@@ -2394,6 +2419,7 @@ function fillPanel() {
     : '只存在这台设备的浏览器里，不上传；换设备或清缓存要重新填。';
   $('#fModel').value = c.api.model || '';
   $('#fMaxTok').value = c.api.max_tokens || 1200;
+  if ($('#fDreamForm')) $('#fDreamForm').value = (S.state && S.state.dream_form) || '';
   $('#fTimeline').value = c.timeline || 'A';
   $('#fTimelineCustom').value = c.timeline_custom || '';
   $('#fVol').value = Math.round((c.ui.bgm_volume ?? 0.6) * 100);

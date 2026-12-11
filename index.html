@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="87">
+<html lang="zh-CN" data-build="88">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
 <link rel="icon" href="icon-192.png?v=22">
-<link rel="stylesheet" href="style.css?v=56">
+<link rel="stylesheet" href="style.css?v=57">
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
@@ -218,6 +218,9 @@
           <label>梦境</label>
           <button class="btn" id="btnDream" type="button">进到梦里</button>
           <div class="hint" id="dreamOut">平时不用点：你说「我睡过去了……在梦里我……」就会自己进梦，说「我醒了」就回来。梦里的人不知道自己在做梦。</div>
+          <label>梦里他是什么样（可留空）</label>
+          <input id="fDreamForm" type="text" placeholder="例：一条会说人话的黑狗 / 还是大人 / 小时候">
+          <div class="hint">梦境不讲逻辑：可以是小孩、大人、会说话的动物、影子、会开口的东西。写了就按这个演，画面里没有对应立绘时只走文字；不写就跟着你聊天里说的变。</div>
         </div>
       </div>
 
@@ -410,8 +413,8 @@
 </div>
 
 <script src="pure-data.js?v=45"></script>
-<script src="engine.js?v=65"></script>
-<script src="app.js?v=79"></script>
+<script src="engine.js?v=66"></script>
+<script src="app.js?v=80"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>
