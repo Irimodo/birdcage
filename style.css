@@ -456,6 +456,10 @@ body.timeline-e .sprite { height: 75% !important; background-size: auto 100% !im
 .mrow.dream .mtext { color: #cfc9de; }
 /* 日记条目：偏暖的金褐，和心理/事件的记忆分开 */
 .mkind.user { background: rgba(214,178,120,.9); }
+/* 回忆：暖灰偏青，和梦里（紫灰）、现实（金褐）分开 */
+.mrow.rec { border-color: rgba(140,168,160,.26); background: rgba(140,168,160,.05); }
+.mkind.rec { background: rgba(150,178,168,.9); }
+.mrow.rec .mtext { color: #cfd8d3; }
 .mactions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 7px; }
 .mini-btn.danger { color: #b98d80; border-color: rgba(185,141,128,.4); }
 .mini-btn.danger:hover { color: #e0a596; border-color: rgba(224,165,150,.8); }

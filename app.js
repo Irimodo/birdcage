@@ -2124,7 +2124,7 @@ $('#drawerClose').onclick = closeDrawer;
 $('#scrim').onclick = () => { closePanel(); closeDrawer(); closeMemory(); closeDiary(); };
 
 /* ---------------- 记忆抽屉：看得见、能改、能单条删 ---------------- */
-const MEM_KIND = { fact: '事实', event: '事件', prefer: '偏好', promise: '约定', mood: '心情', dream: '梦里', user: '她' };
+const MEM_KIND = { fact: '事实', event: '事件', prefer: '偏好', promise: '约定', mood: '心情', dream: '梦里', recollect: '回忆', user: '她' };
 function closeMemory() {
   $('#memDrawer').classList.remove('open');
   syncScrim();
@@ -2216,9 +2216,12 @@ function memoryRow(it) {
   const kind = document.createElement('span');
   kind.className = 'mkind';
   const isDream = !!(it.dream || it.kind === 'dream');
+  const isRec = !isDream && it.kind === 'recollect';
   const tag = String(it.tag || '').trim();
-  kind.textContent = isDream ? '梦里' : (it.kind === 'user' ? (tag || MEM_KIND.user) : (MEM_KIND[it.kind] || '事实'));
+  kind.textContent = isDream ? '梦里' : (isRec ? '回忆'
+    : (it.kind === 'user' ? (tag || MEM_KIND.user) : (MEM_KIND[it.kind] || '事实')));
   if (isDream) { kind.classList.add('dream'); row.classList.add('dream'); }
+  if (isRec) { kind.classList.add('rec'); row.classList.add('rec'); }
   if (it.kind === 'user') kind.classList.add('user');
   const time = document.createElement('span');
   time.className = 'mtime';
@@ -2238,8 +2241,9 @@ function memoryRow(it) {
   edit.onclick = () => editMemoryRow(it, row);
   const tagBtn = document.createElement('button');
   tagBtn.className = 'mini-btn';
-  tagBtn.textContent = isDream ? '改成现实' : '标为梦里';
-  tagBtn.onclick = () => toggleDreamTag(it);
+  tagBtn.textContent = '现实→梦里→回忆';
+  tagBtn.title = '点一下换一种：现实 / 梦里 / 回忆';
+  tagBtn.onclick = () => cycleMemoryTag(it);
   const del = document.createElement('button');
   del.className = 'mini-btn danger';
   del.textContent = '删除';
@@ -2280,17 +2284,18 @@ function editMemoryRow(it, row) {
   row.append(ta, acts);
   ta.focus();
 }
-async function toggleDreamTag(it) {
-  const toDream = !(it.dream || it.kind === 'dream');
+async function cycleMemoryTag(it) {
+  const cur = (it.dream || it.kind === 'dream') ? 'dream' : (it.kind === 'recollect' ? 'recollect' : 'real');
+  const next = cur === 'real' ? 'dream' : (cur === 'dream' ? 'recollect' : 'real');
   const r = await getJSON('/api/memory/tag', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id: it.id, dream: toDream }),
+    body: JSON.stringify({ id: it.id, tag: next }),
   });
   if (!r.ok) { toast(r.error || '没改成'); return; }
   S.memory = r.memory || [];
   renderMemory();
   renderDiary();
-  toast(toDream ? '已标成梦里的事' : '已标成现实里的事');
+  toast(next === 'dream' ? '已标成梦里的事' : (next === 'recollect' ? '已标成回忆里的过去' : '已标成现实里的事'));
 }
 async function removeMemoryItem(it) {
   if (!confirm('删掉这条记忆？\n\n' + (it.text || ''))) return;
