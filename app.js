@@ -1267,10 +1267,13 @@ async function sendChat(payload) {
     }
     // 回忆：只有想起小时候才切幼年立绘
     if (res.flash_changed === 'enter') {
-      S.state.flashback = true;
-      const stF = await getJSON('/api/state').catch(() => null);
-      S.state.flashback_timeline = (stF && stF.state && stF.state.flashback_timeline) || '';
-      toast(S.state.flashback_timeline === 'E' ? '进入回忆 · 那时候的他也是小孩' : '进入回忆');
+      if (S.state.dream) {
+        S.state.dream_timeline = res.flash_child ? 'E' : S.state.dream_timeline;
+      } else {
+        S.state.flashback = true;
+        S.state.flashback_timeline = res.flash_child ? 'E' : '';
+      }
+      toast(res.flash_child ? '切到小时候' : '进入回忆');
     } else if (res.flash_changed === 'exit') {
       S.state.flashback = false;
       S.state.flashback_timeline = '';
@@ -2314,6 +2317,29 @@ function syncDreamUI() {
   }
 }
 
+/* 手动切立绘：正则没认出来的时候，这两个按钮能直接把画面切过去 */
+async function setChildSprite(child) {
+  const r = await getJSON('/api/timeline', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ child: !!child }),
+  }).catch(() => null);
+  if (!r || !r.ok) { toast('切换失败'); return; }
+  if (r.state) {
+    S.state.flashback = !!r.state.flashback;
+    S.state.flashback_timeline = r.state.flashback_timeline || '';
+    S.state.dream_timeline = r.state.dream_timeline || S.state.dream_timeline;
+  }
+  if (S.state.dream) {
+    const f = (S.state && S.state.expression) || 'normal';
+    setSprite(f, true);
+  } else {
+    const f = (S.state && S.state.expression) || 'normal';
+    setSprite(f, true);
+  }
+  toast(child ? '切到小时候的立绘' : '切回大人的立绘');
+}
+if ($('#btnChildSprite')) $('#btnChildSprite').onclick = () => setChildSprite(true);
+if ($('#btnAdultSprite')) $('#btnAdultSprite').onclick = () => setChildSprite(false);
 if ($('#fDreamForm')) {
   const inp = $('#fDreamForm');
   const push = async () => {

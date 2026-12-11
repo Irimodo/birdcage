@@ -1413,6 +1413,7 @@ async function chat(body) {
   let dreamNote = '';
   let dreamChanged = '';
   let flashChanged = '';
+  let flashChild = false;
   if (!attachNote && pov === 'user') {
     const want = dreamWanted(text);
     const st0 = loadState();
@@ -1434,16 +1435,22 @@ async function chat(body) {
       else if (DREAM_FORM_REVERT_RE.test(String(text || '')) && loadState().dream_form) saveState({ dream_form: '' });
     }
     // 回忆：只有「想起 + 小时候」才进回忆态并切幼年立绘；几天前、上个月那种回忆不换画面。
-    if (!inDreamNow) {
+    {
       const fs = loadState();
-      if (fs.flashback && FLASH_EXIT_RE.test(String(text || ''))) {
+      if (fs.flashback && !inDreamNow && FLASH_EXIT_RE.test(String(text || ''))) {
         saveState({ flashback: false, flashback_timeline: '' });
         flashChanged = 'exit';
-      } else if (!fs.flashback && FLASH_ENTER_RE.test(String(text || ''))) {
+      } else if (FLASH_ENTER_RE.test(String(text || ''))) {
         // 只有「小时候」才换幼年立绘；几天前、上个月的回忆只进回忆口气，画面不动。
         const isChild = FLASH_CHILD_ONLY_RE.test(String(text || ''));
-        saveState({ flashback: true, flashback_timeline: isChild ? 'E' : '' });
-        flashChanged = 'enter';
+        flashChild = isChild;
+        if (inDreamNow) {
+          // 在梦里说「想起小时候」：直接把他换成幼年那一套
+          if (isChild && loadState().dream_timeline !== 'E') { saveState({ dream_timeline: 'E' }); flashChanged = 'enter'; }
+        } else if (!fs.flashback || (isChild && !fs.flashback_timeline)) {
+          saveState({ flashback: true, flashback_timeline: isChild ? 'E' : '' });
+          flashChanged = 'enter';
+        }
       }
     }
     if (inDreamNow && !form && loadState().dream_timeline !== 'E' && DREAM_CHILD_RE.test(String(text || ''))) {
@@ -1545,7 +1552,7 @@ async function chat(body) {
   if (channel !== 'online') { clearTouches(); clearScene(); }
   tickSummary(cfg, channel);
   return { ok: true, reply, state: applied, memo: parsed.memos.length, dream: loadState().dream, dream_timeline: loadState().dream_timeline || '', dream_form: loadState().dream_form || '', dream_changed: dreamChanged,
-    flashback: !!loadState().flashback, flash_changed: flashChanged, model: (cfg.api || {}).model || '' };
+    flashback: !!loadState().flashback, flash_changed: flashChanged, flash_child: flashChild, model: (cfg.api || {}).model || '' };
 }
 
 
@@ -1698,6 +1705,14 @@ async function request(url, opt) {
       setSummaryCounter(0);
       const added = await summarizeRecent(cfg, 80, channel);
       return { ok: true, added, memory: loadMemory() };
+    }
+    if (path === '/api/timeline') {
+      // 手动切立绘：梦里换 dream_timeline，现实里换 flashback_timeline。不动 cfg，不影响时间锚点。
+      const child = !!body.child;
+      const st = loadState();
+      if (st.dream) saveState({ dream_timeline: child ? 'E' : '' });
+      else saveState({ flashback: child, flashback_timeline: child ? 'E' : '' });
+      return { ok: true, state: loadState() };
     }
     if (path === '/api/dream') {
       const act = String(body.action || '').trim();
