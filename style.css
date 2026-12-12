@@ -1473,7 +1473,7 @@ html.in-online, html:has(body.in-online) { background: #FFFFFF !important; }
   flex: 1 1 auto;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding-bottom: calc(94px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+  padding-bottom: 78px;
 }
 .online .chat-list .cl-row {
   display: flex;
@@ -1541,7 +1541,8 @@ html.in-online, html:has(body.in-online) { background: #FFFFFF !important; }
 .online .chat-list .cl-tabbar {
   position: absolute;
   left: 22px; right: 22px;
-  bottom: var(--safe-bottom, env(safe-area-inset-bottom, 0px));
+  /* 贴死页面最下沿：不再让安全区把药丸顶上去 */
+  bottom: 0;
   height: 62px;
   display: flex;
   align-items: center;
