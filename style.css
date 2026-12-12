@@ -1539,10 +1539,13 @@ html.in-online, html:has(body.in-online) { background: #FFFFFF !important; }
 
 /* 底部四键：还是原来那颗白色药丸，只是贴到页面最下面（不再停在页面中间） */
 .online .chat-list .cl-tabbar {
-  position: absolute;
+  /* 直接 fixed 到视口，不再跟着 .chat-list 的盒子走：
+     列表容器在某些 WebView 里短一截时，药丸底下就会空出一条白边 */
+  position: fixed;
   left: 22px; right: 22px;
   /* 贴死页面最下沿：不再让安全区把药丸顶上去 */
   bottom: 0;
+  z-index: 7;
   height: 62px;
   display: flex;
   align-items: center;

@@ -1706,24 +1706,45 @@ function renderChatList() {
   });
   const on = $('#online');
   if (on) on.classList.toggle('show-list', S.chatView === 'list');
-  if (S.chatView === 'list') syncListViewport();
+  if (S.chatView === 'list') {
+    syncListViewport();
+    // iOS 上第一帧量到的底边常常还没稳，下一帧再补一次
+    requestAnimationFrame(() => syncListViewport());
+  }
 }
-/* 有的 WebView 里 body 高度比屏幕短一截，绝对定位的列表就会「浮在中间」。
-   这里按可视视口算一次真实高度，交给 CSS 的 --list-h，底部四键才会贴着屏幕底。 */
+/* 有的手机浏览器 / 内嵌 WebView 只把「安全区以内」当视口（比如屏幕 874、页面只拿到 814），
+   药丸贴到 814 就停住，下面空出一条白边。所以这里不靠猜：
+   先量药丸底边到视口底差多少，再看竖屏全屏时屏幕高度是不是还更高，取真正的底，用 translateY 补上去。 */
 function syncListViewport() {
   try {
+    const bar = document.querySelector('.cl-tabbar');
+    if (!bar) return;
+    bar.style.transform = '';
+    const r = bar.getBoundingClientRect();
+    if (!r.height) return;
     const vv = window.visualViewport;
-    const h = Math.max(
-      window.innerHeight || 0,
-      document.documentElement.clientHeight || 0,
-      vv ? Math.round(vv.height + vv.offsetTop) : 0
-    );
-    if (h > 0) document.documentElement.style.setProperty('--list-h', h + 'px');
-  } catch (e) { /* 量不到就用 100% 兜底 */ }
+    const bottom = Math.round(vv ? (vv.height + vv.offsetTop)
+      : (window.innerHeight || document.documentElement.clientHeight || 0));
+    const inner = Math.round(window.innerWidth || 0);
+    const sc = window.screen || {};
+    const sw = Number(sc.width) || 0;
+    const sh = Number(sc.height) || 0;
+    let target = bottom;
+    // 只在「竖屏手机全屏」这种能对上的情况下采信屏幕高度，桌面/多窗口不会误伤
+    if (sh > 0 && inner > 0 && Math.abs(sw - inner) <= 2) {
+      const rest = sh - bottom;
+      if (rest > 1 && rest <= 90) target = sh;
+    }
+    const gap = target - r.bottom;
+    // 只往下补，别信离谱的数值（键盘弹出、切换过程中量到怪数就保持原样）
+    if (gap >= 1 && gap <= 90) bar.style.transform = 'translateY(' + Math.round(gap) + 'px)';
+  } catch (e) { /* 量不到就按 CSS 的 bottom:0 兜底 */ }
 }
 window.addEventListener('resize', syncListViewport);
+window.addEventListener('orientationchange', () => setTimeout(syncListViewport, 250));
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', syncListViewport);
+  window.visualViewport.addEventListener('scroll', syncListViewport);
 }
 /* 备注名改的是当前这个人，别人的名字不受影响 */
 function setLookName(id, v) {
