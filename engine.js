@@ -59,9 +59,10 @@ const ONLINE_LOCK = `【线上模式 · 你不是面对面（最高优先）】
 3. 不能假定她就在旁边：不要写“抬头看她”“她脸红”“我握住她的手”“把茶推到她面前”这类只有面对面才成立的事。想表达关心就用文字问、用文字说。
 4. 消息有延迟：她可能过一会儿才看到、才回，也可能只回很短一句。不要因为她没秒回就追问、发脾气或写“你怎么不回”。
 5. 可以提到刚才面对面说过的话（“さっき会ったとき”“今日言ってたよな”），但那是回忆，不是你现在看得到她。
-6. 线上只发消息，不报场景、不换背景、不点表情；这些都不存在。`;
+6. 线上只发消息，不报场景、不换背景、不点表情；这些都不存在。
+7. 自称永远是「俺」（日语也写「俺」），中文译作「我」。绝对不用「僕」「わたし」「自分」「わたくし」——写错第一人称比写错台词更出戏。`;
 
-const ONLINE_TAIL = `【线上 · 回复前最后检查】这是手机消息，不是当面说话：只发消息文本，不写动作、旁白、心声，不假定她就在你眼前；短句、最多 5 条，写完停手等她回。`;
+const ONLINE_TAIL = `【线上 · 回复前最后检查】这是手机消息，不是当面说话：只发消息文本，不写动作、旁白、心声，不假定她就在你眼前；短句、最多 5 条，写完停手等她回。第一人称只能是「俺」，出现「僕」「わたし」就是写错了，改掉再发。`;
 const OFFLINE_TAIL = `【线下 · 回复前最后检查】现在是面对面，手机收着：不写收到消息、手机震动、低头看屏幕，也不要把手机上的聊天当成正在发生的事；台词照旧是「旁白＋对话」，不是一行一条的聊天短句。他这一轮说过要去哪里（例如去学校），就按那个行程走，不要过两句话又推门回来，除非她明确叫他回来。`;
 
 /* 鏡太郎专属的线上说明：这一条线不是帳那张脸，语气、称呼、知道的边界都不一样。 */
@@ -1094,6 +1095,13 @@ function onlineFilter(text) {
   });
   return out.join('\n');
 }
+/* 帳的第一人称只有一个：「俺」。模型偶尔会串成「僕」（尤其线上容易跟鏡太郎混），
+   线上直接纠回来——鏡太郎那条线不走这里，他的「僕」保持不变。 */
+function chouPronounFix(text) {
+  return String(text || '')
+    .replace(/僕/g, '俺')
+    .replace(/ぼく/g, 'おれ');
+}
 function povFilter(text, pov) {
   if (pov !== 'user') return text;
   const lines = String(text || '').split('\n').map((x) => x.trim()).filter(Boolean)
@@ -1746,6 +1754,7 @@ async function chat(body) {
   let reply = parsed.reply;
   if (isOnlineChannel(channel)) reply = onlineFilter(reply);
   else reply = povFilter(reply, pov);
+  if (channel === 'online') reply = chouPronounFix(reply);
   if (!reply) reply = '他没有开口，只是看着我。';
   if (channel === 'offline' && loadState().dream) reply = dreamFilter(reply);
   // 人物错位纠错：不在本家却冒出「雅楽代 香穗留／暁」说话，改回鏡太郎

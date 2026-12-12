@@ -1701,6 +1701,24 @@ function renderChatList() {
   });
   const on = $('#online');
   if (on) on.classList.toggle('show-list', S.chatView === 'list');
+  if (S.chatView === 'list') syncListViewport();
+}
+/* 有的 WebView 里 body 高度比屏幕短一截，绝对定位的列表就会「浮在中间」。
+   这里按可视视口算一次真实高度，交给 CSS 的 --list-h，底部四键才会贴着屏幕底。 */
+function syncListViewport() {
+  try {
+    const vv = window.visualViewport;
+    const h = Math.max(
+      window.innerHeight || 0,
+      document.documentElement.clientHeight || 0,
+      vv ? Math.round(vv.height + vv.offsetTop) : 0
+    );
+    if (h > 0) document.documentElement.style.setProperty('--list-h', h + 'px');
+  } catch (e) { /* 量不到就用 100% 兜底 */ }
+}
+window.addEventListener('resize', syncListViewport);
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncListViewport);
 }
 /* 备注名改的是当前这个人，别人的名字不受影响 */
 function setLookName(id, v) {

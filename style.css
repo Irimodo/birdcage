@@ -1382,13 +1382,15 @@ html.in-online, html:has(body.in-online) { background: #FFFFFF !important; }
    ================================================================ */
 .online .chat-list {
   display: none;
-  position: absolute;
+  /* 固定到视口：不跟着 body/舞台的高度走，底部工具条才能贴到屏幕最下面 */
+  position: fixed;
   inset: 0;
+  height: var(--list-h, 100%);
   z-index: 6;
   flex-direction: column;
   background: #FFF !important;
   color: #111 !important;
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: var(--safe-top, env(safe-area-inset-top, 0px));
 }
 .online.show-list .chat-list { display: flex !important; }
 .online.show-list .line-head,
@@ -1471,7 +1473,7 @@ html.in-online, html:has(body.in-online) { background: #FFFFFF !important; }
   flex: 1 1 auto;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding-bottom: 118px;
+  padding-bottom: calc(80px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
 }
 .online .chat-list .cl-row {
   display: flex;
@@ -1535,18 +1537,22 @@ html.in-online, html:has(body.in-online) { background: #FFFFFF !important; }
   color: #A8A8A8;
 }
 
+/* 底部四键：贴在页面最下面的一条（不是悬浮在中间的药丸） */
 .online .chat-list .cl-tabbar {
   position: absolute;
-  left: 22px; right: 22px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
-  height: 62px;
+  left: 0; right: 0;
+  bottom: 0;
+  height: calc(56px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+  padding-bottom: var(--safe-bottom, env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-around;
-  border-radius: 999px;
-  background: rgba(255,255,255,.96);
-  box-shadow: 0 10px 30px rgba(20,30,50,.16), 0 1px 0 rgba(0,0,0,.04);
-  backdrop-filter: saturate(160%) blur(8px);
+  border-radius: 0;
+  background: #FFF;
+  border-top: 1px solid #EFEFEF;
+  box-shadow: none;
+  backdrop-filter: none;
 }
 .online .chat-list .cl-tb {
   width: 54px; height: 44px;
