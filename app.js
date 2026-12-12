@@ -2092,7 +2092,9 @@ function renderOnlineHistory(hist) {
   typingRow = null;
   hist.forEach((m, i) => {
     if (m.role === 'user') {
-      addBubble('me', m.content, '', { hi: i, raw: String(m.content || ''), kind: 'record' });
+      // 队列合并的多条消息用 \n 连在一起，这里拆回独立气泡（共享同一历史索引，编辑删除仍定位到同一条）
+      String(m.content).split('\n').map((s) => s.trim()).filter(Boolean)
+        .forEach((ln) => addBubble('me', ln, '', { hi: i, raw: String(m.content || ''), kind: 'record' }));
     } else {
       String(m.content).split('\n').map((s) => s.trim()).filter(Boolean)
         .forEach((ln) => {
