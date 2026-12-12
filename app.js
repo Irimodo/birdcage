@@ -619,7 +619,7 @@ function setSpeaker(name) { speakerEl().textContent = name; }
 /* 显示层兜底：行首挂着父母名字、说的却是同学口吻（自称“僕”、备考、叫我出来、
    屋台、苹果糖、要帮忙），这种行一定是镜太郎——只看内容本身，不依赖当轮消息。 */
 const DISP_PARENT_LINE_RE = /^(?:(?:雅[樂乐楽]代)[\s・]*)?(香[穗穂]留|かほる|暁)(\s*(?:\[[^\]]*\])?\s*[：:])/;
-const DISP_TONE_RE = /(叫我出来|我在忙|我还要备考|备考|森下|老师|同学|学校|咖啡屋|咖啡厅|待宵亭|纯喫茶|苹果糖|受験|勉強|呼び出|僕は|屋台|りんご飴|勝手に|突然被叫|手伝う|手を貸|九重さんが|一言も言って)/;
+const DISP_TONE_RE = /(叫我出来|我在忙|我还要备考|备考|森下|老师|同学|学校|咖啡屋|咖啡厅|待宵亭|纯喫茶|苹果糖|受験|勉強|呼び出|僕は|僕まで|なぜ僕|荷物持ち|屋台|りんご飴|勝手に|突然被叫|手伝う|手を貸|九重さんが|一言も言って)/;
 function fixGuestDisplay(text) {
   return String(text || '').split('\n').map((ln) => {
     const t = ln.trim();
@@ -970,7 +970,9 @@ async function playLines(lines, speaker, gap) {
 }
 
 async function playReply(reply) {
-  const items = reply.replace(/\r/g, '').split('\n').map((s) => s.trim()).filter(Boolean).map(parseLine);
+  // 实时播放也必须先过显示层纠错：之前这里直接 parseLine 原始回复，
+  // 模型把「香穗留」名字挂在镜太郎的台词上，就会真的拉出妈妈的立绘。
+  const items = fixGuestDisplay(reply).replace(/\r/g, '').split('\n').map((s) => s.trim()).filter(Boolean).map(parseLine);
   const manual = manualMode();
   S.histPageQueue = null;
   for (let i = 0; i < items.length; i++) {
@@ -2002,6 +2004,7 @@ function onlineText(ln) {
 }
 
 async function playOnlineReply(reply) {
+  reply = fixGuestDisplay(reply);
   const lines = String(reply).replace(/\r/g, '').split('\n').map((s) => s.trim()).filter(Boolean);
   let shown = 0;
   const turn = Date.now();
