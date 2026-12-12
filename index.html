@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="124">
+<html lang="zh-CN" data-build="125">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
 <link rel="icon" href="icon-192.png?v=22">
-<link rel="stylesheet" href="style.css?v=71">
+<link rel="stylesheet" href="style.css?v=72">
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
@@ -413,6 +413,25 @@
           <button class="cs-x" id="csClose" aria-label="关闭">✕</button>
         </div>
         <div class="cs-body">
+          <div class="cs-sec">外观</div>
+          <div class="cs-row">
+            <div class="cs-k">他的头像<i>聊天页左上角那张</i></div>
+            <div class="cs-step">
+              <span class="cs-thumb" id="csAvaPrev"></span>
+              <button class="cs-btn wide" id="csAvaPick">更换</button>
+            </div>
+          </div>
+          <div class="cs-row">
+            <div class="cs-k">聊天壁纸<i>对话后面铺的那张图</i></div>
+            <div class="cs-step">
+              <span class="cs-thumb" id="csBgPrev"></span>
+              <button class="cs-btn wide" id="csBgPick">更换</button>
+            </div>
+          </div>
+          <div class="cs-row">
+            <div class="cs-k">备注名<i>聊天页和最上面显示的名字</i></div>
+            <input class="cs-input" id="csName" maxlength="12" placeholder="雅楽代 帳" autocomplete="off">
+          </div>
           <div class="cs-sec">聊天上下文</div>
           <div class="cs-row">
             <div class="cs-k">上下文条数<i>每次带上的最近几条对话</i></div>
@@ -465,7 +484,7 @@
 
 <script src="pure-data.js?v=50"></script>
 <script src="engine.js?v=85"></script>
-<script src="app.js?v=102"></script>
+<script src="app.js?v=103"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>

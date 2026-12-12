@@ -1568,8 +1568,8 @@ const LOOK_KEY = 'birdcage_online_look_v1';
 function loadLook() {
   try {
     const d = JSON.parse(localStorage.getItem(LOOK_KEY) || '{}');
-    S.look = { bg: d.bg || '', ava: d.ava || '' };
-  } catch (e) { S.look = { bg: '', ava: '' }; }
+    S.look = { bg: d.bg || '', ava: d.ava || '', name: d.name || '' };
+  } catch (e) { S.look = { bg: '', ava: '', name: '' }; }
 }
 function saveLook() {
   try {
@@ -1617,6 +1617,8 @@ function measureWall(url, done) {
 function applyOnlineLook() {
   const wall = $('#lineWall');
   const online = $('#online');
+  const nm = document.querySelector('.line-name');
+  if (nm) nm.textContent = (S.look && S.look.name) || '雅楽代 帳';
   if (wall) wall.style.backgroundImage = S.look.bg ? 'url("' + S.look.bg + '")' : '';
   if (online) {
     online.classList.toggle('has-wall', !!S.look.bg);
@@ -2161,6 +2163,10 @@ $('#linePlus').onclick = () => {
 };
 /* ---------------- 聊天设置（右上角 ☰）---------------- */
 function csPainting() {
+  const ava = $('#csAvaPrev'), bg = $('#csBgPrev'), nm = $('#csName');
+  if (ava) ava.style.backgroundImage = S.look && S.look.ava ? 'url("' + S.look.ava + '")' : '';
+  if (bg) bg.style.backgroundImage = S.look && S.look.bg ? 'url("' + S.look.bg + '")' : '';
+  if (nm) nm.value = (S.look && S.look.name) || '';
   const p = (S.cfg && S.cfg.prompt) || {};
   const ht = Number(p.history_turns ?? 12) || 12;
   const mn = Number(p.memory_top_n ?? 12);
@@ -2204,6 +2210,23 @@ if ($('#csHistDown')) $('#csHistDown').onclick = () => csStep('hist', -1);
 if ($('#csMemUp')) $('#csMemUp').onclick = () => csStep('mem', 1);
 if ($('#csMemDown')) $('#csMemDown').onclick = () => csStep('mem', -1);
 if ($('#csMore')) $('#csMore').onclick = () => { closeChatSet(); openPanel(); };
+/* 外观：头像 / 壁纸直接复用原来的选图流程，换完要回刷一下抽屉里的预览 */
+if ($('#csAvaPick')) $('#csAvaPick').onclick = () => { const f = $('#lookAvaFile'); if (f) f.click(); };
+if ($('#csBgPick')) $('#csBgPick').onclick = () => { const f = $('#lookBgFile'); if (f) f.click(); };
+const _pickLook = pickLook;
+pickLook = async function (kind, file) {
+  await _pickLook(kind, file);
+  csPainting();
+};
+if ($('#csName')) {
+  const commitName = () => {
+    const v = ($('#csName').value || '').trim().slice(0, 12);
+    S.look.name = v;
+    if (saveLook()) applyOnlineLook();
+  };
+  $('#csName').addEventListener('change', commitName);
+  $('#csName').addEventListener('blur', commitName);
+}
 if ($('#csClearOnline')) $('#csClearOnline').onclick = async () => {
   if (!confirm('清空线上这条线的聊天记录？他之后不会再看到这些消息（长期记忆保留）。')) return;
   try {
