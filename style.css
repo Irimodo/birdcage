@@ -1370,3 +1370,7 @@ html.in-online, html:has(body.in-online) { background: #FFFFFF !important; }
 .online .brow.him .b-trans { font-size: 12.5px !important; line-height: 1.42 !important; }
 .online .brow.him .b-sep { margin: 6px 0 5px !important; }
 .online .brow.him .b-brand { font-size: 9px !important; margin-top: 4px !important; }
+
+/* ---------- 132：我方连发的每一条都保留气泡尖角 ---------- */
+.online .brow.me .bubble::after { display: block !important; }
+.online .brow.me.cont .bubble::after { display: block !important; }
