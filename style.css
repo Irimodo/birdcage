@@ -1065,74 +1065,69 @@ body.touch .hdel-inline {
 /* ═══════════════════════════════════════════════════════════
    LINE 日间皮肤（仅线上模式 .online 作用域，不影响线下画面）
    蓝底 #8CABD8 · 对方白气泡 · 我方浅绿气泡 · 小尾巴内联 SVG
+   关键属性带 !important：旧的 wall-light/has-wall 规则优先级更高，
+   不加会被压回旧气泡。
    ═══════════════════════════════════════════════════════════ */
-.online { background: #8CABD8; color: #111; }
-.online .line-wall { display: none; }                 /* 皮肤固定蓝底，旧壁纸不参与 */
-.online .line-body { background: transparent; }
+.online { background: #8CABD8 !important; color: #111 !important; }
+.online .line-wall { display: none !important; }
+.online .line-body { background: transparent !important; }
 
-/* 顶栏：与背景同色，深色文字 */
-.online .line-head { background: #8CABD8; border-bottom: 0; }
-.online .line-name { color: #111; font-size: 17px; }
-.online .line-sub { color: #3F5470; font-size: 12px; }
-.online .line-back { color: #111; }
-.online .line-ico { color: #111; }
-.online .line-ava { border-color: rgba(0,0,0,.15); }
+/* 顶栏：与背景同色 */
+.online .line-head { background: #8CABD8 !important; border-bottom: 0 !important; }
+.online .line-name { color: #111 !important; font-size: 17px !important; }
+.online .line-sub { color: #3F5470 !important; font-size: 12px !important; }
+.online .line-back, .online .line-ico { color: #111 !important; }
+.online .line-ava { border-color: rgba(0,0,0,.15) !important; }
 
-/* 气泡通用 */
+/* 气泡通用（白） */
 .online .bubble {
-  max-width: 72%;
-  background: #FFF; color: #111; border: 0;
-  border-radius: 16px; padding: 8px 11px 7px;
-  font-size: 15px; line-height: 1.45;
+  max-width: 72% !important;
+  background: #FFF !important; color: #111 !important; border: 0 !important;
+  border-radius: 16px !important; padding: 8px 11px 7px !important;
+  font-size: 15px !important; line-height: 1.45 !important;
 }
-/* 对方气泡：白 + 左小尾巴 */
-.online .brow.him .bubble { position: relative; overflow: visible; }
+/* 对方气泡左小尾巴 */
+.online .brow.him .bubble { position: relative !important; overflow: visible !important; }
 .online .brow.him .bubble::after {
-  content: ''; position: absolute; left: -5px; top: -2px;
-  width: 12px; height: 20px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20'%3E%3Cpath d='M12 0C12 0 12 20 12 20L3 4C1.6 1.6 4 0 12 0Z' fill='%23FFFFFF'/%3E%3C/svg%3E") no-repeat center / contain;
+  content: '' !important; position: absolute !important; left: -5px !important; top: -2px !important;
+  width: 12px !important; height: 20px !important;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20'%3E%3Cpath d='M12 0C12 0 12 20 12 20L3 4C1.6 1.6 4 0 12 0Z' fill='%23FFFFFF'/%3E%3C/svg%3E") no-repeat center / contain !important;
 }
-/* 我方气泡：浅绿 + 右小尾巴 */
+/* 我方气泡浅绿 + 右小尾巴 */
 .online .brow.me .bubble {
-  background: #6EE57D; color: #111;
-  border-bottom-right-radius: 16px; position: relative; overflow: visible;
+  background: #6EE57D !important; color: #111 !important;
+  border-bottom-right-radius: 16px !important; position: relative !important; overflow: visible !important;
 }
 .online .brow.me .bubble::after {
-  content: ''; position: absolute; right: -5px; top: -2px;
-  width: 12px; height: 20px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20'%3E%3Cpath d='M0 0C0 0 0 20 0 20L9 4C10.4 1.6 8 0 0 0Z' fill='%236EE57D'/%3E%3C/svg%3E") no-repeat center / contain;
+  content: '' !important; position: absolute !important; right: -5px !important; top: -2px !important;
+  width: 12px !important; height: 20px !important;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20'%3E%3Cpath d='M0 0C0 0 0 20 0 20L9 4C10.4 1.6 8 0 0 0Z' fill='%236EE57D'/%3E%3C/svg%3E") no-repeat center / contain !important;
 }
-/* 系统/旁白行：半透明黑胶囊，居中 */
-.online .brow.sys { justify-content: center; }
+/* 系统/旁白行：半透明黑胶囊 */
+.online .brow.sys { justify-content: center !important; }
 .online .brow.sys .bubble.sys {
-  background: rgba(0,0,0,.18); color: #FFF; border: 0;
-  border-radius: 14px; padding: 3px 10px; font-size: 11px;
-  font-style: normal; max-width: 86%;
+  background: rgba(0,0,0,.18) !important; color: #FFF !important; border: 0 !important;
+  border-radius: 14px !important; padding: 3px 10px !important; font-size: 11px !important;
+  font-style: normal !important; max-width: 86% !important;
 }
-/* 输入中提示与内心独白 */
-.online .brow.typing .bubble { color: #111; letter-spacing: .2em; }
-.online .bubble.inner { background: rgba(0,0,0,.15); color: #FFF; font-style: normal; }
+.online .brow.typing .bubble { color: #111 !important; letter-spacing: .2em !important; }
+.online .bubble.inner { background: rgba(0,0,0,.15) !important; color: #FFF !important; font-style: normal !important; }
 
 /* 图片气泡：透明无 padding，圆角裁切 */
-.online .bubble.has-img { padding: 0; background: transparent; }
-.online .bubble-img { max-width: 180px; max-height: 240px; border-radius: 16px; }
+.online .bubble.has-img { padding: 0 !important; background: transparent !important; }
+.online .bubble-img { max-width: 180px !important; max-height: 240px !important; border-radius: 16px !important; }
 
 /* 底部输入栏：白底 */
-.online .line-composer { background: #FFF; border-top: 1px solid #E6E6E6; }
+.online .line-composer { background: #FFF !important; border-top: 1px solid #E6E6E6 !important; }
 .online .line-plus {
-  background: #FFF; border: 1px solid #D8D8D8; color: #111;
-  width: 34px; height: 34px;
+  background: #FFF !important; border: 1px solid #D8D8D8 !important; color: #111 !important;
+  width: 34px !important; height: 34px !important;
 }
-.online .line-field {
-  background: #F2F3F5; border: 0; border-radius: 18px;
-}
-.online .line-field input[type=text] { color: #111; }
-.online .line-field input::placeholder { color: #A8A8A8; }
-.online .line-send {
-  background: #06C755; color: #FFF; border-radius: 16px;
-}
-.online .line-send.retry-on { background: #d99a3f; color: #FFF; }
-/* 提示条与删除确认条：白底深色 */
-.online .line-hint { background: rgba(255,255,255,.96); color: #555; }
-.online .del-sheet { background: #FFF; border: 1px solid #E6E6E6; }
-.online .del-sheet .ds-text { color: #111; }
+.online .line-field { background: #F2F3F5 !important; border: 0 !important; border-radius: 18px !important; }
+.online .line-field input[type=text] { color: #111 !important; }
+.online .line-field input::placeholder { color: #A8A8A8 !important; }
+.online .line-send { background: #06C755 !important; color: #FFF !important; border-radius: 16px !important; }
+.online .line-send.retry-on { background: #d99a3f !important; color: #FFF !important; }
+.online .line-hint { background: rgba(255,255,255,.96) !important; color: #555 !important; }
+.online .del-sheet { background: #FFF !important; border: 1px solid #E6E6E6 !important; }
+.online .del-sheet .ds-text { color: #111 !important; }
