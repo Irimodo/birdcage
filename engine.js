@@ -1172,19 +1172,38 @@ function replySpeaksGuest(reply) {
    模型偶尔会把「鏡太郎」的台词错标成「雅楽代 香穗留」「暁」——那会直接把母亲的立绘拉出来。
    不在本家，而且她这轮没点名父母，就把这些说话人改回鏡太郎。 */
 const HOME_BG = new Set(['bg_001', 'bg_002', 'bg_003', 'bg_004', 'bg_005', 'bg_006', 'bg_007', 'bg_130']);
-const PARENT_ASK_RE = /(妈妈|母親|母亲|夫人|香穗留|かほる|爸爸|父亲|父上|暁|本家|家宴|回家)/;
+const PARENT_ASK_RE = /(妈妈|母親|母亲|夫人|太太|香穗留|かほる|爸爸|父亲|父上|父亲大人|暁|本家|家宴|回家|雅[樂乐楽]代邸|府上|令堂|令尊|你父母|你家人)/;
+/* 台词行判定：行首是「名字」再接冒号，允许「雅樂代 香穗留」「雅樂代・香穗留」「香穗留」。 */
+const PARENT_LINE_RE = /^(?:(?:雅[樂乐楽]代)[\s・]*)?(?:香[穗穂]留|かほる|暁)(\s*(?:\[[^\]]*\])?\s*[：:])/;
 function fixGuestNames(reply, st, text) {
   const bg = String((st && st.background) || '');
-  if (HOME_BG.has(bg)) return reply;
-  if (PARENT_ASK_RE.test(String(text || ''))) return reply;
-  const mother = /^(?:雅[樂乐楽]代\s*)?(?:香[穗穂]留|かほる)(\s*(?:\[[^\]]*\])?\s*[：:])/;
-  const father = /^(?:雅[樂乐楽]代\s*)?暁(\s*(?:\[[^\]]*\])?\s*[：:])/;
+  const atHome = HOME_BG.has(bg);
+  const asked = PARENT_ASK_RE.test(String(text || ''));
   return String(reply || '').split('\n').map((ln) => {
     const t = ln.trim();
-    if (mother.test(t)) return ln.replace(mother, '鏡太郎$1');
-    if (father.test(t)) return ln.replace(father, '鏡太郎$1');
-    return ln;
+    if (!PARENT_LINE_RE.test(t)) return ln;
+    // 在雅楽代本家、或者她这轮确实提到父母，就让他们自己说话
+    if (atHome || asked) return ln;
+    return ln.replace(PARENT_LINE_RE, '鏡太郎$1');
   }).join('\n');
+}
+/* 内容层面的兜底：标签写着父母、说的却是同学口气或提到另一个配角，一律算错位。
+   这类台词整行删掉，比留着一个说错话的配角更安全。 */
+const PARENT_TONE_RE = /(九重小姐|実雪小姐|実雪|你说过|我不是说过|叫我出来|我在忙|森下|老师|同学|学校|咖啡屋|咖啡厅|待宵亭|纯喫茶|苹果糖|一起)/;
+function ghostParentFilter(reply, st, text) {
+  const bg = String((st && st.background) || '');
+  if (HOME_BG.has(bg) || PARENT_ASK_RE.test(String(text || ''))) return reply;
+  const lines = String(reply || '').split('\n');
+  const kept = [];
+  let dropped = 0;
+  lines.forEach((ln) => {
+    const t = ln.trim();
+    if (PARENT_LINE_RE.test(t) && PARENT_TONE_RE.test(t.replace(PARENT_LINE_RE, ''))) { dropped += 1; return; }
+    kept.push(ln);
+  });
+  if (!dropped) return reply;
+  const body = kept.join('\n').trim();
+  return body || reply;
 }
 
 function threatGuardOk() {
@@ -1589,6 +1608,7 @@ async function chat(body) {
   if (loadState().dream) reply = dreamFilter(reply);
   // 人物错位纠错：不在本家却冒出「雅楽代 香穗留／暁」说话，改回鏡太郎
   if (channel !== 'online') reply = fixGuestNames(reply, loadState(), text);
+  if (channel !== 'online') reply = ghostParentFilter(reply, loadState(), text);
   if (channel !== 'online' && pov === 'user' && loadState().apart) reply = apartFilter(reply);
   const rejoinIntent = /(去找|去见|去你家|去他|到他那儿|到他那里|叫他|让他来|来找|见面|见一面|约好|等我|去店|到店|去学校|去本家)/.test(String(text));
   if (channel !== 'online' && pov === 'user' && wasApartBefore && !rejoinIntent
