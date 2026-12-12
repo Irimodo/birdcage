@@ -583,9 +583,11 @@ function parseLine(line) {
   const raw = String(line);
   const m = raw.match(/^(?:(?:平井|雅[樂乐楽]代)\s*)?(鏡太郎|镜太郎|暁|香[穗穂]留|かほる)\s*(?:\[([A-Za-z_]+)\])?\s*[：:]\s*/);
   if (m) {
-    const n = m[2];
+    // 正则只有两个捕获组：组1＝名字，组2＝表情键。之前写成 m[2]/m[3]，
+    // 名字永远取到 undefined，于是连正确的「鏡太郎：」都被解析成 mother。
+    const n = m[1];
     const gid = (n === '鏡太郎' || n === '镜太郎') ? 'kagami' : (n === '暁' ? 'father' : 'mother');
-    return { who: GUEST_NAMES[gid], guest: gid, face: (m[3] || 'calm').toLowerCase(),
+    return { who: GUEST_NAMES[gid], guest: gid, face: (m[2] || 'calm').toLowerCase(),
       text: raw.slice(m[0].length), kind: 'say' };
   }
   const wrapped = raw.trim().match(/^[「『]([\s\S]*)[」』]$/);
@@ -638,7 +640,7 @@ function cleanAssistantText(text) {
   s = s.replace(/(^|\n)\s*(?:default_api|tool_call|function_call)\s*:[^\n{]*\{\s*content\s*:\s*/gi, '$1');
   s = s.replace(/default_api\s*:[^\n{]*\{\s*content\s*:\s*/gi, '');
   s = s.replace(/\bagw_emit_[0-9a-z]+\s*\{\s*content\s*:\s*/gi, '');
-  return s.split('\n').map((line) => {
+  const joined = s.split('\n').map((line) => {
     let t = line.trim().replace(/^["']+|["']+$/g, '');
     t = t.replace(/([^\n])[ \t]*@@STATE/gi, '$1\n@@STATE');
     const at = t.search(/@@STATE/i);
@@ -648,7 +650,7 @@ function cleanAssistantText(text) {
     return t;
   }).filter(Boolean).join('\n');
   // 所有 assistant 文本的统一出口都在这里，渲染层纠错做最后一道保险
-  return fixGuestDisplay(s);
+  return fixGuestDisplay(joined);
 }
 /* 历史：照原版的样子，一行「名字：内容」，不用气泡；他发来的一串也按行拆 */
 /* 每一行右边各有一个 ×，删掉的只是那一句；一句都删光，这条记录自己消失 */
