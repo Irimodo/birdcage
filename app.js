@@ -3056,6 +3056,7 @@ $('#btnClearMem').onclick = async () => {
 async function pickLook(kind, file) {
   if (!file) return;
   if (!/^image\//.test(file.type || '')) { toast('请选图片文件'); return; }
+  if (kind === 'ava') { openCropper(file); return; }   // 头像先裁成方形，免得人脸被圆框切掉
   try {
     const data = await readImageFile(file, kind === 'bg' ? 1600 : 480, kind === 'bg' ? 0.82 : 0.9);
     const test = Object.assign({}, S.look);
@@ -3550,3 +3551,120 @@ function toast(msg) {
 
 
 
+
+
+/* ---------------- 头像裁剪：拖动 + 滑块缩放，输出 480 方图 ---------------- */
+const CP = { img: null, size: 260, scale: 1, min: 1, x: 0, y: 0, bound: false };
+
+function cpClamp() {
+  const halfW = (CP.img.width * CP.scale) / 2;
+  const halfH = (CP.img.height * CP.scale) / 2;
+  const limX = Math.max(0, halfW - CP.size / 2);
+  const limY = Math.max(0, halfH - CP.size / 2);
+  CP.x = Math.max(-limX, Math.min(limX, CP.x));
+  CP.y = Math.max(-limY, Math.min(limY, CP.y));
+}
+
+function cpDraw() {
+  const c = document.getElementById('cpCanvas');
+  if (!c || !CP.img) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const S0 = CP.size;
+  c.width = Math.round(S0 * dpr);
+  c.height = Math.round(S0 * dpr);
+  c.style.width = S0 + 'px';
+  c.style.height = S0 + 'px';
+  const g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, S0, S0);
+  g.save();
+  g.translate(S0 / 2 + CP.x, S0 / 2 + CP.y);
+  g.scale(CP.scale, CP.scale);
+  g.drawImage(CP.img, -CP.img.width / 2, -CP.img.height / 2);
+  g.restore();
+}
+
+function cpExport() {
+  const out = 480;
+  const c = document.createElement('canvas');
+  c.width = out; c.height = out;
+  const g = c.getContext('2d');
+  const k = out / CP.size;
+  g.fillStyle = '#FFFFFF';
+  g.fillRect(0, 0, out, out);
+  g.save();
+  g.translate(out / 2 + CP.x * k, out / 2 + CP.y * k);
+  g.scale(CP.scale * k, CP.scale * k);
+  g.drawImage(CP.img, -CP.img.width / 2, -CP.img.height / 2);
+  g.restore();
+  return c.toDataURL('image/jpeg', 0.9);
+}
+
+function closeCropper() {
+  const el = document.getElementById('cropper');
+  if (el) el.classList.remove('show');
+  CP.img = null;
+}
+
+function openCropper(file) {
+  const el = document.getElementById('cropper');
+  if (!el) return;
+  const fr = new FileReader();
+  fr.onerror = () => toast('读不到这个文件');
+  fr.onload = () => {
+    const img = new Image();
+    img.onerror = () => toast('这不是一张能打开的图片');
+    img.onload = () => {
+      CP.img = img;
+      CP.min = Math.max(CP.size / img.width, CP.size / img.height);
+      CP.scale = CP.min;
+      CP.x = 0; CP.y = 0;
+      const z = document.getElementById('cpZoom');
+      if (z) z.value = 100;
+      cpDraw();
+      el.classList.add('show');
+    };
+    img.src = String(fr.result);
+  };
+  fr.readAsDataURL(file);
+  if (CP.bound) return;
+  CP.bound = true;
+
+  const stage = document.getElementById('cpStage');
+  let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+  stage.addEventListener('pointerdown', (e) => {
+    if (!CP.img) return;
+    dragging = true; sx = e.clientX; sy = e.clientY; ox = CP.x; oy = CP.y;
+    stage.setPointerCapture && stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!dragging || !CP.img) return;
+    CP.x = ox + (e.clientX - sx);
+    CP.y = oy + (e.clientY - sy);
+    cpClamp(); cpDraw();
+  });
+  const up = () => { dragging = false; };
+  stage.addEventListener('pointerup', up);
+  stage.addEventListener('pointercancel', up);
+  stage.addEventListener('pointerleave', up);
+
+  const z = document.getElementById('cpZoom');
+  if (z) z.addEventListener('input', () => {
+    if (!CP.img) return;
+    CP.scale = CP.min * (Math.max(100, Number(z.value) || 100) / 100);
+    cpClamp(); cpDraw();
+  });
+
+  document.getElementById('cpCancel').onclick = closeCropper;
+  document.getElementById('cpOk').onclick = () => {
+    if (!CP.img) { closeCropper(); return; }
+    const data = cpExport();
+    const old = S.look;
+    S.look = Object.assign({}, S.look, { ava: data });
+    if (!saveLook()) { S.look = old; return; }
+    applyOnlineLook();
+    closeCropper();
+    if (typeof csPainting === 'function') csPainting();
+    toast('头像已换');
+  };
+}
