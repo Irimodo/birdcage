@@ -1213,12 +1213,13 @@ function updateRetryBtn() {
   } else if (retryBtn) {
     retryBtn.classList.remove('show');
   }
-  // 线上：重来/重试直接长在发送键上，底部不再多一个点不到的按钮。
+  // 线上：有文字显示送信键；空着且可重来显示重来；空着且无操作时隐藏，让位给右侧图标
   const s = $('#lineSend');
   if (!s) return;
-  const typing = ($('#lineInput').value || '').trim().length > 0;
-  const usable = (!!S.retry || canRegen) && !typing && !S.busy;
+  const hasText = ($('#lineInput').value || '').trim().length > 0;
+  const usable = (!!S.retry || canRegen) && !hasText && !S.busy;
   s.classList.toggle('retry-on', usable);
+  s.classList.toggle('hidden', !usable && !hasText);
   s.textContent = usable ? (S.retry ? '重试' : '重来') : '送信';
 }
 
@@ -1485,34 +1486,35 @@ function continueStory() {
 }
 $('#btnAttach').title = '续写（不用打字，点一下让他继续）';
 $('#btnAttach').onclick = () => continueStory();
+async function handlePickedFile(f) {
+  if (f.size > 26 * 1024 * 1024) { toast('文件太大（上限 26MB）：' + f.name); return; }
+  const b64 = await new Promise((res) => {
+    const fr = new FileReader();
+    fr.onload = () => res(String(fr.result));
+    fr.readAsDataURL(f);
+  });
+  const r = await getJSON('/api/upload', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: f.name, data: b64, size: f.size }),
+  });
+  if (r.ok) {
+    S.attachNotes.push(r.note);
+    const chip = $('#chip');
+    chip.classList.add('on');
+    chip.textContent = '📎 ' + f.name;
+    const x = document.createElement('span');
+    x.textContent = ' ×';
+    x.onclick = (e) => { e.stopPropagation(); clearAttach(); };
+    chip.appendChild(x);
+  } else {
+    toast(r.error || '上传失败');
+  }
+}
 $('#file').onchange = async (ev) => {
   const files = [...(ev.target.files || [])];
   ev.target.value = '';
-  for (const f of files) {
-    if (f.size > 26 * 1024 * 1024) { toast('文件太大（上限 26MB）：' + f.name); continue; }
-    const b64 = await new Promise((res) => {
-      const fr = new FileReader();
-      fr.onload = () => res(String(fr.result));
-      fr.readAsDataURL(f);
-    });
-    const r = await getJSON('/api/upload', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: f.name, data: b64, size: f.size }),
-    });
-    if (r.ok) {
-      S.attachNotes.push(r.note);
-      const chip = $('#chip');
-      chip.classList.add('on');
-      chip.textContent = '📎 ' + f.name;
-      const x = document.createElement('span');
-      x.textContent = ' ×';
-      x.onclick = (e) => { e.stopPropagation(); clearAttach(); };
-      chip.appendChild(x);
-    } else {
-      toast(r.error || '上传失败');
-    }
-  }
+  for (const f of files) await handlePickedFile(f);
 };
 
 /* ---------------- 发送 / 键盘 ---------------- */
@@ -1752,6 +1754,11 @@ function addBubble(who, text, kind, meta, imageUrl) {
     if (meta.raw) row.dataset.raw = meta.raw;
     row.dataset.kind = meta.kind || 'line';
   }
+  // 连续消息：上一行也是对方且属于同一条历史记录（同一轮），不再重复显示头像
+  const prev = body.lastElementChild;
+  const sameHi = meta && Number.isInteger(meta.hi) && prev && prev.dataset && prev.dataset.hi === String(meta.hi);
+  const fallbackCont = !meta && prev && prev.classList && prev.classList.contains('him');
+  if (who === 'him' && (sameHi || fallbackCont)) row.classList.add('cont');
   if (who === 'him') {
     const av = document.createElement('div');
     av.className = 'bava';
@@ -2122,6 +2129,55 @@ $('#lineSend').onclick = () => {
 };
 $('#linePlus').onclick = () => $('#file').click();
 $('#lineMenu').onclick = () => openPanel();   // 线上模式右上角 ☰ = 设置
+
+/* 相机：调起系统相机拍照（capture 让手机直接开相机而非选图） */
+$('#lineCam').onclick = () => {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*'; inp.capture = 'environment';
+  inp.onchange = () => { if (inp.files && inp.files[0]) handlePickedFile(inp.files[0]); };
+  inp.click();
+};
+/* 相册：只选图片，走和附件同一套上传/识图流程 */
+$('#lineAlbum').onclick = () => {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = () => { if (inp.files && inp.files[0]) handlePickedFile(inp.files[0]); };
+  inp.click();
+};
+/* 表情：小面板，点一个直接插进输入框 */
+const EMOJIS = ['😀','😄','🥰','😘','😢','😡','🤔','😴','🥺','😎','💗','✨','🌸','🍓','🐹'];
+const emojiPop = $('#emojiPop');
+emojiPop.innerHTML = EMOJIS.map((e) => '<span class="ep-item">' + e + '</span>').join('');
+emojiPop.addEventListener('click', (e) => {
+  const it = e.target.closest('.ep-item');
+  if (!it) return;
+  const inp = $('#lineInput');
+  inp.value += it.textContent;
+  inp.focus();
+  emojiPop.classList.remove('show');
+});
+$('#lineEmoji').onclick = (e) => {
+  e.stopPropagation();
+  emojiPop.classList.toggle('show');
+};
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#emojiPop') && !e.target.closest('#lineEmoji')) emojiPop.classList.remove('show');
+});
+/* 麦克风：支持语音识别就转文字，不支持就提示用键盘 */
+$('#lineMic').onclick = () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast('这个浏览器不支持语音输入，直接打字吧'); return; }
+  const rec = new SR();
+  rec.lang = 'zh-CN'; rec.interimResults = false;
+  rec.onresult = (ev) => {
+    const t = ev.results[0][0].transcript;
+    const inp = $('#lineInput');
+    inp.value += t; inp.focus();
+  };
+  rec.onerror = () => toast('没听清，再试一次或直接打字');
+  rec.start();
+  toast('正在听…');
+};
 /* 线下大对话框：最后一句是自己说的那会儿，点一下弹输入框改 */
 /* 线下大对话框：长按 0.55 秒才改自己那句。
    以前是单击就开编辑，正常翻页十次有八次误触，所以挪成长按。 */

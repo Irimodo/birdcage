@@ -1079,29 +1079,33 @@ body.touch .hdel-inline {
 .online .line-back, .online .line-ico { color: #111 !important; }
 .online .line-ava { border-color: rgba(0,0,0,.15) !important; }
 
-/* 气泡通用（白） */
+/* 气泡通用（白）：紧凑尺寸对齐参考图 */
 .online .bubble {
-  max-width: 72% !important;
+  max-width: 74% !important;
   background: #FFF !important; color: #111 !important; border: 0 !important;
-  border-radius: 16px !important; padding: 8px 11px 7px !important;
-  font-size: 15px !important; line-height: 1.45 !important;
+  border-radius: 17px !important; padding: 6px 10px !important;
+  font-size: 14px !important; line-height: 1.4 !important;
 }
-/* 对方气泡左小尾巴：小三角根部压进气泡重叠，同色无缝 */
+/* 连续消息：头像占位但不显示，行间距收紧 */
+.online .brow.him.cont { margin-top: 2px !important; margin-bottom: 2px !important; }
+.online .brow.him.cont .bava { visibility: hidden !important; }
+/* 对方气泡左小尾巴：弯角，右缘压进气泡重叠，同色无缝；连续消息不显示 */
 .online .brow.him .bubble { position: relative !important; overflow: visible !important; }
 .online .brow.him .bubble::after {
-  content: '' !important; position: absolute !important; left: -3px !important; top: 0 !important;
-  width: 10px !important; height: 12px !important;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M10 0L10 12L0 5L10 0Z' fill='%23FFFFFF'/%3E%3C/svg%3E") no-repeat center / contain !important;
+  content: '' !important; position: absolute !important; left: -6px !important; top: 0 !important;
+  width: 16px !important; height: 16px !important;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M16 0L7 0C3.5 0 2 3 2 8C2 12 4 14.5 7 15L16 16Z' fill='%23FFFFFF'/%3E%3C/svg%3E") no-repeat center / contain !important;
 }
+.online .brow.him.cont .bubble::after { display: none !important; }
 /* 我方气泡浅绿：右小尾巴镜像 */
 .online .brow.me .bubble {
   background: #6EE57D !important; color: #111 !important;
   position: relative !important; overflow: visible !important;
 }
 .online .brow.me .bubble::after {
-  content: '' !important; position: absolute !important; right: -3px !important; top: 0 !important;
-  width: 10px !important; height: 12px !important;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M0 0L0 12L10 5L0 0Z' fill='%236EE57D'/%3E%3C/svg%3E") no-repeat center / contain !important;
+  content: '' !important; position: absolute !important; right: -6px !important; top: 0 !important;
+  width: 16px !important; height: 16px !important;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 0L9 0C12.5 0 14 3 14 8C14 12 12 14.5 9 15L0 16Z' fill='%236EE57D'/%3E%3C/svg%3E") no-repeat center / contain !important;
 }
 /* 系统/旁白行：半透明黑胶囊 */
 .online .brow.sys { justify-content: center !important; }
@@ -1117,17 +1121,39 @@ body.touch .hdel-inline {
 .online .bubble.has-img { padding: 0 !important; background: transparent !important; clip-path: none !important; margin-left: 0 !important; margin-right: 0 !important; }
 .online .bubble-img { max-width: 180px !important; max-height: 240px !important; border-radius: 16px !important; display: block; }
 
-/* 底部输入栏：白底 */
-.online .line-composer { background: #FFF !important; border-top: 1px solid #E6E6E6 !important; }
-.online .line-plus {
-  background: #FFF !important; border: 1px solid #D8D8D8 !important; color: #111 !important;
-  width: 34px !important; height: 34px !important;
+/* 底部输入栏：白底，图标线性黑色，输入框透明无胶囊（对齐参考图） */
+.online .line-composer {
+  background: #FFF !important; border-top: 0 !important;
+  display: flex !important; align-items: center !important; gap: 4px !important;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom)) !important; position: relative;
 }
-.online .line-field { background: #F2F3F5 !important; border: 0 !important; border-radius: 18px !important; }
-.online .line-field input[type=text] { color: #111 !important; }
-.online .line-field input::placeholder { color: #A8A8A8 !important; }
-.online .line-send { background: #06C755 !important; color: #FFF !important; border-radius: 16px !important; }
+.online .lc-ico {
+  flex: none !important; width: 32px !important; height: 32px !important; padding: 4px !important;
+  background: transparent !important; border: 0 !important; color: #111 !important; border-radius: 50%;
+}
+.online .lc-ico:active { background: #F0F0F0; }
+.online .lc-ico svg { width: 100%; height: 100%; display: block; }
+.online .line-field { flex: 1 1 auto !important; background: transparent !important; border: 0 !important; border-radius: 0 !important; min-width: 0; }
+.online .line-field input[type=text] { color: #111 !important; padding: 4px 2px !important; }
+.online .line-field input::placeholder { color: #9A9A9A !important; }
+.online .line-send {
+  flex: none !important; background: #06C755 !important; color: #FFF !important;
+  border-radius: 16px !important; border: 0 !important; padding: 7px 14px !important;
+}
+.online .line-send.hidden { display: none !important; }
 .online .line-send.retry-on { background: #d99a3f !important; color: #FFF !important; }
-.online .line-hint { background: rgba(255,255,255,.96) !important; color: #555 !important; }
+.online .line-retry { display: none !important; }
+.online .line-hint {
+  position: absolute !important; left: 8px !important; right: 8px !important; bottom: 100% !important;
+  background: rgba(255,255,255,.96) !important; color: #555 !important; border-radius: 10px !important;
+}
+.online .emoji-pop {
+  position: absolute !important; bottom: 100% !important; right: 8px !important;
+  background: #FFF !important; border: 1px solid #E8E8E8 !important; border-radius: 14px !important;
+  padding: 8px !important; display: none !important; grid-template-columns: repeat(5, 1fr) !important; gap: 6px !important;
+  box-shadow: 0 4px 18px rgba(0,0,0,.12); z-index: 5;
+}
+.online .emoji-pop.show { display: grid !important; }
+.online .ep-item { font-size: 20px; cursor: pointer; line-height: 1; }
 .online .del-sheet { background: #FFF !important; border: 1px solid #E6E6E6 !important; }
 .online .del-sheet .ds-text { color: #111 !important; }
