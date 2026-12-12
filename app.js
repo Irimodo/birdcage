@@ -1861,6 +1861,12 @@ function addBubble(who, text, kind, meta, imageUrl) {
     }
   }
   row.appendChild(b);
+  // 我方连发：尖角只画在最新那一条上，前面的自动收回
+  if (who === 'me') {
+    const olds = body.querySelectorAll('.brow.me.tail');
+    olds.forEach((el) => el.classList.remove('tail'));
+    row.classList.add('tail');
+  }
   // 我方消息左侧带时间（连发的后几条不重复带，LINE 里对方那条也不显示）
   const prevMe = prev && prev.classList && prev.classList.contains('me');
   if (who === 'me' && !row.classList.contains('cont') && !prevMe) {

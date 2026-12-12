@@ -1371,6 +1371,6 @@ html.in-online, html:has(body.in-online) { background: #FFFFFF !important; }
 .online .brow.him .b-sep { margin: 6px 0 5px !important; }
 .online .brow.him .b-brand { font-size: 9px !important; margin-top: 4px !important; }
 
-/* ---------- 132：我方连发的每一条都保留气泡尖角 ---------- */
-.online .brow.me .bubble::after { display: block !important; }
-.online .brow.me.cont .bubble::after { display: block !important; }
+/* ---------- 132/134：我方气泡只有「最新那一条」带尖角，连发中间几条不带 ---------- */
+.online .brow.me .bubble::after { display: none !important; }
+.online .brow.me.tail .bubble::after { display: block !important; }
