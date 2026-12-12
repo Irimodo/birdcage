@@ -2159,7 +2159,98 @@ $('#linePlus').onclick = () => {
   if (empty && (S.retry || canRegen)) onRetryClick();
   else $('#file').click();
 };
-$('#lineMenu').onclick = () => openPanel();   // 线上模式右上角 ☰ = 设置
+/* ---------------- 聊天设置（右上角 ☰）---------------- */
+function csPainting() {
+  const p = (S.cfg && S.cfg.prompt) || {};
+  const ht = Number(p.history_turns ?? 12) || 12;
+  const mn = Number(p.memory_top_n ?? 12);
+  $('#csHistNum').textContent = ht;
+  $('#csMemNum').textContent = Number.isFinite(mn) ? mn : 12;
+}
+function openChatSet() {
+  csPainting();
+  $('#chatSet').classList.add('show');
+}
+function closeChatSet() {
+  $('#chatSet').classList.remove('show');
+}
+async function csSavePrompt(patch) {
+  try {
+    const r = await getJSON('/api/config', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ config: { prompt: patch } }),
+    });
+    if (r && r.config) S.cfg = r.config;
+    csPainting();
+  } catch (e) { toast('保存失败：' + e.message); }
+}
+function csStep(kind, dir) {
+  const p = (S.cfg && S.cfg.prompt) || {};
+  if (kind === 'hist') {
+    const cur = Number(p.history_turns ?? 12) || 12;
+    const v = Math.max(2, Math.min(200, cur + dir * 2));
+    if (v !== cur) csSavePrompt({ history_turns: v });
+  } else {
+    const cur = Number(p.memory_top_n ?? 12);
+    const v = Math.max(0, Math.min(20, (Number.isFinite(cur) ? cur : 12) + dir * 2));
+    csSavePrompt({ memory_top_n: v });
+  }
+}
+$('#lineMenu').onclick = () => openChatSet();   // 线上模式右上角 ☰ = 聊天设置
+if ($('#csClose')) $('#csClose').onclick = closeChatSet;
+if ($('#csMask')) $('#csMask').onclick = closeChatSet;
+if ($('#csHistUp')) $('#csHistUp').onclick = () => csStep('hist', 1);
+if ($('#csHistDown')) $('#csHistDown').onclick = () => csStep('hist', -1);
+if ($('#csMemUp')) $('#csMemUp').onclick = () => csStep('mem', 1);
+if ($('#csMemDown')) $('#csMemDown').onclick = () => csStep('mem', -1);
+if ($('#csMore')) $('#csMore').onclick = () => { closeChatSet(); openPanel(); };
+if ($('#csClearOnline')) $('#csClearOnline').onclick = async () => {
+  if (!confirm('清空线上这条线的聊天记录？他之后不会再看到这些消息（长期记忆保留）。')) return;
+  try {
+    const r = await getJSON('/api/history/clear?channel=online', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+    });
+    if (!r.ok) { toast(r.error || '清空失败'); return; }
+    S.histOnline = [];
+    S.retry = null;
+    renderOnlineHistory([]);
+    updateRetryBtn();
+    closeChatSet();
+    toast('聊天记录已清空');
+  } catch (e) { toast('清空失败：' + e.message); }
+};
+if ($('#csClearCtx')) $('#csClearCtx').onclick = async () => {
+  if (!confirm('删除全部对话上下文（线上和线下都不再记得刚才聊过什么），长期记忆保留。继续？')) return;
+  try {
+    const r = await getJSON('/api/history/clear', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+    });
+    if (!r.ok) { toast(r.error || '删除失败'); return; }
+    S.histOnline = [];
+    S.histOffline = [];
+    S.retry = null;
+    renderOnlineHistory([]);
+    updateRetryBtn();
+    closeChatSet();
+    toast('上下文已删除（记忆还在）');
+  } catch (e) { toast('删除失败：' + e.message); }
+};
+if ($('#csClearMem')) $('#csClearMem').onclick = async () => {
+  if (!confirm('清空记忆与全部对话流水？人设、素材、设置都不会动。')) return;
+  try {
+    const r = await getJSON('/api/memory/clear', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+    });
+    if (r && r.ok === false) { toast(r.error || '清空失败'); return; }
+    S.histOnline = [];
+    S.histOffline = [];
+    S.retry = null;
+    renderOnlineHistory([]);
+    updateRetryBtn();
+    closeChatSet();
+    toast('已清空记忆和上下文');
+  } catch (e) { toast('清空失败：' + e.message); }
+};
 
 /* 相机：调起系统相机拍照（capture 让手机直接开相机而非选图） */
 $('#lineCam').onclick = () => {

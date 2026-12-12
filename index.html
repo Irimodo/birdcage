@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="123">
+<html lang="zh-CN" data-build="124">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
 <link rel="icon" href="icon-192.png?v=22">
-<link rel="stylesheet" href="style.css?v=70">
+<link rel="stylesheet" href="style.css?v=71">
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
@@ -405,6 +405,39 @@
         <button class="ds-del" id="dsDel">删除</button>
       </div>
     </div>
+    <div class="chat-set" id="chatSet">
+      <div class="cs-mask" id="csMask"></div>
+      <div class="cs-panel">
+        <div class="cs-top">
+          <span>聊天设置</span>
+          <button class="cs-x" id="csClose" aria-label="关闭">✕</button>
+        </div>
+        <div class="cs-body">
+          <div class="cs-sec">聊天上下文</div>
+          <div class="cs-row">
+            <div class="cs-k">上下文条数<i>每次带上的最近几条对话</i></div>
+            <div class="cs-step">
+              <button class="cs-btn" id="csHistDown">−</button>
+              <b id="csHistNum">12</b>
+              <button class="cs-btn" id="csHistUp">＋</button>
+            </div>
+          </div>
+          <div class="cs-row">
+            <div class="cs-k">长期记忆条数<i>0 表示这次不带记忆</i></div>
+            <div class="cs-step">
+              <button class="cs-btn" id="csMemDown">−</button>
+              <b id="csMemNum">12</b>
+              <button class="cs-btn" id="csMemUp">＋</button>
+            </div>
+          </div>
+          <div class="cs-sec">清理</div>
+          <button class="cs-item" id="csClearOnline"><b>清除聊天记录</b><i>只清线上这条线，记忆保留</i></button>
+          <button class="cs-item" id="csClearCtx"><b>删除上下文</b><i>线上线下聊过的流水都删，记忆保留</i></button>
+          <button class="cs-item warn" id="csClearMem"><b>清空记忆</b><i>记忆和对话流水一起清掉</i></button>
+          <button class="cs-more" id="csMore">更多设置（接口 / 人设 / 素材）</button>
+        </div>
+      </div>
+    </div>
     <div class="line-composer">
       <button class="lc-ico" id="linePlus" aria-label="附件">
         <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>
@@ -432,7 +465,7 @@
 
 <script src="pure-data.js?v=50"></script>
 <script src="engine.js?v=85"></script>
-<script src="app.js?v=101"></script>
+<script src="app.js?v=102"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>
