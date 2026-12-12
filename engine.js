@@ -1209,6 +1209,9 @@ const PARENT_ASK_RE = /(妈妈|母親|母亲|夫人|太太|香穗留|かほる|�
 /* 台词行判定：行首是「名字」再接冒号，允许「雅樂代 香穗留」「雅樂代・香穗留」「香穗留」。 */
 const PARENT_LINE_RE = /^(?:(?:雅[樂乐楽]代)[\s・]*)?(?:香[穗穂]留|かほる|暁)(\s*(?:\[[^\]]*\])?\s*[：:])/;
 function fixGuestNames(reply, st, text) {
+  // 本家是父母自己的地盘：在这里他们天经地义该出场，任何「父母→镜太郎」纠错一律豁免，
+  // 否则真母亲谈一句学校的事就会被误改。
+  if (HOME_BG.has(String(st.background))) return reply;
   const t0 = String(text || '');
   const asked = PARENT_ASK_RE.test(t0);
   const mentionsKagami = /(鏡太郎|镜太郎|平井)/.test(t0);
@@ -1234,6 +1237,8 @@ const PARENT_TONE_RE = /(叫我出来|我在忙|我还要备考|备考|森下|�
 // 「走了过来」「走到门口又停下」这类不算离场，已在正则里排除。
 const GUEST_LEAVE_RE = /(平井|鏡太郎|镜太郎|二人|两人|他俩|他们|脚步声|背影)[\s\S]{0,30}(离开|离去|走出|走了(?!过来)|出去|出门|告辞|先回去|回去了|回家|消失|远去|渐远|退场)|(?:离开|走出)[\s\S]{0,8}(房间|门口|大门|走廊|咖啡店|咖啡厅|店门)/;
 function ghostParentFilter(reply, st, text) {
+  // 同 fixGuestNames：本家场景不删父母的台词。
+  if (HOME_BG.has(String(st.background))) return reply;
   const t0 = String(text || '');
   const asked = PARENT_ASK_RE.test(t0);
   const mentionsKagami = /(鏡太郎|镜太郎|平井)/.test(t0);
@@ -1714,7 +1719,8 @@ async function chat(body) {
       // 旁白说他走了/出门/脚步声消失：guest 立绘退场，别留在画面上。
       applied.guest = '';
     }
-    else if (kagamiAction && (before.guest === 'mother' || before.guest === 'father' || !before.guest)) {
+    else if (kagamiAction && !HOME_BG.has(before.background)
+             && (before.guest === 'mother' || before.guest === 'father' || !before.guest)) {
       applied.guest = 'kagami';
     }
     else if (!('guest' in applied)) {

@@ -622,9 +622,13 @@ function setSpeaker(name) { speakerEl().textContent = name; }
    屋台、苹果糖、要帮忙），这种行一定是镜太郎——只看内容本身，不依赖当轮消息。 */
 const DISP_PARENT_LINE_RE = /^(?:(?:雅[樂乐楽]代)[\s・]*)?(香[穗穂]留|かほる|暁)(\s*(?:\[[^\]]*\])?\s*[：:])/;
 const DISP_TONE_RE = /(叫我出来|我在忙|我还要备考|备考|森下|老师|同学|学校|咖啡屋|咖啡厅|待宵亭|纯喫茶|苹果糖|受験|勉強|呼び出|僕は|僕まで|なぜ僕|荷物持ち|屋台|りんご飴|勝手に|突然被叫|手伝う|手を貸|九重さんが|一言も言って)/;
+// 本家背景 id（与 engine HOME_BG 保持一致）：父母在这里合理出场，纠错一律豁免。
+const HOME_BG_IDS = new Set(['bg_001', 'bg_002', 'bg_003', 'bg_004', 'bg_005', 'bg_006', 'bg_007', 'bg_130']);
 // 旁白说 guest 离场（出门、脚步声消失、背影远去……）：立绘必须跟着退场。
 const GUEST_LEAVE_RE = /(平井|鏡太郎|镜太郎|二人|两人|他俩|他们|脚步声|背影)[\s\S]{0,30}(离开|离去|走出|走了(?!过来)|出去|出门|告辞|先回去|回去了|回家|消失|远去|渐远|退场)|(?:离开|走出)[\s\S]{0,8}(房间|门口|大门|走廊|咖啡店|咖啡厅|店门)/;
 function fixGuestDisplay(text) {
+  // 本家场景：父母合理在场，不做显示层改名。
+  if (S.state && HOME_BG_IDS.has(String(S.state.background))) return text;
   return String(text || '').split('\n').map((ln) => {
     const t = ln.trim();
     const m = t.match(DISP_PARENT_LINE_RE);
@@ -982,7 +986,8 @@ async function playReply(reply) {
      或有人自称“僕”，就把错位的妈妈/爸爸立绘换成镜太郎。 */
   const kagamiAction = /(平井|鏡太郎|镜太郎)[\s\S]{0,24}(拿起|抿|皱|抱怨|坐下|站|脸红|低头|笑|看|抬|伸手|开口|拉起|揽|递|转头|坐)/.test(String(fixedAll))
     || /僕[はま]/.test(String(fixedAll));
-  if (kagamiAction && (S.state.guest === 'mother' || S.state.guest === 'father' || !S.state.guest)) {
+  if (kagamiAction && !HOME_BG_IDS.has(String(S.state.background))
+      && (S.state.guest === 'mother' || S.state.guest === 'father' || !S.state.guest)) {
     S.state.guest = 'kagami';
     S.guestFace = 'calm';
     setGuest('kagami', 'calm');
