@@ -1070,6 +1070,10 @@ body.touch .hdel-inline {
    ═══════════════════════════════════════════════════════════ */
 .online { background: #8CABD8 !important; color: #111 !important; }
 .online .line-wall { display: none !important; }
+/* 线下对话框给文字加了黑描边方便压在立绘上，线上是浅蓝底，描边会让字发虚发脏，全部清掉 */
+.online, .online * { text-shadow: none !important; }
+/* 线上模式整页同色，底部安全区/回弹不会露出黑底 */
+body.in-online, body.in-online #stage, html:has(body.in-online) { background: #8CABD8 !important; }
 .online .line-body { background: transparent !important; }
 
 /* 字体：全站默认是明朝/宋体，线上聊天必须换成参考图的现代黑体，否则字又大又粗 */
@@ -1084,8 +1088,8 @@ body.touch .hdel-inline {
 /* 顶栏：与背景同色，高度收到 80（对齐主题的 chat-header-custom） */
 .online .line-head {
   background: #8CABD8 !important; border-bottom: 0 !important;
-  height: calc(56px + var(--safe-top-local, 0px)) !important;
-  padding: var(--safe-top-local, 0px) 10px 0 !important; gap: 8px !important;
+  height: calc(56px + var(--safe-top, env(safe-area-inset-top, 0px))) !important;
+  padding: calc(var(--safe-top, env(safe-area-inset-top, 0px))) 10px 0 !important; gap: 8px !important;
 }
 .online .line-ava { width: 34px !important; height: 34px !important; }
 .online .line-name { color: #111 !important; font-size: 17px !important; font-weight: 700 !important; }
@@ -1143,7 +1147,7 @@ body.touch .hdel-inline {
 .online .line-composer {
   background: #FFF !important; border-top: 0 !important;
   display: flex !important; align-items: center !important; gap: 10px !important;
-  padding: 8px 10px calc(8px + env(safe-area-inset-bottom)) !important; position: relative;
+  padding: 8px 10px calc(8px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))) !important; position: relative;
 }
 .online .lc-ico {
   flex: none !important; width: 26px !important; height: 26px !important; padding: 0 !important;

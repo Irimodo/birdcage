@@ -61,16 +61,31 @@ function fitStage() {
   const portrait = h > w * 1.2;
   const touch = matchMedia('(pointer: coarse)').matches || MOBILE_UA || Math.min(w, h) < 640;
   const safe = safeInsets();
-  // 主屏幕 PWA 里 iOS 有时会把 safe-area-inset-top 报成 0，
-  // 这时按刘海屏常见高度留出至少 64px，避免顶栏和系统状态栏重叠。
+  // 主屏幕 PWA / App 内 WebView 里 iOS 常把 safe-area-inset-top 报成 0，
+  // 这时按屏幕是否被地址栏吃掉高度来判断：全屏（gap 很小）就一定得自己补状态栏，
+  // 否则顶栏会被系统状态栏盖住，返回键点不到。
   const standalone = navigator.standalone === true ||
     matchMedia('(display-mode: standalone)').matches ||
     matchMedia('(display-mode: fullscreen)').matches;
-  const safeTop = (standalone && touch && safe.top < 40) ? 64 : safe.top;
-  const safeBottom = (standalone && touch && safe.bottom < 10) ? 24 : safe.bottom;
+  const iosLike = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  let safeTop = safe.top;
+  let safeBottom = safe.bottom;
+  // gap ≈ 0 说明页面是从屏幕最顶边铺下来的（PWA 全屏 / App 全屏 WebView），
+  // 这时 env() 又报 0，就必须自己补状态栏高度；gap 在几十像素说明上面已经让过了，不要重复补。
+  const gap = Math.max(0, (window.screen.height || 0) - window.innerHeight);
+  const edgeToEdge = standalone || gap < 24;
+  if (touch && safeTop < 20 && edgeToEdge) {
+    safeTop = iosLike ? (window.innerWidth >= 375 ? 59 : 47) : 28;
+  }
+  if (touch && safeBottom < 8 && edgeToEdge) {
+    safeBottom = iosLike ? 34 : 16;
+  }
   // 舞台整体是 scale(s) 的，安全区要换成舞台内坐标，否则会被一起缩小
   stage.style.setProperty('--safe-top-local', (safeTop / s).toFixed(1) + 'px');
   stage.style.setProperty('--safe-bottom-local', (safeBottom / s).toFixed(1) + 'px');
+  // 线上聊天页是挂在 body 上的，不在舞台的缩放里，所以另存一份真实像素值给它用
+  document.documentElement.style.setProperty('--safe-top', safeTop + 'px');
+  document.documentElement.style.setProperty('--safe-bottom', safeBottom + 'px');
   stage.style.setProperty('--scale', s.toFixed(4));
   document.body.classList.toggle('standalone', standalone);
   document.body.classList.toggle('portrait', portrait);
@@ -1710,6 +1725,8 @@ function showLastLine(hist) {
 /* 切模式时把那条线自己的记录摆出来：线下的话不会出现在线上，反之亦然 */
 async function loadChannel(m) {
   try {
+    document.body.classList.toggle('in-online', m === 'online');
+    document.documentElement.classList.toggle('in-online', m === 'online');
     const r = await getJSON('/api/history?channel=' + m);
     const hist = r.history || [];
     if (m === 'online') { S.histOnline = hist; renderOnlineHistory(hist); }
@@ -1726,6 +1743,9 @@ async function refreshAfterRegen(channel) {
 function setMode(m) {
   S.mode = m;
   $('#online').classList.toggle('show', m === 'online');
+  // 线上模式把整页底色也换成 LINE 的蓝，避免底部安全区/回弹时露出黑色底
+  document.body.classList.toggle('in-online', m === 'online');
+  document.documentElement.classList.toggle('in-online', m === 'online');
   $('#btnMode').textContent = m === 'online' ? '线下' : '线上';
   const pb = $('#btnPov'); if (pb) pb.classList.toggle('hide', m === 'online');
   const pf = $('#povFlag'); if (pf) pf.classList.toggle('show', m !== 'online' && currentPov() === 'char');
