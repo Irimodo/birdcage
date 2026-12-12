@@ -1382,10 +1382,10 @@ html.in-online, html:has(body.in-online) { background: #FFFFFF !important; }
    ================================================================ */
 .online .chat-list {
   display: none;
-  /* 固定到视口：不跟着 body/舞台的高度走，底部工具条才能贴到屏幕最下面 */
+  /* fixed + inset:0 就是「铺满整个视口」，高度不再用 JS 存的数值，
+     否则那个值一旦过时，底下就会多出一条白边 */
   position: fixed;
   inset: 0;
-  height: var(--list-h, 100%);
   z-index: 6;
   flex-direction: column;
   background: #FFF !important;
