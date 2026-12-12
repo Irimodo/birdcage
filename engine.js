@@ -1209,6 +1209,9 @@ function fixGuestNames(reply, st, text) {
 /* 同学口吻强信号：这些词不会从帳的父母嘴里说出来。
    「九重小姐／実雪／一起」这类词母亲也会用，不能算信号，已剔除。 */
 const PARENT_TONE_RE = /(叫我出来|我在忙|我还要备考|备考|森下|老师|同学|学校|咖啡屋|咖啡厅|待宵亭|纯喫茶|苹果糖|受験|勉強|呼び出|僕は|屋台|りんご飴|勝手に決め|突然被叫)/;
+// 旁白说 guest 离场（出门、脚步声消失、背影远去……）：立绘必须跟着退场。
+// 「走了过来」「走到门口又停下」这类不算离场，已在正则里排除。
+const GUEST_LEAVE_RE = /(平井|鏡太郎|镜太郎|二人|两人|他俩|他们|脚步声|背影)[\s\S]{0,30}(离开|离去|走出|走了(?!过来)|出去|出门|告辞|先回去|回去了|回家|消失|远去|渐远|退场)|(?:离开|走出)[\s\S]{0,8}(房间|门口|大门|走廊|咖啡店|咖啡厅|店门)/;
 function ghostParentFilter(reply, st, text) {
   const t0 = String(text || '');
   const asked = PARENT_ASK_RE.test(t0);
@@ -1652,6 +1655,10 @@ async function chat(body) {
     const kagamiAction = /(平井|鏡太郎|镜太郎)[\s\S]{0,24}(拿起|抿|皱|抱怨|坐下|站|脸红|低头|笑|看|抬|伸手|开口|拉起|揽|递|转头|坐)/.test(String(reply))
       || /僕[はま]/.test(String(reply));
     if (spoke) applied.guest = spoke;
+    else if (before.guest && GUEST_LEAVE_RE.test(String(reply))) {
+      // 旁白说他走了/出门/脚步声消失：guest 立绘退场，别留在画面上。
+      applied.guest = '';
+    }
     else if (kagamiAction && (before.guest === 'mother' || before.guest === 'father' || !before.guest)) {
       applied.guest = 'kagami';
     }

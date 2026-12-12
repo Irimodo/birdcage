@@ -622,6 +622,8 @@ function setSpeaker(name) { speakerEl().textContent = name; }
    屋台、苹果糖、要帮忙），这种行一定是镜太郎——只看内容本身，不依赖当轮消息。 */
 const DISP_PARENT_LINE_RE = /^(?:(?:雅[樂乐楽]代)[\s・]*)?(香[穗穂]留|かほる|暁)(\s*(?:\[[^\]]*\])?\s*[：:])/;
 const DISP_TONE_RE = /(叫我出来|我在忙|我还要备考|备考|森下|老师|同学|学校|咖啡屋|咖啡厅|待宵亭|纯喫茶|苹果糖|受験|勉強|呼び出|僕は|僕まで|なぜ僕|荷物持ち|屋台|りんご飴|勝手に|突然被叫|手伝う|手を貸|九重さんが|一言も言って)/;
+// 旁白说 guest 离场（出门、脚步声消失、背影远去……）：立绘必须跟着退场。
+const GUEST_LEAVE_RE = /(平井|鏡太郎|镜太郎|二人|两人|他俩|他们|脚步声|背影)[\s\S]{0,30}(离开|离去|走出|走了(?!过来)|出去|出门|告辞|先回去|回去了|回家|消失|远去|渐远|退场)|(?:离开|走出)[\s\S]{0,8}(房间|门口|大门|走廊|咖啡店|咖啡厅|店门)/;
 function fixGuestDisplay(text) {
   return String(text || '').split('\n').map((ln) => {
     const t = ln.trim();
@@ -984,6 +986,12 @@ async function playReply(reply) {
     S.state.guest = 'kagami';
     S.guestFace = 'calm';
     setGuest('kagami', 'calm');
+  }
+  if (GUEST_LEAVE_RE.test(String(fixedAll)) && S.state.guest) {
+    // 旁白说他走了：guest 立绘立刻退场。
+    S.state.guest = '';
+    S.guestFace = '';
+    setGuest('');
   }
   const manual = manualMode();
   S.histPageQueue = null;
@@ -1651,7 +1659,14 @@ function showLastLine(hist) {
   const lines = String(lastAssistant.content).split('\n').map((s) => s.trim()).filter(Boolean);
   const last = parseLine(lines[lines.length - 1] || '');
   setSpeaker(last.who);
-  if (last.guest) {
+  const leftScene = GUEST_LEAVE_RE.test(String(lastAssistant.content));
+  if (leftScene) {
+    // 最后一条是离场旁白：刷新/重开时也别把 guest 立绘拉回来。
+    S.state.guest = '';
+    S.guestFace = '';
+    setGuest('');
+  }
+  if (last.guest && !leftScene) {
     S.state.guest = last.guest;
     S.guestFace = last.face;
     setGuest(last.guest, last.face);
