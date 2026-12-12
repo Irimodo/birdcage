@@ -1168,6 +1168,25 @@ function replySpeaksGuest(reply) {
   }
   return '';
 }
+/* 场景纠错：雅楽代家的人只在本家/家宴出现。
+   模型偶尔会把「鏡太郎」的台词错标成「雅楽代 香穗留」「暁」——那会直接把母亲的立绘拉出来。
+   不在本家，而且她这轮没点名父母，就把这些说话人改回鏡太郎。 */
+const HOME_BG = new Set(['bg_001', 'bg_002', 'bg_003', 'bg_004', 'bg_005', 'bg_006', 'bg_007', 'bg_130']);
+const PARENT_ASK_RE = /(妈妈|母親|母亲|夫人|香穗留|かほる|爸爸|父亲|父上|暁|本家|家宴|回家)/;
+function fixGuestNames(reply, st, text) {
+  const bg = String((st && st.background) || '');
+  if (HOME_BG.has(bg)) return reply;
+  if (PARENT_ASK_RE.test(String(text || ''))) return reply;
+  const mother = /^(?:雅[樂乐楽]代\s*)?(?:香[穗穂]留|かほる)(\s*(?:\[[^\]]*\])?\s*[：:])/;
+  const father = /^(?:雅[樂乐楽]代\s*)?暁(\s*(?:\[[^\]]*\])?\s*[：:])/;
+  return String(reply || '').split('\n').map((ln) => {
+    const t = ln.trim();
+    if (mother.test(t)) return ln.replace(mother, '鏡太郎$1');
+    if (father.test(t)) return ln.replace(father, '鏡太郎$1');
+    return ln;
+  }).join('\n');
+}
+
 function threatGuardOk() {
   const g = readRaw(THREAT_KEY, {});
   if (!g || !g.line) return true;
@@ -1192,7 +1211,12 @@ function sanitizeStatePatch(patch) {
   if (['far', 'near'].includes(patch.dist)) out.dist = patch.dist;
   const g = patch.guest;
   if (['', 'none', 'off'].includes(g)) out.guest = '';
-  else if (g && (man.guests || {})[g]) out.guest = g;
+  else if (g && (man.guests || {})[g]) {
+    // 父母只在本家出现：在店里/街上被写成 guest=mother/father，一律改成本轮真正在场的人（鏡太郎）
+    const bgNow = String(loadState().background || '');
+    if ((g === 'mother' || g === 'father') && !HOME_BG.has(bgNow)) out.guest = (man.guests || {}).kagami ? 'kagami' : '';
+    else out.guest = g;
+  }
   if (bgmIds.has(patch.bgm)) out.bgm = patch.bgm;
   if ('cg' in patch) out.cg = new Set((man.cg || []).map((x) => x.id)).has(patch.cg) ? patch.cg : '';
   if ('apart' in patch) out.apart = (patch.apart === true || patch.apart === 'true' || patch.apart === 1 || patch.apart === '1');
@@ -1563,6 +1587,8 @@ async function chat(body) {
   else reply = povFilter(reply, pov);
   if (!reply) reply = '他没有开口，只是看着我。';
   if (loadState().dream) reply = dreamFilter(reply);
+  // 人物错位纠错：不在本家却冒出「雅楽代 香穗留／暁」说话，改回鏡太郎
+  if (channel !== 'online') reply = fixGuestNames(reply, loadState(), text);
   if (channel !== 'online' && pov === 'user' && loadState().apart) reply = apartFilter(reply);
   const rejoinIntent = /(去找|去见|去你家|去他|到他那儿|到他那里|叫他|让他来|来找|见面|见一面|约好|等我|去店|到店|去学校|去本家)/.test(String(text));
   if (channel !== 'online' && pov === 'user' && wasApartBefore && !rejoinIntent
