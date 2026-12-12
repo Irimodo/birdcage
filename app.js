@@ -1861,8 +1861,9 @@ function addBubble(who, text, kind, meta, imageUrl) {
     }
   }
   row.appendChild(b);
-  // 我方消息右上角带时间（LINE 里对方那条不显示）
-  if (who === 'me' && !row.classList.contains('cont')) {
+  // 我方消息左侧带时间（连发的后几条不重复带，LINE 里对方那条也不显示）
+  const prevMe = prev && prev.classList && prev.classList.contains('me');
+  if (who === 'me' && !row.classList.contains('cont') && !prevMe) {
     const st = document.createElement('div');
     st.className = 'b-stamp';
     st.textContent = stampHHMM(meta && meta.t) + ' 既読';
