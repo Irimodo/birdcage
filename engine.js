@@ -75,7 +75,19 @@ const NARRATION_RULE = `【旁白写法 · 照原包的动作描写】
 我转头看向帐——他就那样吻了吻我的手背。
 帐露出无忧无虑的笑容，牵起我的手。
 他把尾音拖得很长，「推荐」两个字咬得格外重。`;
-const ALIAS_RULE = `【称呼硬规则】她打工的店『待宵亭』里，她用「樱／桜」这个名字。店里、街上、任何有旁人在的场合，客人、同事、帳都叫她「桜」，不要叫「実雪」；只有两个人私下独处时，才是「実雪」。写错称呼比写错台词更出戏。`;
+const SHOP_BG_IDS = ['bg_010', 'bg_011', 'bg_050', 'bg_051', 'bg_052', 'bg_053', 'bg_054', 'bg_055'];
+function isShopScene(bgId, label) {
+  return SHOP_BG_IDS.includes(String(bgId || '').trim())
+    || String(label || '').includes('咖啡厅') || String(label || '').includes('カフェー');
+}
+function aliasRule(bgId, label, channel) {
+  // 「桜」只是待宵亭的花名：只在店里用。出了店门（街上、公共场所、家里、
+  // 手机上，无论身边有没有旁人）一律叫「実雪」。
+  if (channel !== 'online' && isShopScene(bgId, label)) {
+    return '【称呼硬规则】现在是在她打工的店『待宵亭』里。她在店里用「樱／桜」这个花名，帳、客人、同事都叫她「桜」，不要叫「実雪」。写错称呼比写错台词更出戏。';
+  }
+  return '【称呼硬规则】现在不在『待宵亭』店里。「樱／桜」只是她在店里打工用的花名，出了店门就不用——不管是在街上、公共场所、家里、身边有没有旁人，帳都叫她「実雪」，不要叫「桜」。写错称呼比写错台词更出戏。';
+}
 
 const TIMELINE_BLOCKS = {
   A: '【时间锚点 A · 待宵亭的日常】实雪仍在咖啡屋『待宵亭』用「樱」这个名字当女招待还债。婚约在法律上已经取消，但帐每天都会来店里。送礼骚扰与红酒事件已经发生，谁送的还不知道。绑架事件尚未发生。',
@@ -815,7 +827,7 @@ function buildSystemBlocks(cfg, channel, pov) {
     TURN_LOCK,
     (channel === 'online' ? ONLINE_LOCK : ''),
     (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)),
-    readPersona('persona'), scene, timelineText(cfg), ALIAS_RULE, relationRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
+    readPersona('persona'), scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
     manifestDigest(cfg), readStory(cfg), (FS.rules && FS.rules.format) || '', CAST_RULE,
     channel === 'online' ? '' : NARRATION_RULE,
   ];
