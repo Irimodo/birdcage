@@ -1191,7 +1191,7 @@ function enqueue() {
   const imgNotes = notes.filter((n) => n && n.image);
   const shown = text || (imgNotes.length ? '' : '（发来一个文件）');
   if (S.mode === 'online') {
-    if (shown) addBubble('me', shown);
+    if (shown) addBubble('me', shown, '', { t: Date.now() });
     imgNotes.forEach((n) => addBubble('me', '', null, null, n.thum || n.data));
   }
   else if (pov === 'char') {
@@ -1776,6 +1776,32 @@ function setMode(m) {
   }
 }
 
+
+/* 把「日文（中文）」拆成原文和译文；括号里含假名、太短、或者本来就在原文里的（笑）都不算译文 */
+function splitJaZh(text) {
+  const s = String(text || '').trim();
+  const m = s.match(/^([\s\S]*?)[（(]([^（）()]*)[）)]\s*$/);
+  if (m) {
+    const orig = m[1].trim();
+    const trans = m[2].trim();
+    const hasKana = /[\u3040-\u30ff]/.test(trans);
+    if (orig && trans.length >= 2 && !hasKana) return { orig, trans };
+  }
+  return { orig: s, trans: '' };
+}
+/* 历史里的时间是 2026-12-12 21:50:33 这种，取时分 */
+function stampHHMM(t) {
+  if (typeof t === 'number' && t > 0) {
+    const d = new Date(t);
+    if (!isNaN(d.getTime())) return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  const m = String(t || '').match(/(\d{1,2}):(\d{2})/);
+  if (m) return (m[1].length === 1 ? '0' + m[1] : m[1]) + ':' + m[2];
+  const d = new Date();
+  return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+function pad2(n) { return String(n).padStart(2, '0'); }
+
 function addBubble(who, text, kind, meta, imageUrl) {
   const body = $('#lineBody');
   const row = document.createElement('div');
@@ -1814,9 +1840,34 @@ function addBubble(who, text, kind, meta, imageUrl) {
     b.appendChild(im);
     b.classList.add('has-img');
   } else {
-    b.textContent = text;
+    const pair = splitJaZh(text);
+    if (who === 'him' && pair.trans) {
+      // 参考 LINE 的翻译条：上面原文，虚线，下面绿色译文，底下来源小字
+      const o = document.createElement('div');
+      o.className = 'b-orig';
+      o.textContent = pair.orig;
+      const sep = document.createElement('div');
+      sep.className = 'b-sep';
+      const tr = document.createElement('div');
+      tr.className = 'b-trans';
+      tr.textContent = pair.trans;
+      const br = document.createElement('div');
+      br.className = 'b-brand';
+      br.textContent = 'LINE 中国語通訳';
+      b.appendChild(o); b.appendChild(sep); b.appendChild(tr); b.appendChild(br);
+      b.classList.add('has-trans');
+    } else {
+      b.textContent = text;
+    }
   }
   row.appendChild(b);
+  // 我方消息右上角带时间（LINE 里对方那条不显示）
+  if (who === 'me' && !row.classList.contains('cont')) {
+    const st = document.createElement('div');
+    st.className = 'b-stamp';
+    st.textContent = stampHHMM(meta && meta.t) + ' 既読';
+    row.appendChild(st);
+  }
   if (who === 'me' && !imageUrl) {
     row.addEventListener('click', () => {
       openEdit(String(b.textContent || ''), (next) => saveBubbleText(row, next));
@@ -2111,7 +2162,7 @@ async function playOnlineReply(reply) {
   for (const ln of lines) {
     const t = onlineText(ln);
     if (!t) continue;
-    addBubble('him', t, 'say', { hi: (S.histOnline || []).length - 1, raw: ln, kind: 'line' });
+    addBubble('him', t, 'say', { hi: (S.histOnline || []).length - 1, raw: ln, kind: 'line', t: Date.now() });
     shown += 1;
     notices.push({ t, tag: 'birdcage-bubble-' + turn + '-' + shown });
     await new Promise((r) => setTimeout(r, 420));
@@ -2132,18 +2183,18 @@ function renderOnlineHistory(hist) {
     if (m.role === 'user') {
       const imgs = Array.isArray(m.img) ? m.img.filter(Boolean) : [];
       // 有缩略图就把图放回气泡里，那行「（她发了一张图片：…）」的文字占位不再显示
-      imgs.forEach((u) => addBubble('me', '', '', { hi: i, kind: 'record' }, u));
+      imgs.forEach((u) => addBubble('me', '', '', { hi: i, kind: 'record', t: m.t }, u));
       // 队列合并的多条消息用 \n 连在一起，这里拆回独立气泡（共享同一历史索引，编辑删除仍定位到同一条）
       String(m.content).split('\n').map((s) => s.trim()).filter(Boolean)
         .filter((ln) => !(imgs.length && /^（她发了一张图片/.test(ln)))
         // 早先发的图没留下来缩略图，别让那行括号占位当正文显示
         .map((ln) => (/^（她发了一张图片/.test(ln) ? '📷 图片（这条旧记录没存下来）' : ln))
-        .forEach((ln) => addBubble('me', ln, '', { hi: i, raw: String(m.content || ''), kind: 'record' }));
+        .forEach((ln) => addBubble('me', ln, '', { hi: i, raw: String(m.content || ''), kind: 'record', t: m.t }));
     } else {
       String(m.content).split('\n').map((s) => s.trim()).filter(Boolean)
         .forEach((ln) => {
           const t = onlineText(ln);
-          if (t) addBubble('him', t, 'say', { hi: i, raw: ln, kind: 'line' });
+          if (t) addBubble('him', t, 'say', { hi: i, raw: ln, kind: 'line', t: m.t });
         });
     }
   });
