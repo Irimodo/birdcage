@@ -1061,3 +1061,78 @@ body.touch .hdel-inline {
   border: 1px solid rgba(200,169,122,.35); background: transparent; color: #ece7da;
 }
 #editOk { background: #7e9e63; border-color: #7e9e63; color: #10140d; }
+
+/* ═══════════════════════════════════════════════════════════
+   LINE 日间皮肤（仅线上模式 .online 作用域，不影响线下画面）
+   蓝底 #8CABD8 · 对方白气泡 · 我方浅绿气泡 · 小尾巴内联 SVG
+   ═══════════════════════════════════════════════════════════ */
+.online { background: #8CABD8; color: #111; }
+.online .line-wall { display: none; }                 /* 皮肤固定蓝底，旧壁纸不参与 */
+.online .line-body { background: transparent; }
+
+/* 顶栏：与背景同色，深色文字 */
+.online .line-head { background: #8CABD8; border-bottom: 0; }
+.online .line-name { color: #111; font-size: 17px; }
+.online .line-sub { color: #3F5470; font-size: 12px; }
+.online .line-back { color: #111; }
+.online .line-ico { color: #111; }
+.online .line-ava { border-color: rgba(0,0,0,.15); }
+
+/* 气泡通用 */
+.online .bubble {
+  max-width: 72%;
+  background: #FFF; color: #111; border: 0;
+  border-radius: 16px; padding: 8px 11px 7px;
+  font-size: 15px; line-height: 1.45;
+}
+/* 对方气泡：白 + 左小尾巴 */
+.online .brow.him .bubble { position: relative; overflow: visible; }
+.online .brow.him .bubble::after {
+  content: ''; position: absolute; left: -5px; top: -2px;
+  width: 12px; height: 20px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20'%3E%3Cpath d='M12 0C12 0 12 20 12 20L3 4C1.6 1.6 4 0 12 0Z' fill='%23FFFFFF'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+/* 我方气泡：浅绿 + 右小尾巴 */
+.online .brow.me .bubble {
+  background: #6EE57D; color: #111;
+  border-bottom-right-radius: 16px; position: relative; overflow: visible;
+}
+.online .brow.me .bubble::after {
+  content: ''; position: absolute; right: -5px; top: -2px;
+  width: 12px; height: 20px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20'%3E%3Cpath d='M0 0C0 0 0 20 0 20L9 4C10.4 1.6 8 0 0 0Z' fill='%236EE57D'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+/* 系统/旁白行：半透明黑胶囊，居中 */
+.online .brow.sys { justify-content: center; }
+.online .brow.sys .bubble.sys {
+  background: rgba(0,0,0,.18); color: #FFF; border: 0;
+  border-radius: 14px; padding: 3px 10px; font-size: 11px;
+  font-style: normal; max-width: 86%;
+}
+/* 输入中提示与内心独白 */
+.online .brow.typing .bubble { color: #111; letter-spacing: .2em; }
+.online .bubble.inner { background: rgba(0,0,0,.15); color: #FFF; font-style: normal; }
+
+/* 图片气泡：透明无 padding，圆角裁切 */
+.online .bubble.has-img { padding: 0; background: transparent; }
+.online .bubble-img { max-width: 180px; max-height: 240px; border-radius: 16px; }
+
+/* 底部输入栏：白底 */
+.online .line-composer { background: #FFF; border-top: 1px solid #E6E6E6; }
+.online .line-plus {
+  background: #FFF; border: 1px solid #D8D8D8; color: #111;
+  width: 34px; height: 34px;
+}
+.online .line-field {
+  background: #F2F3F5; border: 0; border-radius: 18px;
+}
+.online .line-field input[type=text] { color: #111; }
+.online .line-field input::placeholder { color: #A8A8A8; }
+.online .line-send {
+  background: #06C755; color: #FFF; border-radius: 16px;
+}
+.online .line-send.retry-on { background: #d99a3f; color: #FFF; }
+/* 提示条与删除确认条：白底深色 */
+.online .line-hint { background: rgba(255,255,255,.96); color: #555; }
+.online .del-sheet { background: #FFF; border: 1px solid #E6E6E6; }
+.online .del-sheet .ds-text { color: #111; }
