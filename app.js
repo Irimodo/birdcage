@@ -1256,6 +1256,9 @@ function autoRetryLimit() {
 async function sendChat(payload) {
   S.pendingText = String(payload && payload.text || '');
   const channel = payload.channel || S.mode;
+  // 记一下发消息之前焦点在哪：回复回来后只把焦点还给「本来就拿着焦点」的那个输入框。
+  // 不这样的话，她切去别的模式了，回复一到还会把键盘顶出来。
+  const returnFocus = document.activeElement;
   if (S.waitFn) S.waitFn();          // 手动模式卡在等点击时，新消息直接放行
   S.retry = null;
   S.busy = true;
@@ -1421,7 +1424,9 @@ async function sendChat(payload) {
     btnSend.textContent = '发送';
     updateRetryBtn();
     updateRetryBtn();
-    if (S.mode === 'online') $('#lineInput').focus(); else inputEl.focus();
+    if (returnFocus && returnFocus.focus && document.contains(returnFocus) && returnFocus.offsetParent) {
+      try { returnFocus.focus(); } catch (e) {}
+    }
   }
 }
 
@@ -1733,7 +1738,7 @@ function openChat(id) {
   if (on) on.classList.remove('show-list');
   applyOnlineLook();
   loadChannel(curChannel());
-  setTimeout(() => { const i = $('#lineInput'); if (i) i.focus(); }, 80);
+  // 进聊天页也不自动抢焦点（不然一进就弹键盘），点了输入框才弹
 }
 function backToList() {
   S.chatView = 'list';
@@ -1964,7 +1969,10 @@ function setMode(m) {
       pushState({ apart: false });
     }
     loadChannel('offline');
-    inputEl.focus();
+    // 回线下不抢焦点：手机上一 focus 就会把键盘顶出来。要打字时点输入框即可。
+    const li = $('#lineInput');
+    if (li) li.blur();
+    if (inputEl && document.activeElement === inputEl) inputEl.blur();
   }
 }
 
