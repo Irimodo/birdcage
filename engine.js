@@ -1176,34 +1176,46 @@ const PARENT_ASK_RE = /(妈妈|母親|母亲|夫人|太太|香穗留|かほる|�
 /* 台词行判定：行首是「名字」再接冒号，允许「雅樂代 香穗留」「雅樂代・香穗留」「香穗留」。 */
 const PARENT_LINE_RE = /^(?:(?:雅[樂乐楽]代)[\s・]*)?(?:香[穗穂]留|かほる|暁)(\s*(?:\[[^\]]*\])?\s*[：:])/;
 function fixGuestNames(reply, st, text) {
-  const bg = String((st && st.background) || '');
-  const atHome = HOME_BG.has(bg);
-  const asked = PARENT_ASK_RE.test(String(text || ''));
+  const t0 = String(text || '');
+  const asked = PARENT_ASK_RE.test(t0);
+  const mentionsKagami = /(鏡太郎|镜太郎|平井)/.test(t0);
   return String(reply || '').split('\n').map((ln) => {
     const t = ln.trim();
     if (!PARENT_LINE_RE.test(t)) return ln;
-    // 在雅楽代本家、或者她这轮确实提到父母，就让他们自己说话
-    if (atHome || asked) return ln;
-    return ln.replace(PARENT_LINE_RE, '鏡太郎$1');
+    // 她这轮确实在说父母：保留
+    if (asked) return ln;
+    const body = t.replace(PARENT_LINE_RE, '');
+    // 内容是父母口吻（谈婚约、家、帐少爷）：当真父母，保留
+    if (!PARENT_TONE_RE.test(body)) return ln;
+    // 同学口吻：她提到镜太郎就改名，否则交给 ghostParentFilter 删除
+    if (mentionsKagami) return ln.replace(PARENT_LINE_RE, '鏡太郎$1');
+    return ln;
   }).join('\n');
 }
 /* 内容层面的兜底：标签写着父母、说的却是同学口气或提到另一个配角，一律算错位。
    这类台词整行删掉，比留着一个说错话的配角更安全。 */
-const PARENT_TONE_RE = /(九重小姐|実雪小姐|実雪|你说过|我不是说过|叫我出来|我在忙|森下|老师|同学|学校|咖啡屋|咖啡厅|待宵亭|纯喫茶|苹果糖|一起)/;
+/* 同学口吻强信号：这些词不会从帳的父母嘴里说出来。
+   「九重小姐／実雪／一起」这类词母亲也会用，不能算信号，已剔除。 */
+const PARENT_TONE_RE = /(叫我出来|我在忙|我还要备考|备考|森下|老师|同学|学校|咖啡屋|咖啡厅|待宵亭|纯喫茶|苹果糖|受験|勉強|呼び出|僕は|屋台|りんご飴|勝手に決め|突然被叫)/;
 function ghostParentFilter(reply, st, text) {
-  const bg = String((st && st.background) || '');
-  if (HOME_BG.has(bg) || PARENT_ASK_RE.test(String(text || ''))) return reply;
+  const t0 = String(text || '');
+  const asked = PARENT_ASK_RE.test(t0);
+  const mentionsKagami = /(鏡太郎|镜太郎|平井)/.test(t0);
   const lines = String(reply || '').split('\n');
   const kept = [];
   let dropped = 0;
   lines.forEach((ln) => {
     const t = ln.trim();
-    if (PARENT_LINE_RE.test(t) && PARENT_TONE_RE.test(t.replace(PARENT_LINE_RE, ''))) { dropped += 1; return; }
+    if (!PARENT_LINE_RE.test(t) || asked) { kept.push(ln); return; }
+    const body = t.replace(PARENT_LINE_RE, '');
+    // 同学口吻、而她这轮又没提镜太郎：改名也没有对象，整行删掉
+    if (PARENT_TONE_RE.test(body) && !mentionsKagami) { dropped += 1; return; }
     kept.push(ln);
   });
   if (!dropped) return reply;
-  const body = kept.join('\n').trim();
-  return body || reply;
+  // 删空后绝不能把原文拿回来（之前的 || reply 让删除形同虚设）；
+  // 用与其他过滤器一致的中性兜底句。
+  return kept.join('\n').trim() || '他没有开口，只是看着我。';
 }
 
 function threatGuardOk() {
