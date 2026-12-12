@@ -1168,8 +1168,12 @@ function enqueue() {
   const pov = currentPov();
   S.queue.push({ text, notes, pov });
 
-  const shown = text || '（发来一个文件）';
-  if (S.mode === 'online') addBubble('me', shown);
+  const imgNotes = notes.filter((n) => n && n.image);
+  const shown = text || (imgNotes.length ? '' : '（发来一个文件）');
+  if (S.mode === 'online') {
+    if (shown) addBubble('me', shown);
+    imgNotes.forEach((n) => addBubble('me', '', null, null, n.data));
+  }
   else if (pov === 'char') {
     setSpeaker('');
     const el = sayEl();
@@ -1395,7 +1399,8 @@ async function flushQueue() {
   S.queue = [];
   queueLabel();
   const text = items.map((x) => x.text).filter(Boolean).join('\n');
-  const notes = items.reduce((a, x) => a.concat(x.notes), []).join('\n');
+  // 保持数组：图片 note 是对象，join 字符串会变成 [object Object]，模型就收不到图。
+  const notes = items.reduce((a, x) => a.concat(x.notes), []);
   await sendChat({ text, notes, channel: S.mode });
 }
 
@@ -1726,7 +1731,7 @@ function setMode(m) {
   }
 }
 
-function addBubble(who, text, kind, meta) {
+function addBubble(who, text, kind, meta, imageUrl) {
   const body = $('#lineBody');
   const row = document.createElement('div');
   row.className = 'brow ' + who;
@@ -1751,7 +1756,16 @@ function addBubble(who, text, kind, meta) {
   }
   const b = document.createElement('div');
   b.className = 'bubble ' + (kind || '');
-  b.textContent = text;
+  if (imageUrl) {
+    // 图片气泡：放缩略图，data URL 就是原图，点开放大也清晰。
+    const im = document.createElement('img');
+    im.className = 'bubble-img';
+    im.src = imageUrl;
+    b.appendChild(im);
+    b.classList.add('has-img');
+  } else {
+    b.textContent = text;
+  }
   row.appendChild(b);
   if (who === 'me') {
     row.addEventListener('click', () => {

@@ -876,7 +876,7 @@ function buildSystemBlocks(cfg, channel, pov) {
   }
   return blocks.filter((b) => b && String(b).trim());
 }
-function buildMessages(cfg, userText, extraSystem, channel, pov) {
+function buildMessages(cfg, userText, extraSystem, channel, pov, images) {
   const blocks = buildSystemBlocks(cfg, channel, pov);
   if (extraSystem) blocks.unshift(extraSystem);
   const turns = Number((cfg.prompt || {}).history_turns || 12);
@@ -913,7 +913,14 @@ function buildMessages(cfg, userText, extraSystem, channel, pov) {
     }
   }
   const msgs = [{ role: 'system', content: sysText }].concat(hist);
-  msgs.push({ role: 'user', content: userText });
+  const imgList = Array.isArray(images) ? images.filter(Boolean) : [];
+  // 当轮带图片：当前用户消息改成多模态 content（文本 + image_url 的 data URL）。
+  // 历史轮次不重复带图，只留「她发了一张图片」的文字占位，省 token。
+  const userMsg = imgList.length
+    ? { role: 'user', content: [{ type: 'text', text: userText || '（她发了一张图片）' }]
+        .concat(imgList.map((d) => ({ type: 'image_url', image_url: { url: d } }))) }
+    : { role: 'user', content: userText };
+  msgs.push(userMsg);
   // 紧贴当前 user 放一条最新消息锚点：历史只当背景，别把更早的 user 当成待回答的问题。
   msgs.splice(msgs.length - 1, 0, {
     role: 'system',
@@ -1366,6 +1373,13 @@ async function upload(body) {
   if (!data) return { ok: false, error: '空文件' };
   const ext = (name.match(/\.([^.]+)$/) || [])[1] || '';
   const lower = ext.toLowerCase();
+  const imgExt = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'];
+  if (imgExt.includes(lower)) {
+    // 图片：不做正文提取，原样保留 data URL，当轮以多模态消息发给识图模型。
+    if (!/^data:image\/[a-z]+;base64,/i.test(data)) return { ok: false, error: '图片解码失败' };
+    return { ok: true, kind: 'image', image: data, name,
+      note: { image: true, name: name, data: data }, size: Number(body.size || 0) };
+  }
   const textExt = ['txt', 'md', 'csv', 'json', 'html', 'htm', 'py', 'js', 'ts', 'css', 'xml', 'yaml', 'yml'];
   if (!textExt.includes(lower)) {
     return { ok: false, error: '纯前端版暂不支持 .' + (ext || '未知') + ' 正文提取；先把文字复制进来，或换 txt/md/csv/json。' };
@@ -1534,8 +1548,19 @@ const DREAM_EXIT_NOTE = `【刚刚 · 她醒了】梦结束了，现在回到现
 async function chat(body) {
   const cfg = loadConfig();
   let text = String(body.text || '').trim();
-  const attachNote = String(body.attach_note || '').trim();
+  // 附件可能是文本 note（字符串）或图片 note（{image:true,data}），分开处理。
+  const rawNotes = Array.isArray(body.attach_note) ? body.attach_note
+    : (body.attach_note ? [body.attach_note] : []);
+  const imageNotes = [];
+  const textNotes = [];
+  for (const n of rawNotes) {
+    if (n && typeof n === 'object' && n.image) imageNotes.push(n);
+    else { const s = String(n || '').trim(); if (s) textNotes.push(s); }
+  }
+  const attachNote = textNotes.join('\n').trim();
   if (attachNote) text = (text + '\n' + attachNote).trim() || attachNote;
+  if (!text && imageNotes.length) text = imageNotes.map((n) => '（她发了一张图片：' + n.name + '）').join('\n');
+  const images = imageNotes.map((n) => n.data);
   if (!text) return { ok: false, error: '空消息' };
   const extraSystem = String(body.extra_system || '').trim();
   const channel = body.channel === 'online' ? 'online' : 'offline';
@@ -1610,6 +1635,9 @@ async function chat(body) {
     const head = attachNote.split('【附件正文')[0].trim();
     histText = (text.replace(attachNote, '').trim() + '\n' + head + '〔正文已读，见当轮回复〕').trim();
   }
+  if (imageNotes.length) {
+    histText += (histText ? '\n' : '') + imageNotes.map((n) => '（她发了一张图片：' + n.name + '）').join('\n');
+  }
   // 「重来」：先把上一组 user+assistant 从上下文里摘掉，但保留备份；
   // 模型失败就把旧的一组原样放回去，不能因为一次失败把好记录也弄丢。
   let regenBackup = null, regenStart = -1;
@@ -1631,7 +1659,7 @@ async function chat(body) {
   const wasApartBefore = !!loadState().apart;
   let raw;
   try {
-    raw = await callModel(cfg, buildMessages(dreamCfg, (dreamChanged === 'enter' ? dreamEnterText(text) : text), [dreamNote, extraSystem].filter(Boolean).join('\n\n'), channel, pov), 90000);
+    raw = await callModel(cfg, buildMessages(dreamCfg, (dreamChanged === 'enter' ? dreamEnterText(text) : text), [dreamNote, extraSystem].filter(Boolean).join('\n\n'), channel, pov, images), 90000);
   } catch (e) {
     if (regenBackup) {
       const h = loadHistory();

@@ -742,6 +742,8 @@ body.touch .seg-btn { font-size: 19px; padding: 9px 14px; }
 }
 .bubble.inner { color: #b6ad9c; font-style: italic; background: #1b1814; }
 .brow.typing .bubble { color: #8e8272; letter-spacing: .2em; }
+.bubble.has-img { padding: 4px; background: transparent; }
+.bubble-img { display: block; max-width: 180px; max-height: 240px; border-radius: 14px; object-fit: cover; }
 
 /* 输入区钉在屏幕最底下：输入框 + 送信键同一行，键盘弹上来也跟着走 */
 .line-composer {
