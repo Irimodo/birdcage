@@ -616,6 +616,20 @@ function parseLine(line) {
 function setSpeaker(name) { speakerEl().textContent = name; }
 
 /* 历史里可能留着旧版泄漏的工具包装：显示前再洗一遍，别让 default_api 出现在抽屉里 */
+/* 显示层兜底：行首挂着父母名字、说的却是同学口吻（自称“僕”、备考、叫我出来、
+   屋台、苹果糖、要帮忙），这种行一定是镜太郎——只看内容本身，不依赖当轮消息。 */
+const DISP_PARENT_LINE_RE = /^(?:(?:雅[樂乐楽]代)[\s・]*)?(香[穗穂]留|かほる|暁)(\s*(?:\[[^\]]*\])?\s*[：:])/;
+const DISP_TONE_RE = /(叫我出来|我在忙|我还要备考|备考|森下|老师|同学|学校|咖啡屋|咖啡厅|待宵亭|纯喫茶|苹果糖|受験|勉強|呼び出|僕は|屋台|りんご飴|勝手に|突然被叫|手伝う|手を貸|九重さんが|一言も言って)/;
+function fixGuestDisplay(text) {
+  return String(text || '').split('\n').map((ln) => {
+    const t = ln.trim();
+    const m = t.match(DISP_PARENT_LINE_RE);
+    if (!m) return ln;
+    const body = t.slice(m[0].length);
+    if (DISP_TONE_RE.test(body)) return ln.replace(DISP_PARENT_LINE_RE, '鏡太郎$2');
+    return ln;
+  }).join('\n');
+}
 function cleanAssistantText(text) {
   let s = String(text || '').replace(/\r/g, '');
   // 清掉模型漏出的韩文音节（例如「정呼」开头的정）；这个角色只说日文/中文
@@ -633,6 +647,8 @@ function cleanAssistantText(text) {
     if (/^(?:default_api|agw_emit|tool_call|function_call|content)\s*[:：{]/i.test(t)) return '';
     return t;
   }).filter(Boolean).join('\n');
+  // 所有 assistant 文本的统一出口都在这里，渲染层纠错做最后一道保险
+  return fixGuestDisplay(s);
 }
 /* 历史：照原版的样子，一行「名字：内容」，不用气泡；他发来的一串也按行拆 */
 /* 每一行右边各有一个 ×，删掉的只是那一句；一句都删光，这条记录自己消失 */
