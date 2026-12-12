@@ -1245,7 +1245,7 @@ async function sendChat(payload) {
         res = await getJSON('/api/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: payload.text, attach_note: payload.notes, channel, pov: payload.pov || currentPov(), regen: payload.regen === true }),
+          body: JSON.stringify({ text: payload.text, attach_note: payload.notes, channel, pov: payload.pov || currentPov(), regen: payload.regen === true, continue: payload.continue === true }),
         });
       } catch (e) {
         res = { ok: false, error: e.message || String(e) };
@@ -1472,7 +1472,14 @@ function clearAttach() {
   chip.innerHTML = '';
 }
 
-$('#btnAttach').onclick = () => $('#file').click();
+// 线下左下角＋：不再打开文件选择，改成「续写」——她不想打字时点一下，让他接着往下演。
+// 按钮外观和文字保持＋不变。
+function continueStory() {
+  if (S.busy) { toast('等这一轮写完再继续'); return; }
+  sendChat({ text: '', channel: 'offline', pov: currentPov(), continue: true });
+}
+$('#btnAttach').title = '续写（不用打字，点一下让他继续）';
+$('#btnAttach').onclick = () => continueStory();
 $('#file').onchange = async (ev) => {
   const files = [...(ev.target.files || [])];
   ev.target.value = '';

@@ -1561,6 +1561,11 @@ async function chat(body) {
   if (attachNote) text = (text + '\n' + attachNote).trim() || attachNote;
   if (!text && imageNotes.length) text = imageNotes.map((n) => '（她发了一张图片：' + n.name + '）').join('\n');
   const images = imageNotes.map((n) => n.data);
+  const isContinue = body.continue === true;
+  if (isContinue) {
+    // 续写：她没打字，让他把上一轮的反应/动作自然往下接；明确不许替她写台词。
+    text = '（她没有说话，在等你接着上一轮继续：把你上一轮的反应、动作或台词自然往下写，不要替她写台词或动作）';
+  }
   if (!text) return { ok: false, error: '空消息' };
   const extraSystem = String(body.extra_system || '').trim();
   const channel = body.channel === 'online' ? 'online' : 'offline';
@@ -1631,6 +1636,7 @@ async function chat(body) {
     return st.dream && st.dream_timeline ? Object.assign({}, cfg, { timeline: st.dream_timeline }) : cfg;
   })();
   let histText = text;
+  if (isContinue) histText = '（她没有说话，示意你继续）';
   if (attachNote) {
     const head = attachNote.split('【附件正文')[0].trim();
     histText = (text.replace(attachNote, '').trim() + '\n' + head + '〔正文已读，见当轮回复〕').trim();
