@@ -1170,11 +1170,11 @@ function queueLabel() {
   flushBtn.classList.toggle('show', n > 0);
   flushBtn.textContent = n > 0 ? '回复（' + n + '）' : '回复';
   updateRetryBtn();
+  // 线上不再弹「已排队 N 条」的横条：改成＋号亮起，点它就是立刻回复
   const hint = $('#lineHint');
-  if (hint) {
-    hint.classList.toggle('on', n > 0);
-    hint.textContent = n > 0 ? '已排队 ' + n + ' 条 · 点这里立刻回复' : '';
-  }
+  if (hint) { hint.classList.remove('on'); hint.textContent = ''; }
+  const plus = $('#linePlus');
+  if (plus) plus.classList.toggle('queued', n > 0);
 }
 
 function enqueue() {
@@ -2150,10 +2150,12 @@ $('#lineSend').onclick = () => {
   enqueue();
 };
 $('#linePlus').onclick = () => {
-  // 空输入且最后一条是对方回复 → 这个＋就是重来；否则保持附件入口
+  // ＋号三用，按优先级：有排队没发出去的 → 立刻回复；上一轮是对方 → 重来；都没有 → 附件
+  const n = S.queue.length;
+  if (n > 0) { flushQueue(); return; }
   const empty = !($('#lineInput').value || '').trim();
   const last = S.histOnline && S.histOnline.length ? S.histOnline[S.histOnline.length - 1] : null;
-  const canRegen = !S.busy && !S.queue.length && last && last.role === 'assistant';
+  const canRegen = !S.busy && last && last.role === 'assistant';
   if (empty && (S.retry || canRegen)) onRetryClick();
   else $('#file').click();
 };

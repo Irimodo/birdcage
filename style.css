@@ -1192,3 +1192,21 @@ body.in-online, body.in-online #stage, html:has(body.in-online) { background: #8
 .online .ep-item { font-size: 20px; cursor: pointer; line-height: 1; }
 .online .del-sheet { background: #FFF !important; border: 1px solid #E6E6E6 !important; }
 .online .del-sheet .ds-text { color: #111 !important; }
+
+/* ---------- 120：底栏必须贴到屏幕最底 ---------- */
+/* 之前 .online 的高度跟着 body 走，iOS 上 body 会比屏幕矮一截（安全区 + 工具栏），
+   输入栏下面就空出一条蓝。这里直接按可视高度撑满，再用一条白色垫底兜住剩下的缝。 */
+.online { height: 100dvh !important; max-height: 100dvh !important; }
+@supports not (height: 100dvh) {
+  .online { height: 100vh !important; max-height: 100vh !important; }
+}
+body.in-online::after {
+  content: '' !important;
+  position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+  height: 110px !important; background: #FFF !important;
+  z-index: 29 !important; pointer-events: none !important;
+}
+/* ＋号三用：有排队没发出去时变绿（点它＝立刻回复），能重来时浅灰（点它＝重来） */
+.online .lc-ico.retry-on { background: #E7E9EC !important; color: #111 !important; }
+.online .lc-ico.queued, .online .lc-ico.queued.retry-on { background: #06C755 !important; color: #FFF !important; }
+.online .lc-ico.queued:active { background: #05B54C !important; }
