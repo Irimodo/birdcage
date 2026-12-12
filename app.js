@@ -1184,8 +1184,8 @@ function queueLabel() {
   if (plus) plus.classList.toggle('queued', n > 0);
 }
 
-function enqueue() {
-  if (S.busy) return;
+function enqueue(force) {
+  if (S.busy && !force) return;
   const text = inputEl.value.trim();
   const notes = S.attachNotes.slice();
   if (!text && !notes.length) return;
@@ -1427,6 +1427,9 @@ async function sendChat(payload) {
     if (returnFocus && returnFocus.focus && document.contains(returnFocus) && returnFocus.offsetParent) {
       try { returnFocus.focus(); } catch (e) {}
     }
+    // 忙的时候塞进队列的东西（比如线上模式刚选的图），这一轮结束就该发出去，
+    // 不然它会一直躺在队列里没人管。上一轮失败、还挂着「重试」时不抢跑。
+    if (S.queue.length && !S.retry) S.queueTimer = setTimeout(flushQueue, 300);
   }
 }
 
@@ -1541,6 +1544,12 @@ async function handlePickedFile(f) {
       }
     } catch (e) { /* 缩略图失败不影响发送 */ }
     S.attachNotes.push(r.note);
+    // 线上模式和 LINE 一样：选完图就直接发出去，不再走线下那条「📎 待发送」的回形针
+    if (S.mode === 'online') {
+      inputEl.value = '';    // 别把线下没发出去的草稿带进来
+      enqueue(true);
+      return;
+    }
     const chip = $('#chip');
     chip.classList.add('on');
     chip.textContent = '📎 ' + f.name;
@@ -1712,9 +1721,9 @@ function renderChatList() {
     requestAnimationFrame(() => syncListViewport());
   }
 }
-/* 有的手机浏览器 / 内嵌 WebView 只把「安全区以内」当视口（比如屏幕 874、页面只拿到 814），
-   药丸贴到 814 就停住，下面空出一条白边。所以这里不靠猜：
-   先量药丸底边到视口底差多少，再看竖屏全屏时屏幕高度是不是还更高，取真正的底，用 translateY 补上去。 */
+/* 药丸已经 fixed 到视口底了，正常情况不用补。只有「药丸底边居然没贴到视口底」时
+   才用 translateY 往下顶一点点（别超过 90，也别采信屏幕高度——网页底部那条白边
+   是浏览器/App 自己留的，网页画不进去，硬顶只会把药丸推出画面）。 */
 function syncListViewport() {
   try {
     const bar = document.querySelector('.cl-tabbar');
@@ -1725,19 +1734,8 @@ function syncListViewport() {
     const vv = window.visualViewport;
     const bottom = Math.round(vv ? (vv.height + vv.offsetTop)
       : (window.innerHeight || document.documentElement.clientHeight || 0));
-    const inner = Math.round(window.innerWidth || 0);
-    const sc = window.screen || {};
-    const sw = Number(sc.width) || 0;
-    const sh = Number(sc.height) || 0;
-    let target = bottom;
-    // 只在「竖屏手机全屏」这种能对上的情况下采信屏幕高度，桌面/多窗口不会误伤
-    if (sh > 0 && inner > 0 && Math.abs(sw - inner) <= 2) {
-      const rest = sh - bottom;
-      if (rest > 1 && rest <= 90) target = sh;
-    }
-    const gap = target - r.bottom;
-    // 只往下补，别信离谱的数值（键盘弹出、切换过程中量到怪数就保持原样）
-    if (gap >= 1 && gap <= 90) bar.style.transform = 'translateY(' + Math.round(gap) + 'px)';
+    const gap = bottom - r.bottom;
+    if (gap >= 1 && gap <= 24) bar.style.transform = 'translateY(' + Math.round(gap) + 'px)';
   } catch (e) { /* 量不到就按 CSS 的 bottom:0 兜底 */ }
 }
 window.addEventListener('resize', syncListViewport);
@@ -2445,12 +2443,12 @@ $('#clFav') && ($('#clFav').onclick = () => toast('这个还没做'));
 $('#clMe') && ($('#clMe').onclick = () => { if (S.chatView === 'chat') openChatSet(); else toast('先点开一个人，再改备注和头像'); });
 $('#lineSend').onclick = () => {
   const t = $('#lineInput').value.trim();
-  if (!t) {
+  if (!t && !S.attachNotes.length) {
     // 输入框空着、按钮正显示「重来/重试」时，点它就是重来，不用再去够下面的小按钮。
     if (!S.busy && $('#lineSend').classList.contains('retry-on')) onRetryClick();
     return;
   }
-  inputEl.value = t;          // 复用同一套连发逻辑
+  inputEl.value = t;          // 复用同一套连发逻辑（只有图片时这里就是空串）
   $('#lineInput').value = '';
   enqueue();
 };
