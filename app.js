@@ -1201,7 +1201,7 @@ function enqueue() {
 }
 
 const retryBtn = $('#btnRetry');
-const lineRetry = $('#lineRetry');
+const lineRetry = null;
 function updateRetryBtn() {
   const arr = S.mode === 'online' ? S.histOnline : S.histOffline;
   const last = arr && arr.length ? arr[arr.length - 1] : null;
@@ -1213,14 +1213,16 @@ function updateRetryBtn() {
   } else if (retryBtn) {
     retryBtn.classList.remove('show');
   }
-  // 线上：有文字显示送信键；空着且可重来显示重来；空着且无操作时隐藏，让位给右侧图标
+  // 线上：只有输入了文字才显示送信键，空着就收起（和参考图一致，空输入只有五个图标）
   const s = $('#lineSend');
   if (!s) return;
   const hasText = ($('#lineInput').value || '').trim().length > 0;
-  const usable = (!!S.retry || canRegen) && !hasText && !S.busy;
-  s.classList.toggle('retry-on', usable);
-  s.classList.toggle('hidden', !usable && !hasText);
-  s.textContent = usable ? (S.retry ? '重试' : '重来') : '送信';
+  s.classList.remove('retry-on');
+  s.classList.toggle('hidden', !hasText);
+  s.textContent = '送信';
+  // 重来的入口挪到＋号：可重来时把＋号点亮，方便直接点
+  const plus = $('#linePlus');
+  if (plus) plus.classList.toggle('retry-on', (!!S.retry || canRegen) && !hasText && !S.busy);
 }
 
 /* 自动重试次数：0 = 不重试，失败就等你点；N = 失败后自己再发 N 次 */
@@ -1422,7 +1424,7 @@ async function regenerateLast() {
   while (u >= 0 && arr[u].role !== 'user') u -= 1;
   if (u < 0) { toast('找不到对应的你的消息，无法重来'); return; }
   const payload = {
-    text: String(arr[u].content || '').trim(),
+    text: String(arr[u].text != null ? arr[u].text : arr[u].content || '').trim(),
     notes: '',
     channel,
     pov: arr[u].pov || currentPov(),
@@ -1757,8 +1759,8 @@ function addBubble(who, text, kind, meta, imageUrl) {
   // 连续消息：上一行也是对方且属于同一条历史记录（同一轮），不再重复显示头像
   const prev = body.lastElementChild;
   const sameHi = meta && Number.isInteger(meta.hi) && prev && prev.dataset && prev.dataset.hi === String(meta.hi);
-  const fallbackCont = !meta && prev && prev.classList && prev.classList.contains('him');
-  if (who === 'him' && (sameHi || fallbackCont)) row.classList.add('cont');
+  const fallbackCont = !meta && prev && prev.classList && prev.classList.contains(who);
+  if (sameHi || fallbackCont) row.classList.add('cont');
   if (who === 'him') {
     const av = document.createElement('div');
     av.className = 'bava';
@@ -2127,7 +2129,14 @@ $('#lineSend').onclick = () => {
   $('#lineInput').value = '';
   enqueue();
 };
-$('#linePlus').onclick = () => $('#file').click();
+$('#linePlus').onclick = () => {
+  // 空输入且最后一条是对方回复 → 这个＋就是重来；否则保持附件入口
+  const empty = !($('#lineInput').value || '').trim();
+  const last = S.histOnline && S.histOnline.length ? S.histOnline[S.histOnline.length - 1] : null;
+  const canRegen = !S.busy && !S.queue.length && last && last.role === 'assistant';
+  if (empty && (S.retry || canRegen)) onRetryClick();
+  else $('#file').click();
+};
 $('#lineMenu').onclick = () => openPanel();   // 线上模式右上角 ☰ = 设置
 
 /* 相机：调起系统相机拍照（capture 让手机直接开相机而非选图） */

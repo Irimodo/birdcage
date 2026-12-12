@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="117">
+<html lang="zh-CN" data-build="118">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
 <link rel="icon" href="icon-192.png?v=22">
-<link rel="stylesheet" href="style.css?v=64">
+<link rel="stylesheet" href="style.css?v=65">
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
@@ -417,15 +417,14 @@
       </button>
       <div class="line-field">
         <input type="text" id="lineInput" placeholder="Aa" autocomplete="off">
+        <button class="lc-ico field-emoji" id="lineEmoji" aria-label="表情">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M8.5 14.2c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/><circle cx="9" cy="10" r="1.1" fill="currentColor"/><circle cx="15" cy="10" r="1.1" fill="currentColor"/></svg>
+        </button>
       </div>
-      <button class="lc-ico" id="lineEmoji" aria-label="表情">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M8.5 14.2c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/><circle cx="9" cy="10" r="1.1" fill="currentColor"/><circle cx="15" cy="10" r="1.1" fill="currentColor"/></svg>
-      </button>
       <button class="lc-ico" id="lineMic" aria-label="语音">
         <svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>
       </button>
       <button class="line-send" id="lineSend">送信</button>
-      <button class="line-retry" id="lineRetry">重来</button>
       <div class="line-hint" id="lineHint"></div>
       <div class="emoji-pop" id="emojiPop"></div>
     </div>
@@ -433,7 +432,7 @@
 
 <script src="pure-data.js?v=50"></script>
 <script src="engine.js?v=85"></script>
-<script src="app.js?v=98"></script>
+<script src="app.js?v=99"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>
