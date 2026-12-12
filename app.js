@@ -22,6 +22,10 @@ const S = {
   mode: 'offline',
   histOffline: [],
   histOnline: [],
+  histKagami: [],       // 线上第二个联系人：平井 鏡太郎
+  chatWith: 'chou',     // 当前在跟谁聊：chou / kagami
+  chatView: 'list',     // 线上先出「消息」列表，点进某个人才是聊天页
+  clTab: 'in',          // 消息列表：收件箱 / 陌生消息
   histView: 'offline',
   memory: [],
   queue: [],
@@ -183,9 +187,10 @@ async function getJSON(url, opt) {
 
 async function boot() {
   fitStage();
-  const [cfgRes, manRes, stRes, hisRes, hisOn] = await Promise.all([
+  const [cfgRes, manRes, stRes, hisRes, hisOn, hisK] = await Promise.all([
     getJSON('/api/config'), getJSON('/api/manifest'), getJSON('/api/state'),
     getJSON('/api/history?channel=offline'), getJSON('/api/history?channel=online'),
+    getJSON('/api/history?channel=online2'),
   ]);
   S.cfg = cfgRes.config;
   S.manifest = manRes.manifest;
@@ -201,9 +206,11 @@ async function boot() {
   await applyState(S.state, true);
   const hist = hisRes.history || [];      // 线下说过的话
   S.histOffline = hist;
-  S.histOnline = hisOn.history || [];     // 线上发过的消息（另一条线，不互相复制）
+  S.histOnline = hisOn.history || [];     // 帳那条线（另一条线，不互相复制）
+  S.histKagami = hisK.history || [];      // 鏡太郎那条线
   renderHistory(hist, $('#histLog'), 'offline');
   renderOnlineHistory(S.histOnline);
+  renderChatList();
   applyOnlineLook();
   showLastLine(hist);
   updateRetryBtn();
@@ -770,20 +777,20 @@ async function deleteHistoryLine(channel, index, line) {
 
 function applyHistoryChange(ch, hist) {
   const arr = hist || [];
-  if (ch === 'online') {
-    S.histOnline = arr;
-    renderOnlineHistory(arr);
-  } else {
-    S.histOffline = arr;
+  setHistOf(ch, arr);
+  if (ch === 'offline') {
     showLastLine(arr);
+  } else if (S.mode === 'online' && S.chatView === 'chat' && ch === curChannel()) {
+    renderOnlineHistory(arr);
   }
+  if (S.mode === 'online') renderChatList();
   if ((S.histView || 'offline') === ch) paintHistView(false);
   updateRetryBtn();
 }
 
 /* 本地也记一笔，抽屉才不会停在打开那一刻的旧内容 */
 function pushHist(channel, role, content, extra) {
-  const arr = channel === 'online' ? S.histOnline : S.histOffline;
+  const arr = histOf(channel);
   arr.push(Object.assign({ role, content }, extra || {}));
   if ($('#drawer').classList.contains('open') && (S.histView || 'offline') === channel) {
     paintHistView(true);
@@ -805,7 +812,7 @@ function scrollHistBottom() {
 }
 function paintHistView(keepBottom) {
   const ch = S.histView || 'offline';
-  const arr = ch === 'online' ? S.histOnline : S.histOffline;
+  const arr = histOf(ch);
   renderHistory(arr, $('#histLog'), ch);
   if (keepBottom !== false) {
     scrollHistBottom();
@@ -822,7 +829,7 @@ async function loadDrawer(ch) {
   try {
     const r = await getJSON('/api/history?channel=' + ch + '&t=' + Date.now());
     const h = r.history || [];
-    if (ch === 'online') S.histOnline = h; else S.histOffline = h;
+    setHistOf(ch, h);
     if ((S.histView || 'offline') === ch && $('#drawer').classList.contains('open')) {
       paintHistView(true);
       requestAnimationFrame(scrollHistBottom);
@@ -1218,7 +1225,7 @@ function enqueue() {
 const retryBtn = $('#btnRetry');
 const lineRetry = null;
 function updateRetryBtn() {
-  const arr = S.mode === 'online' ? S.histOnline : S.histOffline;
+  const arr = histOf(curChannel());
   const last = arr && arr.length ? arr[arr.length - 1] : null;
   const canRegen = !S.busy && !S.queue.length && last && last.role === 'assistant';
   if (S.retry) {
@@ -1254,7 +1261,7 @@ async function sendChat(payload) {
   S.busy = true;
   btnSend.disabled = true;
   btnSend.textContent = '…';
-  if (channel === 'online') typingBubble(true);
+  if (isOnlineCh(channel)) typingBubble(true);
   updateRetryBtn();
 
   const limit = autoRetryLimit();
@@ -1280,7 +1287,7 @@ async function sendChat(payload) {
       tried += 1;
       const left = limit - tried;
       toast('请求失败，自动重试 ' + tried + '/' + limit + (left ? '…' : '（这是最后一次）'));
-      if (channel === 'online') {
+      if (isOnlineCh(channel)) {
         clearSysBubbles();
         typingBubble(true);
         sysBubble('网络开了会儿小差，正在自动重试（' + tried + '/' + limit + '）');
@@ -1290,14 +1297,14 @@ async function sendChat(payload) {
 
     typingBubble(false);
     if (!res || !res.ok) {
-      if (channel === 'online') clearSysBubbles();
+      if (isOnlineCh(channel)) clearSysBubbles();
       if (payload.regen) await refreshAfterRegen(channel);
       S.retry = payload;              // 留着，点「重试」原样再发一次
       updateRetryBtn();
       const tail = tried ? '（已自动重试 ' + tried + ' 次）' : '';
       if (res && res.need_key) {
         toast('接口还没填。右上角「设置」→ 填 Base URL / Key / 模型名');
-        if (channel === 'online') sysBubble('接口还没接上 · 去设置里填 Base URL / Key / 模型名');
+        if (isOnlineCh(channel)) sysBubble('接口还没接上 · 去设置里填 Base URL / Key / 模型名');
         else { setSpeaker(''); await typeText('（接口还没接上。去设置里填 Base URL / Key / 模型名，我才能开口。）', 'inner'); }
       } else {
         const raw = (res && res.error) || '出错了';
@@ -1384,18 +1391,23 @@ async function sendChat(payload) {
       Object.assign({ pov: payload.pov || currentPov() }, res.dream ? { dream: true } : {}));
     if (payload.regen === true) {
       // 兜底：万一哪一步把「你那条」弄丢了，这里补回去并重画，绝不让它凭空消失。
-      const arr2 = channel === 'online' ? S.histOnline : S.histOffline;
+      const arr2 = histOf(channel);
       const prev = arr2.length >= 2 ? arr2[arr2.length - 2] : null;
       if (!prev || prev.role !== 'user') {
         arr2.splice(Math.max(0, arr2.length - 1), 0, {
           role: 'user', content: payload.text, pov: payload.pov || currentPov(),
         });
-        if (channel === 'online') renderOnlineHistory(arr2); else showLastLine(arr2);
+        if (isOnlineCh(channel)) {
+          if (channel === curChannel()) renderOnlineHistory(arr2);
+        } else showLastLine(arr2);
       }
     }
     // 线上按气泡逐条通知（在 playOnlineReply 里发），这里只处理线下
-    if (channel !== 'online') showReplyNotification(res.reply || '');
-    if (channel === 'online') await playOnlineReply(res.reply || '');
+    if (!isOnlineCh(channel)) showReplyNotification(res.reply || '');
+    if (isOnlineCh(channel)) {
+      if (S.chatView === 'chat' && channel === curChannel()) await playOnlineReply(res.reply || '');
+      else renderChatList();
+    }
     else await playReply(res.reply || '');
   } catch (e) {
     typingBubble(false);
@@ -1424,13 +1436,13 @@ async function flushQueue() {
   const text = items.map((x) => x.text).filter(Boolean).join('\n');
   // 保持数组：图片 note 是对象，join 字符串会变成 [object Object]，模型就收不到图。
   const notes = items.reduce((a, x) => a.concat(x.notes), []);
-  await sendChat({ text, notes, channel: S.mode });
+  await sendChat({ text, notes, channel: curChannel() });
 }
 
 async function regenerateLast() {
   if (S.busy) return;
-  const channel = S.mode;
-  const arr = channel === 'online' ? S.histOnline : S.histOffline;
+  const channel = curChannel();
+  const arr = histOf(channel);
   const last = arr && arr.length ? arr[arr.length - 1] : null;
   if (!last || last.role !== 'assistant') { toast('没有可以重来的回复'); return; }
   let start = arr.length - 1;
@@ -1558,16 +1570,159 @@ function bustUrl(face) {
 function paintAvatar() {
   const head = $('#lineAva');
   if (!head) return;
-  if (S.look && S.look.ava) {
-    head.style.backgroundImage = 'url("' + S.look.ava + '")';
-    head.style.backgroundSize = 'cover';
-    head.style.backgroundPosition = 'center';
+  const c = curContact();
+  paintAvaEl(head, c.id);
+}
+/* 头像是「半身立绘裁一块」还是「她自己换的方图」，铺法不一样：
+   立绘要放大到脸，方图只要 cover 居中。 */
+function paintAvaEl(el, id) {
+  const url = lookAva(id);
+  if (!url) { el.style.backgroundImage = ''; return; }
+  const custom = (S.look && S.look.avas && S.look.avas[id]) || (id === 'chou' && S.look && S.look.ava) || '';
+  el.style.backgroundImage = 'url("' + url + '")';
+  if (custom) {
+    el.style.backgroundSize = 'cover';
+    el.style.backgroundPosition = 'center';
+  } else {
+    /* 半身立绘的脸在偏上位置：放大三倍左右，把头顶对到框顶，脸才不会缩成一颗豆 */
+    el.style.backgroundSize = id === 'kagami' ? '320%' : '310%';
+    el.style.backgroundPosition = id === 'kagami' ? '38% 2%' : '52% 2%';
+  }
+}
+
+/* ---------------- 线上联系人：先出消息列表，点某个人再进聊天 ---------------- */
+const CHAT_CONTACTS = [
+  { id: 'chou', ch: 'online', name: '雅楽代 帳', sub: 'オンライン' },
+  { id: 'kagami', ch: 'online2', name: '平井 鏡太郎', sub: 'オンライン' },
+];
+function contactById(id) {
+  return CHAT_CONTACTS.filter((c) => c.id === id)[0] || CHAT_CONTACTS[0];
+}
+function curContact() { return contactById(S.chatWith); }
+function chOfContact(id) { return contactById(id).ch; }
+function histOf(ch) {
+  if (ch === 'online2') return S.histKagami || (S.histKagami = []);
+  if (ch === 'online') return S.histOnline || (S.histOnline = []);
+  return S.histOffline || (S.histOffline = []);
+}
+function setHistOf(ch, arr) {
+  const v = Array.isArray(arr) ? arr : [];
+  if (ch === 'online2') S.histKagami = v;
+  else if (ch === 'online') S.histOnline = v;
+  else S.histOffline = v;
+}
+function curChannel() { return S.mode === 'online' ? chOfContact(S.chatWith) : 'offline'; }
+function isOnlineCh(ch) { return ch === 'online' || ch === 'online2'; }
+function kagamiBustUrl(face) {
+  const g = (S.manifest && S.manifest.guests && S.manifest.guests.kagami) || {};
+  const bust = g.bust || {};
+  const it = bust[face] || bust.calm || bust.smile || bust.awkward;
+  return it ? assetUrl(it.file) : '';
+}
+function lookName(id) {
+  const n = (S.look && S.look.names && S.look.names[id]) || '';
+  if (n) return n;
+  if (id === 'chou' && S.look && S.look.name) return S.look.name;   // 老存档：只有一个备注名，归帳
+  return contactById(id).name;
+}
+function lookAva(id) {
+  const a = (S.look && S.look.avas && S.look.avas[id]) || '';
+  if (a) return a;
+  if (id === 'chou' && S.look && S.look.ava) return S.look.ava;      // 老存档
+  if (id === 'kagami') return kagamiBustUrl('calm');
+  return bustUrl((S.state && S.state.expression) || 'normal');
+}
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+function listTime(t) {
+  const m = String(t || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+  if (!m) return '';
+  const now = new Date();
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  const same = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  if (same) return m[4] + ':' + m[5];
+  const yst = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (d.getTime() === yst.getTime()) return '昨天';
+  return (+m[2]) + '/' + (+m[3]);
+}
+/* 列表里那行灰字：谁的线就取谁的最后一句话，图片就写「[图片]」 */
+function previewOf(ch) {
+  const arr = histOf(ch) || [];
+  for (let i = arr.length - 1; i >= 0; i--) {
+    const m = arr[i] || {};
+    const txt = String(m.content || '').trim();
+    if (!txt) { if (Array.isArray(m.img) && m.img.length) return '[图片]'; continue; }
+    const line = txt.split('\n').map((x) => x.trim()).filter(Boolean).pop() || '';
+    if (/^（她发了一张图片/.test(line)) return '[图片]';
+    return line.replace(/（她发了一张图片[^）]*）/g, '[图片]')
+      .replace(/[」』]（/g, '（').replace(/^[「『]+/, '').replace(/[」』]+$/, '').slice(0, 42);
+  }
+  return '';
+}
+function renderChatList() {
+  const box = $('#clScroll');
+  if (!box) return;
+  const q = String(($('#clSearch') || {}).value || '').trim();
+  const stranger = S.clTab === 'stranger';
+  document.querySelectorAll('.cl-tab').forEach((b) => {
+    b.classList.toggle('on', (b.dataset.tab || 'in') === (stranger ? 'stranger' : 'in'));
+  });
+  if (stranger) {
+    box.innerHTML = '<div class="cl-empty">陌生人发来的消息会出现在这里</div>';
     return;
   }
-  const face = (S.state && S.state.expression) || 'normal';
-  const u = bustUrl(face);
-  if (!u) return;
-  head.style.backgroundImage = 'url("' + u + '")';
+  const rows = CHAT_CONTACTS.filter((c) => {
+    if (!q) return true;
+    return lookName(c.id).indexOf(q) >= 0 || previewOf(c.ch).indexOf(q) >= 0;
+  });
+  if (!rows.length) {
+    box.innerHTML = '<div class="cl-empty">没有找到「' + escHtml(q) + '」</div>';
+    return;
+  }
+  box.innerHTML = rows.map((c) => {
+    const arr = histOf(c.ch) || [];
+    const last = arr.length ? arr[arr.length - 1] : null;
+    const pv = previewOf(c.ch) || '还没有消息。发一句试试。';
+    const ava = lookAva(c.id);
+    return '<div class="cl-row" data-id="' + c.id + '">' +
+      '<div class="cl-ava' + (c.id === 'kagami' ? ' ka' : '') + '" style="background-image:url(\'' + ava + '\')"></div>' +
+      '<div class="cl-main">' +
+        '<div class="cl-name">' + escHtml(lookName(c.id)) + '</div>' +
+        '<div class="cl-prev">' + escHtml(pv) + '</div>' +
+      '</div>' +
+      '<div class="cl-side"><div class="cl-time">' + escHtml(last ? (listTime(last.t) || '刚刚') : '') + '</div></div>' +
+    '</div>';
+  }).join('');
+  box.querySelectorAll('.cl-row').forEach((el) => {
+    el.onclick = () => openChat(el.dataset.id);
+    const av = el.querySelector('.cl-ava');
+    if (av) paintAvaEl(av, el.dataset.id);
+  });
+  const on = $('#online');
+  if (on) on.classList.toggle('show-list', S.chatView === 'list');
+}
+/* 备注名改的是当前这个人，别人的名字不受影响 */
+function setLookName(id, v) {
+  S.look.names = Object.assign({}, S.look.names || {});
+  S.look.names[id] = String(v || '').trim();
+  if (id === 'chou') S.look.name = S.look.names[id];   // 兼容旧字段
+}
+function openChat(id) {
+  S.chatWith = contactById(id).id;
+  S.chatView = 'chat';
+  const on = $('#online');
+  if (on) on.classList.remove('show-list');
+  applyOnlineLook();
+  loadChannel(curChannel());
+  setTimeout(() => { const i = $('#lineInput'); if (i) i.focus(); }, 80);
+}
+function backToList() {
+  S.chatView = 'list';
+  const on = $('#online');
+  if (on) on.classList.add('show-list');
+  applyOnlineLook();
+  renderChatList();
 }
 
 /* ---------------- 线上聊天外观：壁纸 / 对方头像（只存本机，不上传） ---------------- */
@@ -1575,8 +1730,16 @@ const LOOK_KEY = 'birdcage_online_look_v1';
 function loadLook() {
   try {
     const d = JSON.parse(localStorage.getItem(LOOK_KEY) || '{}');
-    S.look = { bg: d.bg || '', ava: d.ava || '', name: d.name || '' };
-  } catch (e) { S.look = { bg: '', ava: '', name: '' }; }
+    S.look = {
+      bg: d.bg || '',
+      ava: d.ava || '',
+      name: d.name || '',
+      avas: Object.assign({}, d.avas || {}),
+      names: Object.assign({}, d.names || {}, d.name ? { chou: d.name } : {}),
+    };
+  } catch (e) {
+    S.look = { bg: '', ava: '', name: '', avas: {}, names: {} };
+  }
 }
 function saveLook() {
   try {
@@ -1588,21 +1751,18 @@ function saveLook() {
   }
 }
 function paintLineAvatars() {
-  document.querySelectorAll('#lineBody .bava').forEach((el) => {
-    if (S.look && S.look.ava) {
-      el.style.backgroundImage = 'url("' + S.look.ava + '")';
-      el.style.backgroundSize = 'cover';
-      el.style.backgroundPosition = 'center';
-    }
-  });
+  const id = curContact().id;
+  document.querySelectorAll('#lineBody .bava').forEach((el) => paintAvaEl(el, id));
 }
 function updateLookPreview() {
   const b = $('#lookBgPrev'), a = $('#lookAvaPrev');
+  const id = (S.chatWith || 'chou');
   if (b) b.style.backgroundImage = S.look.bg ? 'url("' + S.look.bg + '")' : '';
-  if (a) a.style.backgroundImage = S.look.ava ? 'url("' + S.look.ava + '")' : '';
+  const av = (S.look.avas && S.look.avas[id]) || (id === 'chou' ? S.look.ava : '') || '';
+  if (a) a.style.backgroundImage = av ? 'url("' + av + '")' : '';
   const bc = $('#btnLookBgClear'), ac = $('#btnLookAvaClear');
   if (bc) bc.hidden = !S.look.bg;
-  if (ac) ac.hidden = !S.look.ava;
+  if (ac) ac.hidden = !av;
 }
 /* 壁纸是亮是暗，决定顶栏/气泡用浅色还是深色；不然亮壁纸上压一整条黑框，就像暗黑模式 */
 function measureWall(url, done) {
@@ -1625,7 +1785,10 @@ function applyOnlineLook() {
   const wall = $('#lineWall');
   const online = $('#online');
   const nm = document.querySelector('.line-name');
-  if (nm) nm.textContent = (S.look && S.look.name) || '雅楽代 帳';
+  const sb = document.querySelector('.line-sub');
+  const c = curContact();
+  if (nm) nm.textContent = S.chatView === 'list' ? '消息' : lookName(c.id);
+  if (sb) sb.textContent = c.sub;
   if (wall) wall.style.backgroundImage = S.look.bg ? 'url("' + S.look.bg + '")' : '';
   if (online) {
     online.classList.toggle('has-wall', !!S.look.bg);
@@ -1734,12 +1897,18 @@ function showLastLine(hist) {
 /* 切模式时把那条线自己的记录摆出来：线下的话不会出现在线上，反之亦然 */
 async function loadChannel(m) {
   try {
-    document.body.classList.toggle('in-online', m === 'online');
-    document.documentElement.classList.toggle('in-online', m === 'online');
-    const r = await getJSON('/api/history?channel=' + m);
+    const ch = m === 'online2' ? 'online2' : (m === 'online' ? 'online' : 'offline');
+    document.body.classList.toggle('in-online', ch !== 'offline');
+    document.documentElement.classList.toggle('in-online', ch !== 'offline');
+    const r = await getJSON('/api/history?channel=' + ch);
     const hist = r.history || [];
-    if (m === 'online') { S.histOnline = hist; renderOnlineHistory(hist); }
-    else { S.histOffline = hist; showLastLine(hist); }
+    setHistOf(ch, hist);
+    if (ch === 'offline') {
+      showLastLine(hist);
+    } else if (S.mode === 'online' && S.chatView === 'chat' && curChannel() === ch) {
+      renderOnlineHistory(hist);
+    }
+    if (S.mode === 'online') renderChatList();
     updateRetryBtn();
   } catch (e) { /* 静默 */ }
 }
@@ -1759,9 +1928,14 @@ function setMode(m) {
   const pb = $('#btnPov'); if (pb) pb.classList.toggle('hide', m === 'online');
   const pf = $('#povFlag'); if (pf) pf.classList.toggle('show', m !== 'online' && currentPov() === 'char');
   if (m === 'online') {
+    // 线上先停在「消息」列表：要跟谁说话，点谁。
+    S.chatView = 'list';
+    const on = $('#online');
+    if (on) on.classList.add('show-list');
     applyOnlineLook();
+    renderChatList();
     loadChannel('online');
-    setTimeout(() => $('#lineInput').focus(), 60);
+    loadChannel('online2');
   } else {
     // 她在消息里叫他来、他答应过：切回面对面时人已到场，立刻解除分开状态。
     let join = null;
@@ -1782,7 +1956,8 @@ function splitJaZh(text) {
   const s = String(text || '').trim();
   const m = s.match(/^([\s\S]*?)[（(]([^（）()]*)[）)]\s*$/);
   if (m) {
-    const orig = m[1].trim();
+    // 原文两头的「」在气泡里不显示（LINE 的翻译条也只留话本身）
+    const orig = m[1].trim().replace(/^[「『]+/, '').replace(/[」』]+$/, '');
     const trans = m[2].trim();
     const hasKana = /[\u3040-\u30ff]/.test(trans);
     if (orig && trans.length >= 2 && !hasKana) return { orig, trans };
@@ -1819,15 +1994,7 @@ function addBubble(who, text, kind, meta, imageUrl) {
   if (who === 'him') {
     const av = document.createElement('div');
     av.className = 'bava';
-    if (S.look && S.look.ava) {
-      av.style.backgroundImage = 'url("' + S.look.ava + '")';
-      av.style.backgroundSize = 'cover';
-      av.style.backgroundPosition = 'center';
-    } else {
-      const face = (S.state && S.state.expression) || 'normal';
-      const u = bustUrl(face);
-      if (u) av.style.backgroundImage = 'url("' + u + '")';
-    }
+    paintAvaEl(av, curContact().id);
     row.appendChild(av);
   }
   const b = document.createElement('div');
@@ -1891,7 +2058,7 @@ let delTarget = null, lpTimer = null, lpStart = null;
 /* 只有「最后一条自己发的」能改：改完重发会把它和它后面那条回复一起撤掉，
    中间的消息动了会让后面的上下文对不上。 */
 function lastUserIdx() {
-  const arr = S.histOnline || [];
+  const arr = histOf(curChannel());
   for (let i = arr.length - 1; i >= 0; i--) if (arr[i] && arr[i].role === 'user') return i;
   return -1;
 }
@@ -1953,16 +2120,16 @@ async function saveBubbleText(row, next) {
   const hi = Number(row.dataset.hi);
   if (!b || !next) return;
   if (!Number.isInteger(hi) || hi < 0) { toast('这条还没存进记录，改不了'); return; }
-  const orig = String(((S.histOnline || [])[hi] || {}).content || b.textContent || '');
+  const orig = String((histOf(curChannel())[hi] || {}).content || b.textContent || '');
   if (next === orig.trim()) return;
   try {
     const r = await getJSON('/api/history/edit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ channel: 'online', index: hi, text: next }),
+      body: JSON.stringify({ channel: curChannel(), index: hi, text: next }),
     });
     if (!r.ok) { toast(r.error || '没改上'); return; }
-    S.histOnline = r.history || S.histOnline;
+    setHistOf(curChannel(), r.history || histOf(curChannel()));
     b.textContent = next;
     row.dataset.raw = next;
   } catch (e) {
@@ -2073,8 +2240,8 @@ async function deleteOneBubble(row) {
   const raw = String(row.dataset.raw || '');
   if (!Number.isInteger(hi) || hi < 0) { toast('这条找不到出处，删不掉'); return; }
   const payload = kind === 'record'
-    ? { channel: 'online', index: hi, count: 1 }
-    : { channel: 'online', index: hi, line: 0, text: raw };
+    ? { channel: curChannel(), index: hi, count: 1 }
+    : { channel: curChannel(), index: hi, line: 0, text: raw };
   try {
     const r = await getJSON('/api/history/delete', {
       method: 'POST',
@@ -2082,8 +2249,8 @@ async function deleteOneBubble(row) {
       body: JSON.stringify(payload),
     });
     if (!r.ok) { toast(r.error || '删不掉这一条'); return; }
-    S.histOnline = r.history || [];
-    renderOnlineHistory(S.histOnline);
+    setHistOf(curChannel(), r.history || []);
+    if (S.chatView === 'chat') renderOnlineHistory(histOf(curChannel()));
     updateRetryBtn();
     if ($('#drawer').classList.contains('open') && (S.histView || 'offline') === 'online') paintHistView(false);
   } catch (e) {
@@ -2169,7 +2336,7 @@ async function playOnlineReply(reply) {
   for (const ln of lines) {
     const t = onlineText(ln);
     if (!t) continue;
-    addBubble('him', t, 'say', { hi: (S.histOnline || []).length - 1, raw: ln, kind: 'line', t: Date.now() });
+    addBubble('him', t, 'say', { hi: (histOf(curChannel()) || []).length - 1, raw: ln, kind: 'line', t: Date.now() });
     shown += 1;
     notices.push({ t, tag: 'birdcage-bubble-' + turn + '-' + shown });
     await new Promise((r) => setTimeout(r, 420));
@@ -2186,6 +2353,15 @@ function renderOnlineHistory(hist) {
   const body = $('#lineBody');
   body.innerHTML = '';
   typingRow = null;
+  if (!hist.length) {
+    // 空聊天页给一句轻提示，不然只有一屏蓝底，看不出能做什么
+    const tip = document.createElement('div');
+    tip.className = 'chat-empty';
+    tip.textContent = '还没有消息。发一句，他会回你。';
+    body.appendChild(tip);
+    body.scrollTop = 0;
+    return;
+  }
   hist.forEach((m, i) => {
     if (m.role === 'user') {
       const imgs = Array.isArray(m.img) ? m.img.filter(Boolean) : [];
@@ -2210,7 +2386,16 @@ function renderOnlineHistory(hist) {
 
 $('#btnPov').onclick = () => setPov(currentPov() === 'char' ? 'user' : 'char');
 $('#btnMode').onclick = () => setMode(S.mode === 'online' ? 'offline' : 'online');
-$('#lineBack').onclick = () => setMode('offline');
+$('#lineBack').onclick = () => backToList();
+$('#clSearch') && $('#clSearch').addEventListener('input', () => renderChatList());
+document.querySelectorAll('.cl-tab').forEach((b) => {
+  b.onclick = () => { S.clTab = b.dataset.tab === 'stranger' ? 'stranger' : 'in'; renderChatList(); };
+});
+$('#clHome') && ($('#clHome').onclick = () => setMode('offline'));
+$('#clNew') && ($('#clNew').onclick = () => toast('新的对话等他们来找你——先点开一个人'));
+$('#clMail') && ($('#clMail').onclick = () => { S.chatView = 'list'; renderChatList(); });
+$('#clFav') && ($('#clFav').onclick = () => toast('这个还没做'));
+$('#clMe') && ($('#clMe').onclick = () => { if (S.chatView === 'chat') openChatSet(); else toast('先点开一个人，再改备注和头像'); });
 $('#lineSend').onclick = () => {
   const t = $('#lineInput').value.trim();
   if (!t) {
@@ -2227,7 +2412,7 @@ $('#linePlus').onclick = () => {
   const n = S.queue.length;
   if (n > 0) { flushQueue(); return; }
   const empty = !($('#lineInput').value || '').trim();
-  const last = S.histOnline && S.histOnline.length ? S.histOnline[S.histOnline.length - 1] : null;
+  const last = histOf(curChannel()).length ? histOf(curChannel())[histOf(curChannel()).length - 1] : null;
   const canRegen = !S.busy && last && last.role === 'assistant';
   if (empty && (S.retry || canRegen)) onRetryClick();
   else $('#file').click();
@@ -2235,9 +2420,11 @@ $('#linePlus').onclick = () => {
 /* ---------------- 聊天设置（右上角 ☰）---------------- */
 function csPainting() {
   const ava = $('#csAvaPrev'), bg = $('#csBgPrev'), nm = $('#csName');
-  if (ava) ava.style.backgroundImage = S.look && S.look.ava ? 'url("' + S.look.ava + '")' : '';
+  const whoId = curContact().id;
+  const av = (S.look.avas && S.look.avas[whoId]) || (whoId === 'chou' ? (S.look.ava || '') : '') || '';
+  if (ava) ava.style.backgroundImage = av ? 'url("' + av + '")' : '';
   if (bg) bg.style.backgroundImage = S.look && S.look.bg ? 'url("' + S.look.bg + '")' : '';
-  if (nm) nm.value = (S.look && S.look.name) || '';
+  if (nm) nm.value = (S.look.names && S.look.names[whoId]) || '';
   const p = (S.cfg && S.cfg.prompt) || {};
   const ht = Number(p.history_turns ?? 12) || 12;
   const mn = Number(p.memory_top_n ?? 12);
@@ -2292,22 +2479,24 @@ pickLook = async function (kind, file) {
 if ($('#csName')) {
   const commitName = () => {
     const v = ($('#csName').value || '').trim().slice(0, 12);
-    S.look.name = v;
+    setLookName(curContact().id, v);
     if (saveLook()) applyOnlineLook();
   };
   $('#csName').addEventListener('change', commitName);
   $('#csName').addEventListener('blur', commitName);
 }
 if ($('#csClearOnline')) $('#csClearOnline').onclick = async () => {
-  if (!confirm('清空线上这条线的聊天记录？他之后不会再看到这些消息（长期记忆保留）。')) return;
+  const who = curContact();
+  if (!confirm('清空和「' + lookName(who.id) + '」的聊天记录？他之后不会再看到这些消息（长期记忆保留）。')) return;
   try {
-    const r = await getJSON('/api/history/clear?channel=online', {
+    const r = await getJSON('/api/history/clear?channel=' + who.ch, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
     });
     if (!r.ok) { toast(r.error || '清空失败'); return; }
-    S.histOnline = [];
+    setHistOf(who.ch, []);
     S.retry = null;
     renderOnlineHistory([]);
+    renderChatList();
     updateRetryBtn();
     closeChatSet();
     toast('聊天记录已清空');
@@ -2321,9 +2510,11 @@ if ($('#csClearCtx')) $('#csClearCtx').onclick = async () => {
     });
     if (!r.ok) { toast(r.error || '删除失败'); return; }
     S.histOnline = [];
+    S.histKagami = [];
     S.histOffline = [];
     S.retry = null;
     renderOnlineHistory([]);
+    renderChatList();
     updateRetryBtn();
     closeChatSet();
     toast('上下文已删除（记忆还在）');
@@ -2337,9 +2528,11 @@ if ($('#csClearMem')) $('#csClearMem').onclick = async () => {
     });
     if (r && r.ok === false) { toast(r.error || '清空失败'); return; }
     S.histOnline = [];
+    S.histKagami = [];
     S.histOffline = [];
     S.retry = null;
     renderOnlineHistory([]);
+    renderChatList();
     updateRetryBtn();
     closeChatSet();
     toast('已清空记忆和上下文');
@@ -3145,7 +3338,10 @@ if ($('#btnLookBgClear')) $('#btnLookBgClear').onclick = () => {
   if (saveLook()) applyOnlineLook();
 };
 if ($('#btnLookAvaClear')) $('#btnLookAvaClear').onclick = () => {
-  S.look.ava = '';
+  const who = curContact().id;
+  S.look.avas = Object.assign({}, S.look.avas || {});
+  delete S.look.avas[who];
+  if (who === 'chou') S.look.ava = '';
   if (saveLook()) applyOnlineLook();
 };
 
@@ -3717,10 +3913,14 @@ function openCropper(file) {
   document.getElementById('cpOk').onclick = () => {
     if (!CP.img) { closeCropper(); return; }
     const data = cpExport();
+    const who = curContact().id;
     const old = S.look;
-    S.look = Object.assign({}, S.look, { ava: data });
+    const avas = Object.assign({}, S.look.avas || {});
+    avas[who] = data;
+    S.look = Object.assign({}, S.look, { avas }, who === 'chou' ? { ava: data } : {});
     if (!saveLook()) { S.look = old; return; }
     applyOnlineLook();
+    renderChatList();
     closeCropper();
     if (typeof csPainting === 'function') csPainting();
     toast('头像已换');

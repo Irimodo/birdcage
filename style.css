@@ -1374,3 +1374,196 @@ html.in-online, html:has(body.in-online) { background: #FFFFFF !important; }
 /* ---------- 132/134：我方气泡只有「最新那一条」带尖角，连发中间几条不带 ---------- */
 .online .brow.me .bubble::after { display: none !important; }
 .online .brow.me.tail .bubble::after { display: block !important; }
+
+/* ================================================================
+   线上 · 消息列表（点「线上」先看到这个）
+   参考图：白底、大标题「消息」、胶囊搜索框、收件箱/陌生消息、
+   一行一个联系人（头像 / 名字 / 最后一句 / 时间），底部悬浮四键。
+   ================================================================ */
+.online .chat-list {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  flex-direction: column;
+  background: #FFF !important;
+  color: #111 !important;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.online.show-list .chat-list { display: flex !important; }
+.online.show-list .line-head,
+.online.show-list .line-body,
+.online.show-list .line-composer { display: none !important; }
+
+.online .chat-list .cl-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 20px 10px;
+  flex: none;
+}
+.online .chat-list .cl-title {
+  font-size: 31px;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -.5px;
+  color: #111 !important;
+}
+.online .chat-list .cl-new {
+  width: 34px; height: 34px;
+  border: 0; padding: 0;
+  background: none;
+  color: #111 !important;
+  display: grid; place-items: center;
+}
+.online .chat-list .cl-new svg { width: 26px; height: 26px; }
+
+.online .chat-list .cl-search {
+  position: relative;
+  margin: 8px 20px 14px;
+  flex: none;
+}
+.online .chat-list .cl-search .cl-mag {
+  position: absolute;
+  left: 16px; top: 50%;
+  width: 20px; height: 20px;
+  transform: translateY(-50%);
+  color: #8C8C8C;
+  pointer-events: none;
+}
+.online .chat-list .cl-search input {
+  width: 100%;
+  height: 46px;
+  box-sizing: border-box;
+  padding: 0 18px 0 46px;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: #F1F1F2 !important;
+  color: #111 !important;
+  font-size: 15px;
+  outline: none;
+}
+.online .chat-list .cl-search input::placeholder { color: #9C9C9C !important; }
+
+.online .chat-list .cl-tabs {
+  display: flex;
+  gap: 10px;
+  padding: 0 20px 6px;
+  flex: none;
+}
+.online .chat-list .cl-tab {
+  height: 40px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 1px solid #E6E6E6 !important;
+  background: #FFF !important;
+  color: #6F6F6F !important;
+  font-size: 15px;
+  font-weight: 600;
+}
+.online .chat-list .cl-tab.on {
+  background: #F1F1F2 !important;
+  border-color: transparent !important;
+  color: #111 !important;
+}
+
+.online .chat-list .cl-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 118px;
+}
+.online .chat-list .cl-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 20px;
+  position: relative;
+  cursor: pointer;
+}
+.online .chat-list .cl-row:active { background: #F7F7F7; }
+.online .chat-list .cl-row + .cl-row::before {
+  content: "";
+  position: absolute;
+  left: 86px; right: 0; top: 0;
+  height: 1px;
+  background: #EFEFEF;
+}
+.online .chat-list .cl-ava {
+  width: 52px; height: 52px;
+  flex: none;
+  border-radius: 50%;
+  background: #EDEDED center/cover no-repeat;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.05);
+  background-position: center 18%;
+}
+.online .chat-list .cl-main { flex: 1 1 auto; min-width: 0; }
+.online .chat-list .cl-name {
+  font-size: 17px;
+  font-weight: 600;
+  color: #111 !important;
+  line-height: 1.3;
+  margin-bottom: 3px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.online .chat-list .cl-prev {
+  font-size: 14px;
+  color: #9A9A9A !important;
+  line-height: 1.35;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.online .chat-list .cl-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  align-self: flex-start;
+  padding-top: 2px;
+}
+.online .chat-list .cl-time { font-size: 12.5px; color: #B6B6B6 !important; }
+.online .chat-list .cl-badge {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: #06C755;
+}
+.online .chat-list .cl-badge[hidden] { display: none; }
+.online .chat-list .cl-empty {
+  padding: 56px 24px;
+  text-align: center;
+  font-size: 14px;
+  color: #A8A8A8;
+}
+
+.online .chat-list .cl-tabbar {
+  position: absolute;
+  left: 22px; right: 22px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  border-radius: 999px;
+  background: rgba(255,255,255,.96);
+  box-shadow: 0 10px 30px rgba(20,30,50,.16), 0 1px 0 rgba(0,0,0,.04);
+  backdrop-filter: saturate(160%) blur(8px);
+}
+.online .chat-list .cl-tb {
+  width: 54px; height: 44px;
+  border: 0; padding: 0;
+  background: none;
+  color: #A9A9A9 !important;
+  display: grid; place-items: center;
+}
+.online .chat-list .cl-tb svg { width: 24px; height: 24px; }
+.online .chat-list .cl-tb.on { color: #111 !important; }
+
+/* 空聊天页的轻提示 */
+.online .line-body .chat-empty {
+  margin: 26px auto 0;
+  max-width: 78%;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.7;
+  color: rgba(17,17,17,.42);
+}

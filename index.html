@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="134">
+<html lang="zh-CN" data-build="135">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
 <link rel="icon" href="icon-192.png?v=22">
-<link rel="stylesheet" href="style.css?v=79">
+<link rel="stylesheet" href="style.css?v=80">
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
@@ -389,6 +389,38 @@
   <!-- 线上模式：模仿 LINE 的聊天页（同一个他，只是换成手机聊天） -->
   <div class="online" id="online">
     <div class="line-wall" id="lineWall"></div>
+    <!-- 消息列表：点「线上」先到这里，选一个人再进聊天 -->
+    <div class="chat-list" id="chatList">
+      <div class="cl-top">
+        <div class="cl-title">消息</div>
+        <button class="cl-new" id="clNew" aria-label="新消息">
+          <svg viewBox="0 0 24 24"><path d="M4.5 19.5l1-3.6L16.8 4.6a1.7 1.7 0 0 1 2.4 0l.9.9a1.7 1.7 0 0 1 0 2.4L8.1 18.5l-3.6 1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14.8 6.4l2.9 2.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="cl-search">
+        <svg class="cl-mag" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.8 15.8L20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <input type="text" id="clSearch" placeholder="搜索聊天内容或联系人" autocomplete="off">
+      </div>
+      <div class="cl-tabs">
+        <button class="cl-tab on" data-tab="in">收件箱</button>
+        <button class="cl-tab" data-tab="stranger">陌生消息</button>
+      </div>
+      <div class="cl-scroll" id="clScroll"></div>
+      <div class="cl-tabbar">
+        <button class="cl-tb" id="clHome" aria-label="首页">
+          <svg viewBox="0 0 24 24"><path d="M4 11.2L12 4.5l8 6.7V19a1.5 1.5 0 0 1-1.5 1.5H15v-5h-6v5H5.5A1.5 1.5 0 0 1 4 19z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="cl-tb on" id="clMail" aria-label="消息">
+          <svg viewBox="0 0 24 24"><path d="M20.5 3.6L3.8 10.4c-.6.2-.6 1 0 1.2l6.2 2.2 2.2 6.2c.2.6 1 .6 1.2 0l6.8-16.7c.2-.5-.3-1-.7-.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="cl-tb" id="clFav" aria-label="收藏">
+          <svg viewBox="0 0 24 24"><path d="M12 20.2s-7.6-4.6-7.6-9.6A4.4 4.4 0 0 1 12 7.4a4.4 4.4 0 0 1 7.6 3.2c0 5-7.6 9.6-7.6 9.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="cl-tb" id="clMe" aria-label="我的">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8.4" r="3.7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.8 20.2c.6-3.4 3.6-5.4 7.2-5.4s6.6 2 7.2 5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
     <div class="line-head">
       <div class="line-back" id="lineBack">‹</div>
       <div class="line-ava" id="lineAva"></div>
@@ -483,9 +515,9 @@
     </div>
   </div>
 
-<script src="pure-data.js?v=50"></script>
-<script src="engine.js?v=86"></script>
-<script src="app.js?v=108"></script>
+<script src="pure-data.js?v=51"></script>
+<script src="engine.js?v=87"></script>
+<script src="app.js?v=109"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>

@@ -11,7 +11,15 @@ const PERSONA_FILES = {
   story: '剧情总纲.md',
   user: '我的档案.md',
   assets: '素材清单.md',
+  kagami: '鏡太郎线上人设.md',
 };
+
+/* 线上现在是两个联系人：帳（online）和 平井鏡太郎（online2）。
+   线下只有一条线，聊天记录也分开存，互不污染。 */
+function normChannel(v) {
+  return v === 'online' ? 'online' : (v === 'online2' ? 'online2' : 'offline');
+}
+function isOnlineChannel(ch) { return normChannel(ch) !== 'offline'; }
 
 const DEFAULT_CONFIG = {
   api: { base_url: '', key: '', model: '', temperature: 0.85, max_tokens: 1200 },
@@ -55,6 +63,17 @@ const ONLINE_LOCK = `【线上模式 · 你不是面对面（最高优先）】
 
 const ONLINE_TAIL = `【线上 · 回复前最后检查】这是手机消息，不是当面说话：只发消息文本，不写动作、旁白、心声，不假定她就在你眼前；短句、最多 5 条，写完停手等她回。`;
 const OFFLINE_TAIL = `【线下 · 回复前最后检查】现在是面对面，手机收着：不写收到消息、手机震动、低头看屏幕，也不要把手机上的聊天当成正在发生的事；台词照旧是「旁白＋对话」，不是一行一条的聊天短句。他这一轮说过要去哪里（例如去学校），就按那个行程走，不要过两句话又推门回来，除非她明确叫他回来。`;
+
+/* 鏡太郎专属的线上说明：这一条线不是帳那张脸，语气、称呼、知道的边界都不一样。 */
+const KAGAMI_ONLINE_LOCK = `【线上模式 · 你是平井鏡太郎（最高优先，压过人设里所有“当面”的写法）】
+这一条线是実雪和你私下的手机聊天。对面是九重実雪本人，不是帳——不要扮演帳，也不要替他说话。
+1. 只能写你发出去的消息：日文在前，紧跟（中文意思），一条一行，短句、客气，像真的在按手机。一次最多 5 条。
+2. 绝对不写动作、神态、心理、旁白，不写全角括号里的心声，不写「」把话包起来，不写 @@STATE / @@MEMO 等控制行。
+3. 她不在你身边：你看不到她、碰不到她。想关心就用文字问，不要写“抬头看你”“把书合上”“递给你”。
+4. 消息有延迟：她可能过很久才回、只回一个字。不要追问“怎么不回”，最多隔一会儿再补一句「……忙的话，晚点再说」。
+5. 你知道的事有限：帳和她之间的私事（童年、店里、同居、帳身上的伤）你并不知道；她提起就照实说「他没跟我说过这些」，绝不装早就知道，也不编第三版。
+6. 自称「僕」，绝不用「俺」；叫帳「雅乐代」或「帐」，不要叫得亲热。
+7. 你不报场景、不换背景、不点表情：线上只有消息。`;
 
 const CAST_RULE = `【在场人物硬规则（优先于配角的出场限制）】
 1. 实雪在消息或括号里点名说谁在场（例如“镜太郎怎么在这”“香穗留来了”），那个人就必须真的出现、由他说话：不能换成别的角色，也不能只让无名路人顶替。她已经把人带到场，所谓“出场地点限制”就不再适用，也不要把这当成“凭空冒出来”。
@@ -437,6 +456,7 @@ function importPayload(data) {
     writeRaw(HIST_KEY, {
       offline: Array.isArray(data.history.offline) ? data.history.offline : [],
       online: Array.isArray(data.history.online) ? data.history.online : [],
+      online2: Array.isArray(data.history.online2) ? data.history.online2 : [],
     });
   }
   if (data.summary && typeof data.summary === 'object') writeRaw(SUMMARY_KEY, data.summary);
@@ -448,13 +468,18 @@ function importPayload(data) {
 
 /* ---------------- 历史 ---------------- */
 function loadHistory() {
-  const h = readRaw(HIST_KEY, { offline: [], online: [] });
-  if (!h || typeof h !== 'object') return { offline: [], online: [] };
-  return { offline: Array.isArray(h.offline) ? h.offline : [], online: Array.isArray(h.online) ? h.online : [] };
+  const empty = { offline: [], online: [], online2: [] };
+  const h = readRaw(HIST_KEY, empty);
+  if (!h || typeof h !== 'object') return empty;
+  return {
+    offline: Array.isArray(h.offline) ? h.offline : [],
+    online: Array.isArray(h.online) ? h.online : [],
+    online2: Array.isArray(h.online2) ? h.online2 : [],
+  };
 }
 function appendChat(role, text, extra, channel) {
   const h = loadHistory();
-  const ch = channel === 'online' ? 'online' : 'offline';
+  const ch = normChannel(channel);
   const line = Object.assign({ t: stamp(true), role, text }, extra || {});
   h[ch].push(line);
   if (h[ch].length > 600) h[ch] = h[ch].slice(-600);
@@ -470,7 +495,7 @@ function appendChat(role, text, extra, channel) {
 }
 function historyForApi(channel) {
   const h = loadHistory();
-  const list = h[channel === 'online' ? 'online' : 'offline'];
+  const list = h[normChannel(channel)];
   return list.map((x) => ({ role: x.role, content: x.text, t: x.t, pov: x.pov || 'user', img: x.img || null }));
 }
 function cleanAssistantForPrompt(text) {
@@ -514,7 +539,7 @@ function dreamEnterText(s) {
 
 function historyLines(since, channel, stage = 'A', skipDream = false) {
   const h = loadHistory();
-  const raw = h[channel === 'online' ? 'online' : 'offline'];
+  const raw = h[normChannel(channel)];
   const lines = [];
   raw.forEach((obj, i) => {
     if (i < (since || 0)) return;
@@ -537,7 +562,7 @@ function historyLines(since, channel, stage = 'A', skipDream = false) {
    让整理员能把「梦里」和「真发生过」分成两类记忆，而不是整段丢掉或混在一起。 */
 function historyLinesForSummary(since, channel, stage = 'A') {
   const h = loadHistory();
-  const raw = h[channel === 'online' ? 'online' : 'offline'];
+  const raw = h[normChannel(channel)];
   const lines = [];
   raw.forEach((obj, i) => {
     if (i < (since || 0)) return;
@@ -561,7 +586,7 @@ function recentHistory(turns, channel, stage = 'A') {
   const n = Math.max(2, Number(turns) || 12);
   return lines.slice(-n);
 }
-function clearHistory() { writeRaw(HIST_KEY, { offline: [], online: [] }); }
+function clearHistory() { writeRaw(HIST_KEY, { offline: [], online: [], online2: [] }); }
 
 /* ---------------- 拍一拍 / 场景 ---------------- */
 function addTouch(kind) {
@@ -770,6 +795,8 @@ function speechOnly(t, role) {
   return s.replace(/[\s\u3000]+/g, ' ').trim();
 }
 function crossChannelText(channel) {
+  // 鏡太郎那条线跟帳的语气、记忆都不同：不把帳这边说过的话灌给他，否则他会“知道”自己不该知道的事。
+  if (normChannel(channel) === 'online2') return '';
   const other = channel === 'online' ? 'offline' : 'online';
   const h = loadHistory();
   const arr = (h[other] || []).filter((x) => x && x.text && (x.role === 'user' || x.role === 'assistant'));
@@ -795,7 +822,33 @@ function crossChannelText(channel) {
     '\n这些是你们之前在手机上聊的。她可能当面问你「你在消息里不是说过……」，你要能复述自己说过的话，别装不记得。' +
     '但现在是面对面：不要写手机震动、又收到消息、低头看屏幕，手机不在手上；也不要照搬当时一句一条的聊天格式。';
 }
+/* 她的资料只给「他知道的那一层」：不塞整份档案，否则童年、店里的私事会被他随口背出来。 */
+const KAGAMI_KNOWS_SHE = `【她 · 你只知道这些】
+- 九重 実雪，和你年纪相仿（十八九岁）。九重家从前是能和雅楽代家结亲的人家，后来父亲的公司倒了，父母都没了，家被扣着还债。
+- 她现在在咖啡屋『待宵亭』当女招待挣钱——这是雅楽代带你过去时你亲眼见到的。店里她用什么花名，你没叫过。
+- 她和雅楽代有过婚约，后来法律上取消了。她如今住在自己的地方，靠那份工活着。
+- 性格：温和、要强、有点迟钝；被夸会脸红；对客人用敬语，对熟的人不用。
+- 你不知道、也不该知道的：她和雅楽代八岁那年的经过、店里那些私密的场面、他们现在住成什么样、雅楽代身上的伤。她讲，你就听着，别装早就知道。`;
+/* 鏡太郎那条线要单独拼：不能带帳的人设、时间线关系规则、剧情总纲（里面有帳的日记和没发生的事），
+   只给他知道的部分 + 他自己那份线上人设。 */
+function kagamiSystemBlocks(cfg) {
+  const tl = (String((cfg && cfg.timeline) || 'A').toUpperCase().slice(0, 1)) || 'A';
+  const stage = tl === 'C'
+    ? '【关系阶段】実雪已经住进雅楽代家、辞掉了待宵亭的工作。你和帳、和她都和解了，被叫「镜太郎」时还是会不习惯。'
+    : '【关系阶段】実雪还在待宵亭打工，帳每天往店里跑。你已经和他们和解：帳叫我「镜太郎」，我叫他「帐」；她叫我「镜太郎君」，我叫她「実雪小姐」。';
+  return [
+    LANGUAGE_LOCK,
+    KAGAMI_ONLINE_LOCK,
+    readPersona('kagami'),
+    '【她是谁 · 已知资料（对你只到“知道大概”这一层，不要背出来）】\n' + KAGAMI_KNOWS_SHE,
+    '【当前时间】' + nowText() + '（用户本地时间）\n' +
+      '【当前情况】你们不在同一个地方。她在她那边看手机，你在森下老师家或自己房里；你看不见她的房间，也听不见她说话。',
+    stage,
+    '【格式 · 回复前最后确认】每条「日语原文，（中文意思）」；一行一条，最多 5 条；不写动作、旁白、心声，不写控制行；写完就停，等她回。',
+  ].filter((b) => b && String(b).trim());
+}
 function buildSystemBlocks(cfg, channel, pov) {
+  if (normChannel(channel) === 'online2') return kagamiSystemBlocks(cfg);
   const st = loadState();
   const bg = bgLabel(st.background);
   const userBg = bgItem(st.bg_user) ? st.bg_user : st.background;
@@ -936,7 +989,7 @@ function buildMessages(cfg, userText, extraSystem, channel, pov, images) {
   });
   msgs.splice(msgs.length - 1, 0, { role: 'system', content: LANGUAGE_LOCK_TAIL });
   msgs.splice(msgs.length - 1, 0, { role: 'system', content: TURN_LOCK_TAIL });
-  if (channel === 'online') msgs.splice(msgs.length - 1, 0, { role: 'system', content: ONLINE_TAIL });
+  if (isOnlineChannel(channel)) msgs.splice(msgs.length - 1, 0, { role: 'system', content: ONLINE_TAIL });
   else msgs.splice(msgs.length - 1, 0, { role: 'system', content: OFFLINE_TAIL });
   return msgs;
 }
@@ -1582,7 +1635,7 @@ async function chat(body) {
   }
   if (!text) return { ok: false, error: '空消息' };
   const extraSystem = String(body.extra_system || '').trim();
-  const channel = body.channel === 'online' ? 'online' : 'offline';
+  const channel = normChannel(body.channel);
   const pov = body.pov === 'char' ? 'char' : 'user';
 
   /* 梦境：整段对话的进出都靠她自己说。
@@ -1591,7 +1644,7 @@ async function chat(body) {
   let dreamChanged = '';
   let flashChanged = '';
   let flashChild = false;
-  if (!attachNote && pov === 'user') {
+  if (!attachNote && pov === 'user' && channel !== 'online2') {
     const want = dreamWanted(text);
     const st0 = loadState();
     const inDream = !!st0.dream;
@@ -1691,13 +1744,13 @@ async function chat(body) {
   }
   const parsed = splitReply(raw);
   let reply = parsed.reply;
-  if (channel === 'online') reply = onlineFilter(reply);
+  if (isOnlineChannel(channel)) reply = onlineFilter(reply);
   else reply = povFilter(reply, pov);
   if (!reply) reply = '他没有开口，只是看着我。';
-  if (loadState().dream) reply = dreamFilter(reply);
+  if (channel === 'offline' && loadState().dream) reply = dreamFilter(reply);
   // 人物错位纠错：不在本家却冒出「雅楽代 香穗留／暁」说话，改回鏡太郎
-  if (channel !== 'online') reply = fixGuestNames(reply, loadState(), text);
-  if (channel !== 'online') reply = ghostParentFilter(reply, loadState(), text);
+  if (channel === 'offline') reply = fixGuestNames(reply, loadState(), text);
+  if (channel === 'offline') reply = ghostParentFilter(reply, loadState(), text);
   // 线上她叫他来、他答应了：写个待衔接标记，切回线下时人已经到场。
   if (channel === 'online') {
     const callJoin = /(过来|来一下|来帮|来找我|到我这|来我这|能来|快来|来接我|过来一下)/.test(String(text));
@@ -1705,9 +1758,9 @@ async function chat(body) {
     const heAgrees = /(马上|这就|现在就|我去|过去|向か|行く|待ってて|这就来|马上到|我来)/.test(String(reply));
     if (callJoin && heAgrees && !callOff) setJoin({ t: nowText(), what: String(text).slice(0, 80) });
   }
-  if (channel !== 'online' && pov === 'user' && loadState().apart) reply = apartFilter(reply);
+  if (channel === 'offline' && pov === 'user' && loadState().apart) reply = apartFilter(reply);
   const rejoinIntent = /(去找|去见|去你家|去他|到他那儿|到他那里|叫他|让他来|来找|见面|见一面|约好|等我|去店|到店|去学校|去本家)/.test(String(text));
-  if (channel !== 'online' && pov === 'user' && wasApartBefore && !rejoinIntent
+  if (channel === 'offline' && pov === 'user' && wasApartBefore && !rejoinIntent
       && !/apart\s*[=:：]\s*(false|0|together)/i.test(String(raw))) {
     reply = apartReturnFilter(reply);
   }
@@ -1716,7 +1769,9 @@ async function chat(body) {
     addMemory(parsed.userNotes.map((n) => ({ kind: 'user', text: n.text, tag: n.tag || '', weight: 4 })));
   }
   const applied = sanitizeStatePatch(parsed.statePatch);
-  if (Object.keys(FS.manifest.guests || {}).length) {
+  // 鏡太郎那条线不在任何场景里：不许他改动线下画面、立绘、分开状态
+  if (channel === 'online2') Object.keys(applied).forEach((k) => delete applied[k]);
+  if (channel === 'offline' && Object.keys(FS.manifest.guests || {}).length) {
     const spoke = replySpeaksGuest(reply);
     const before = loadState();
     /* 旁白里平井在做动作、或台词自称“僕”：即使没有「名字：」台词行，在场的也是镜太郎。
@@ -1755,15 +1810,15 @@ async function chat(body) {
     if (loadState().apart) saveState({ apart: false });
   }
   // 双保险：带着赶来约定切回线下，apart 必须是 false，哪怕模型这轮没写状态。
-  if (channel !== 'online' && pendingJoin()) {
+  if (channel === 'offline' && pendingJoin()) {
     if (loadState().apart) saveState({ apart: false });
     applied.apart = false;
   }
-  if (Object.keys(applied).length) saveState(applied);
+  if (channel === 'offline' && Object.keys(applied).length) saveState(applied);
   // 记忆只由每 30 轮的自动总结写入；忽略模型偶尔漏出的 @@MEMO，避免又变成一句话一条。
   // addMemory(parsed.memos);
-  const inDream = !!loadState().dream;
-  const inFlash = !inDream && !!loadState().flashback;
+  const inDream = channel !== 'online2' && !!loadState().dream;
+  const inFlash = channel !== 'online2' && !inDream && !!loadState().flashback;
   const flashMark = inFlash ? { flash: true } : {};
   appendChat('user', histText,
     Object.assign(
@@ -1773,8 +1828,8 @@ async function chat(body) {
     ), channel);
   appendChat('assistant', reply,
     Object.assign({ pov }, inDream ? { dream: true } : (inFlash ? { flash: true } : {}), Object.keys(applied).length ? { state: applied } : null), channel);
-  if (channel !== 'online') { clearTouches(); clearScene(); clearJoin(); }
-  tickSummary(cfg, channel);
+  if (channel === 'offline') { clearTouches(); clearScene(); clearJoin(); }
+  if (channel !== 'online2') tickSummary(cfg, channel);
   return { ok: true, reply, state: applied, memo: parsed.memos.length, dream: loadState().dream, dream_timeline: loadState().dream_timeline || '', dream_form: loadState().dream_form || '', dream_changed: dreamChanged,
     flashback: !!loadState().flashback, flash_changed: flashChanged, flash_child: flashChild, model: (cfg.api || {}).model || '' };
 }
@@ -1952,7 +2007,7 @@ async function request(url, opt) {
     }
     if (path === '/api/memory/clear') {
       clearMemory();
-      writeRaw(HIST_KEY, { offline: [], online: [] });
+      writeRaw(HIST_KEY, { offline: [], online: [], online2: [] });
       writeRaw(SUMMARY_KEY, { n: 0, t: stamp(false) });
       return { ok: true, memory: [] };
     }
@@ -1963,7 +2018,7 @@ async function request(url, opt) {
       } catch (e) { return { ok: false, error: e.message || String(e) }; }
     }
     if (path === '/api/history/edit') {
-      const ch = body.channel === 'online' ? 'online' : 'offline';
+      const ch = normChannel(body.channel);
       const idx = Number(body.index);
       const text = String(body.text == null ? '' : body.text).trim();
       const h = loadHistory();
@@ -1977,7 +2032,7 @@ async function request(url, opt) {
       return { ok: true, history: historyForApi(ch) };
     }
     if (path === '/api/history/delete') {
-      const ch = body.channel === 'online' ? 'online' : 'offline';
+      const ch = normChannel(body.channel);
       const idx = Number(body.index);
       const cnt = Math.max(1, Number(body.count) || 1);
       const h = loadHistory();
@@ -2011,7 +2066,7 @@ async function request(url, opt) {
       return { ok: true, removed: n, history: historyForApi(ch) };
     }
     if (path === '/api/history/clear') {
-      const ch = u.searchParams.get('channel') === 'online' ? 'online' : 'offline';
+      const ch = normChannel(u.searchParams.get('channel'));
       const h = loadHistory();
       h[ch] = [];
       writeRaw(HIST_KEY, h);
