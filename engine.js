@@ -158,6 +158,7 @@ const MEM_KEY = 'tobari_pure_memory_v1';
 const HIST_KEY = 'tobari_pure_history_v1';
 const TOUCH_KEY = 'tobari_pure_touches_v1';
 const SCENE_KEY = 'tobari_pure_scene_v1';
+const JOIN_KEY = 'tobari_pure_join_v1';
 const THREAT_KEY = 'tobari_pure_threat_v1';
 const SUMMARY_KEY = 'tobari_pure_summary_v1';
 
@@ -570,6 +571,10 @@ function addSceneEvent(bgId, label) {
 }
 function pendingScene() { const d = readRaw(SCENE_KEY, {}); return d && d.bg ? d : {}; }
 function clearScene() { writeRaw(SCENE_KEY, {}); }
+/* 线上她叫他来、他答应了：切回线下时人已经到场。首轮面对面结束后清掉。 */
+function pendingJoin() { const d = readRaw(JOIN_KEY, null); return d || null; }
+function setJoin(v) { writeRaw(JOIN_KEY, v || null); }
+function clearJoin() { writeRaw(JOIN_KEY, null); }
 
 /* ---------------- 提示词 ---------------- */
 function timelineText(cfg) {
@@ -762,24 +767,25 @@ function crossChannelText(channel) {
   const arr = (h[other] || []).filter((x) => x && x.text && (x.role === 'user' || x.role === 'assistant'));
   if (!arr.length) return '';
   const picked = [];
-  for (const x of arr.slice(-6)) {
-    // 线下只带她说过的内容：他自己那几条聊天短句没必要复述，还容易被照搬成一行一条。
-    if (channel !== 'online' && x.role !== 'user') continue;
+  // 带另一条线最近 10 条里的 6 条、每条 120 字：她可能直接引用具体内容，
+  // 只给 3 条 60 字的摘要会接不上。两个方向都带双方的话——
+  // 她当面问「你在消息里不是说过……」时，他得记得自己说过什么。
+  for (const x of arr.slice(-10)) {
     let t = speechOnly(x.text, x.role).replace(/[「」『』]/g, '');
     if (!t) continue;
-    if (t.length > 60) t = t.slice(0, 60) + '…';
+    if (t.length > 120) t = t.slice(0, 120) + '…';
     picked.push((x.role === 'user' ? '- 她说：「' : '- 你回：「') + t + '」');
-    if (picked.length >= 3) break;
+    if (picked.length >= 6) break;
   }
   if (!picked.length) return '';
   if (channel === 'online') {
-    return '【更早见面时说过的话（已经结束 · 只是回忆）】\n' + picked.join('\n') +
-      '\n这件事已经过去了，你们现在各自在别处发消息。想提就一句带过（「さっき会ったとき言ってたよな」），' +
-      '不要重演当时的场面，不要写动作，也不要假装你现在看得到她。';
+    return '【线下见面时发生的事 · 真实发生过，现在可以接着聊】\n' + picked.join('\n') +
+      '\n这些是你们之前面对面时说过的。她可能在消息里直接接着当时的话题、或引用你当面说过的话，你要能接上具体内容，别装不记得。' +
+      '但现在是手机聊天：不要写动作、表情、递东西，她看不到；也不要重演当时的场面。';
   }
-  return '【更早的手机聊天（已经结束 · 只是背景）】\n' + picked.join('\n') +
-    '\n那段聊天已经结束了，你们现在是面对面，手机不在手上。不要写成“又收到一条消息／手机震动／低头看屏幕”，' +
-    '也不要把这些当成刚刚还在进行；要提只用一句带过（「さっきメッセージで言ってたよな」），不要照搬当时的短句格式。';
+  return '【手机上聊过的内容 · 真实发生过，现在可以接着聊】\n' + picked.join('\n') +
+    '\n这些是你们之前在手机上聊的。她可能当面问你「你在消息里不是说过……」，你要能复述自己说过的话，别装不记得。' +
+    '但现在是面对面：不要写手机震动、又收到消息、低头看屏幕，手机不在手上；也不要照搬当时一句一条的聊天格式。';
 }
 function buildSystemBlocks(cfg, channel, pov) {
   const st = loadState();
@@ -837,6 +843,14 @@ function buildSystemBlocks(cfg, channel, pov) {
     : (st.flashback ? FLASH_RULE + (st.flashback_timeline === 'E' ? '\n' + FLASH_CHILD_RULE : '') : ''));
   if (channel !== 'online') blocks.push(GUEST_INVITE_RULE);
   if (channel === 'online') blocks.push((FS.rules && FS.rules.online) || '');  if (channel !== 'online') {
+    const join = pendingJoin();
+    if (join) {
+      blocks.push('【她刚切回面对面 · 你是应消息赶来的】\n' +
+        '她刚才在手机上叫你过来（她说：「' + String(join.what || '') + '」），你答应了，现在已经赶到她身边。\n' +
+        '- 你们现在在同一个地方，不要说自己还在手机那头，也不要问她“你在哪”。\n' +
+        '- 开头可以自然呼应一句，例如「收到消息就来了，怎么了？」，然后接她的话。\n' +
+        '- 不要提“切换、模式、按钮”这些词。');
+    }
     const sc = pendingScene();
     if (sc && sc.bg) {
       if (sc.preview) {
@@ -1636,6 +1650,13 @@ async function chat(body) {
   // 人物错位纠错：不在本家却冒出「雅楽代 香穗留／暁」说话，改回鏡太郎
   if (channel !== 'online') reply = fixGuestNames(reply, loadState(), text);
   if (channel !== 'online') reply = ghostParentFilter(reply, loadState(), text);
+  // 线上她叫他来、他答应了：写个待衔接标记，切回线下时人已经到场。
+  if (channel === 'online') {
+    const callJoin = /(过来|来一下|来帮|来找我|到我这|来我这|能来|快来|来接我|过来一下)/.test(String(text));
+    const callOff = /(别过来|不要来|不用来|不许来|别来|去不了|不能去|行けない|無理)/.test(String(text) + String(reply));
+    const heAgrees = /(马上|这就|现在就|我去|过去|向か|行く|待ってて|这就来|马上到|我来)/.test(String(reply));
+    if (callJoin && heAgrees && !callOff) setJoin({ t: nowText(), what: String(text).slice(0, 80) });
+  }
   if (channel !== 'online' && pov === 'user' && loadState().apart) reply = apartFilter(reply);
   const rejoinIntent = /(去找|去见|去你家|去他|到他那儿|到他那里|叫他|让他来|来找|见面|见一面|约好|等我|去店|到店|去学校|去本家)/.test(String(text));
   if (channel !== 'online' && pov === 'user' && wasApartBefore && !rejoinIntent
@@ -1684,6 +1705,11 @@ async function chat(body) {
     if (applied.apart === true) applied.apart = false;
     if (loadState().apart) saveState({ apart: false });
   }
+  // 双保险：带着赶来约定切回线下，apart 必须是 false，哪怕模型这轮没写状态。
+  if (channel !== 'online' && pendingJoin()) {
+    if (loadState().apart) saveState({ apart: false });
+    applied.apart = false;
+  }
   if (Object.keys(applied).length) saveState(applied);
   // 记忆只由每 30 轮的自动总结写入；忽略模型偶尔漏出的 @@MEMO，避免又变成一句话一条。
   // addMemory(parsed.memos);
@@ -1695,7 +1721,7 @@ async function chat(body) {
       : Object.assign(inDream ? { pov, dream: true } : { pov }, inDream ? {} : flashMark), channel);
   appendChat('assistant', reply,
     Object.assign({ pov }, inDream ? { dream: true } : (inFlash ? { flash: true } : {}), Object.keys(applied).length ? { state: applied } : null), channel);
-  if (channel !== 'online') { clearTouches(); clearScene(); }
+  if (channel !== 'online') { clearTouches(); clearScene(); clearJoin(); }
   tickSummary(cfg, channel);
   return { ok: true, reply, state: applied, memo: parsed.memos.length, dream: loadState().dream, dream_timeline: loadState().dream_timeline || '', dream_form: loadState().dream_form || '', dream_changed: dreamChanged,
     flashback: !!loadState().flashback, flash_changed: flashChanged, flash_child: flashChild, model: (cfg.api || {}).model || '' };

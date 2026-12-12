@@ -1713,6 +1713,14 @@ function setMode(m) {
     loadChannel('online');
     setTimeout(() => $('#lineInput').focus(), 60);
   } else {
+    // 她在消息里叫他来、他答应过：切回面对面时人已到场，立刻解除分开状态。
+    let join = null;
+    try { join = JSON.parse(localStorage.getItem('tobari_pure_join_v1') || 'null'); } catch (e) { join = null; }
+    if (join) {
+      S.state = Object.assign({}, S.state, { apart: false });
+      applyState({ apart: false });
+      pushState({ apart: false });
+    }
     loadChannel('offline');
     inputEl.focus();
   }
