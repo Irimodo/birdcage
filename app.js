@@ -1192,7 +1192,7 @@ function enqueue() {
   const shown = text || (imgNotes.length ? '' : '（发来一个文件）');
   if (S.mode === 'online') {
     if (shown) addBubble('me', shown);
-    imgNotes.forEach((n) => addBubble('me', '', null, null, n.data));
+    imgNotes.forEach((n) => addBubble('me', '', null, null, n.thum || n.data));
   }
   else if (pov === 'char') {
     setSpeaker('');
@@ -1516,6 +1516,13 @@ async function handlePickedFile(f) {
     body: JSON.stringify({ name: f.name, data: b64, size: f.size }),
   });
   if (r.ok) {
+    // 另存一张压过的缩略图跟着历史走，重开页面时气泡里还能看到图（原图太大，存不进 localStorage）
+    try {
+      if (/^image\//.test(f.type || '')) {
+        r.note.thum = await readImageFile(f, 560, 0.72);
+        r.note.thumbName = f.name;
+      }
+    } catch (e) { /* 缩略图失败不影响发送 */ }
     S.attachNotes.push(r.note);
     const chip = $('#chip');
     chip.classList.add('on');
@@ -1810,7 +1817,7 @@ function addBubble(who, text, kind, meta, imageUrl) {
     b.textContent = text;
   }
   row.appendChild(b);
-  if (who === 'me') {
+  if (who === 'me' && !imageUrl) {
     row.addEventListener('click', () => {
       openEdit(String(b.textContent || ''), (next) => saveBubbleText(row, next));
     });
@@ -2123,8 +2130,14 @@ function renderOnlineHistory(hist) {
   typingRow = null;
   hist.forEach((m, i) => {
     if (m.role === 'user') {
+      const imgs = Array.isArray(m.img) ? m.img.filter(Boolean) : [];
+      // 有缩略图就把图放回气泡里，那行「（她发了一张图片：…）」的文字占位不再显示
+      imgs.forEach((u) => addBubble('me', '', '', { hi: i, kind: 'record' }, u));
       // 队列合并的多条消息用 \n 连在一起，这里拆回独立气泡（共享同一历史索引，编辑删除仍定位到同一条）
       String(m.content).split('\n').map((s) => s.trim()).filter(Boolean)
+        .filter((ln) => !(imgs.length && /^（她发了一张图片/.test(ln)))
+        // 早先发的图没留下来缩略图，别让那行括号占位当正文显示
+        .map((ln) => (/^（她发了一张图片/.test(ln) ? '📷 图片（这条旧记录没存下来）' : ln))
         .forEach((ln) => addBubble('me', ln, '', { hi: i, raw: String(m.content || ''), kind: 'record' }));
     } else {
       String(m.content).split('\n').map((s) => s.trim()).filter(Boolean)

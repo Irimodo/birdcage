@@ -458,12 +458,20 @@ function appendChat(role, text, extra, channel) {
   const line = Object.assign({ t: stamp(true), role, text }, extra || {});
   h[ch].push(line);
   if (h[ch].length > 600) h[ch] = h[ch].slice(-600);
+  // 图片缩略图很占地方，只留最近 30 张，更早的退回文字占位
+  let keep = 0;
+  for (let i = h[ch].length - 1; i >= 0; i--) {
+    if (h[ch][i].img) {
+      keep += 1;
+      if (keep > 30) delete h[ch][i].img;
+    }
+  }
   writeRaw(HIST_KEY, h);
 }
 function historyForApi(channel) {
   const h = loadHistory();
   const list = h[channel === 'online' ? 'online' : 'offline'];
-  return list.map((x) => ({ role: x.role, content: x.text, t: x.t, pov: x.pov || 'user' }));
+  return list.map((x) => ({ role: x.role, content: x.text, t: x.t, pov: x.pov || 'user', img: x.img || null }));
 }
 function cleanAssistantForPrompt(text) {
   let s = sanitizeModelOutput(text);
@@ -1566,6 +1574,7 @@ async function chat(body) {
   if (attachNote) text = (text + '\n' + attachNote).trim() || attachNote;
   if (!text && imageNotes.length) text = imageNotes.map((n) => '（她发了一张图片：' + n.name + '）').join('\n');
   const images = imageNotes.map((n) => n.data);
+  const thumbs = imageNotes.map((n) => n.thum).filter((x) => typeof x === 'string' && x);
   const isContinue = body.continue === true;
   if (isContinue) {
     // 续写：她没打字，让他把上一轮的反应/动作自然往下接；明确不许替她写台词。
@@ -1757,8 +1766,11 @@ async function chat(body) {
   const inFlash = !inDream && !!loadState().flashback;
   const flashMark = inFlash ? { flash: true } : {};
   appendChat('user', histText,
-    dreamChanged === 'enter' ? { pov, dream: true, dreamEnter: true }
-      : Object.assign(inDream ? { pov, dream: true } : { pov }, inDream ? {} : flashMark), channel);
+    Object.assign(
+      dreamChanged === 'enter' ? { pov, dream: true, dreamEnter: true }
+        : Object.assign(inDream ? { pov, dream: true } : { pov }, inDream ? {} : flashMark),
+      thumbs.length ? { img: thumbs } : null,
+    ), channel);
   appendChat('assistant', reply,
     Object.assign({ pov }, inDream ? { dream: true } : (inFlash ? { flash: true } : {}), Object.keys(applied).length ? { state: applied } : null), channel);
   if (channel !== 'online') { clearTouches(); clearScene(); clearJoin(); }
