@@ -1634,10 +1634,17 @@ async function chat(body) {
   const applied = sanitizeStatePatch(parsed.statePatch);
   if (Object.keys(FS.manifest.guests || {}).length) {
     const spoke = replySpeaksGuest(reply);
+    const before = loadState();
+    /* 旁白里平井在做动作、或台词自称“僕”：即使没有「名字：」台词行，在场的也是镜太郎。
+       之前只认台词行，模型写“平井拿起玻璃杯抿了口水”这种旁白时，guest 就卡在错位的 mother。 */
+    const kagamiAction = /(平井|鏡太郎|镜太郎)[\s\S]{0,24}(拿起|抿|皱|抱怨|坐下|站|脸红|低头|笑|看|抬|伸手|开口|拉起|揽|递|转头|坐)/.test(String(reply))
+      || /僕[はま]/.test(String(reply));
     if (spoke) applied.guest = spoke;
+    else if (kagamiAction && (before.guest === 'mother' || before.guest === 'father' || !before.guest)) {
+      applied.guest = 'kagami';
+    }
     else if (!('guest' in applied)) {
       // 这轮没开口：只要不是换了地点，就让他继续站在旁边，别让立绘一闪一闪。
-      const before = loadState();
       if (applied.background && applied.background !== before.background) applied.guest = '';
     }
   }

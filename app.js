@@ -972,7 +972,17 @@ async function playLines(lines, speaker, gap) {
 async function playReply(reply) {
   // 实时播放也必须先过显示层纠错：之前这里直接 parseLine 原始回复，
   // 模型把「香穗留」名字挂在镜太郎的台词上，就会真的拉出妈妈的立绘。
-  const items = fixGuestDisplay(reply).replace(/\r/g, '').split('\n').map((s) => s.trim()).filter(Boolean).map(parseLine);
+  const fixedAll = fixGuestDisplay(reply);
+  const items = fixedAll.replace(/\r/g, '').split('\n').map((s) => s.trim()).filter(Boolean).map(parseLine);
+  /* 旁白动作兜底：这一轮没有「名字：」台词行，但旁白写着平井在做动作、
+     或有人自称“僕”，就把错位的妈妈/爸爸立绘换成镜太郎。 */
+  const kagamiAction = /(平井|鏡太郎|镜太郎)[\s\S]{0,24}(拿起|抿|皱|抱怨|坐下|站|脸红|低头|笑|看|抬|伸手|开口|拉起|揽|递|转头|坐)/.test(String(fixedAll))
+    || /僕[はま]/.test(String(fixedAll));
+  if (kagamiAction && (S.state.guest === 'mother' || S.state.guest === 'father' || !S.state.guest)) {
+    S.state.guest = 'kagami';
+    S.guestFace = 'calm';
+    setGuest('kagami', 'calm');
+  }
   const manual = manualMode();
   S.histPageQueue = null;
   for (let i = 0; i < items.length; i++) {
