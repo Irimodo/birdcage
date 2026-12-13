@@ -88,7 +88,7 @@ function fitStage() {
      那 62 任何网页内容都画不进去（WebKit bug 323403 / 313800，数值一模一样）。
      既然系统已经白给了这段空白，我们就不必再按 safe-area 让一次，否则输入栏上方
      会堆出「34 + 62」一大条白。这里只把「线上层」用的 --safe-bottom 归零。 */
-  const sysBottomBar = standalone && gap >= 40;
+  const sysBottomBar = standalone && iosLike && gap >= 40 && gap <= 90;
   const safeBottomOnline = sysBottomBar ? 0 : safeBottom;
   // 舞台整体是 scale(s) 的，安全区要换成舞台内坐标，否则会被一起缩小
   stage.style.setProperty('--safe-top-local', (safeTop / s).toFixed(1) + 'px');
