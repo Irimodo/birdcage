@@ -2291,10 +2291,11 @@ function closeDelSheet() {
 async function deleteOneBubble(row) {
   if (S.busy) { toast('等这一轮回复完再删'); return; }
   const hi = Number(row.dataset.hi);
-  const kind = row.dataset.kind || 'line';
   const raw = String(row.dataset.raw || '');
   if (!Number.isInteger(hi) || hi < 0) { toast('这条找不到出处，删不掉'); return; }
-  const payload = kind === 'record'
+  // 只有图片气泡删整条记录；文字气泡只删这一句，别把同一次回复的其它几条也带走
+  const isImg = !!row.querySelector('.bubble.has-img, img.bubble-img');
+  const payload = isImg
     ? { channel: curChannel(), index: hi, count: 1 }
     : { channel: curChannel(), index: hi, line: 0, text: raw };
   try {
@@ -2315,12 +2316,14 @@ async function deleteOneBubble(row) {
 }
 
 /* ── 多选删除 ────────────────────────────────────────── */
+/* 选中的是「气泡」不是「整次回复」：同一条回复被拆成好几个气泡时，
+   勾哪一条就只删哪一条，别把整段一起带走。 */
 function msPaint() {
   const body = $('#lineBody');
   if (!body || !S.msSel) return;
   body.querySelectorAll('.brow').forEach((row) => {
-    if (!row.dataset.hi || row.classList.contains('sys')) { row.classList.remove('picked'); return; }
-    row.classList.toggle('picked', S.msSel.has(Number(row.dataset.hi)));
+    if (row.dataset.sel === undefined || row.classList.contains('sys')) { row.classList.remove('picked'); return; }
+    row.classList.toggle('picked', S.msSel.has(row.dataset.sel));
   });
   const n = S.msSel.size;
   const c = $('#msCount');
@@ -2329,23 +2332,26 @@ function msPaint() {
   if (d) d.disabled = n === 0;
 }
 
-function msEnter(seedHi) {
+function msEnter(seedRow) {
   const body = $('#lineBody');
   if (!body) return;
   closeDelSheet();
   try { inputEl.blur(); } catch (_) {}
   S.msSel = new Set();
-  if (Number.isInteger(seedHi) && seedHi >= 0) S.msSel.add(seedHi);
   body.classList.add('ms-on');
   const layer = $('#online');
   if (layer) layer.classList.add('ms-mode');
+  let n = 0;
   body.querySelectorAll('.brow').forEach((row) => {
     if (!row.dataset.hi || row.classList.contains('sys')) return;
+    const id = 's' + (n++);
+    row.dataset.sel = id;
     if (!row.querySelector('.ms-check')) {
       const c = document.createElement('span');
       c.className = 'ms-check';
       row.appendChild(c);
     }
+    if (seedRow && row === seedRow) S.msSel.add(id);
   });
   const bar = $('#msBar');
   if (bar) bar.classList.add('on');
@@ -2360,6 +2366,7 @@ function msExit() {
     body.classList.remove('ms-on');
     body.querySelectorAll('.ms-check').forEach((n) => n.remove());
     body.querySelectorAll('.brow.picked').forEach((n) => n.classList.remove('picked'));
+    body.querySelectorAll('[data-sel]').forEach((n) => { delete n.dataset.sel; });
   }
   const layer = $('#online');
   if (layer) layer.classList.remove('ms-mode');
@@ -2372,18 +2379,35 @@ async function msDelete() {
   if (!S.msSel || !S.msSel.size) return;
   if (S.busy) { toast('等这一轮回复完再删'); return; }
   const ch = curChannel();
-  const idx = [...S.msSel].filter((n) => Number.isInteger(n)).sort((a, b) => b - a);
-  const want = idx.length;
+  const rows = [...document.querySelectorAll('#lineBody .brow.picked')];
+  const want = rows.length;
+  /* 每条变成一次独立删除：图片气泡删整条记录，文字气泡只删这一句。
+     倒序处理，索引往前移就不会串到别的记录上。 */
+  const jobs = rows.map((row) => ({
+    hi: Number(row.dataset.hi),
+    raw: String(row.dataset.raw || ''),
+    img: !!row.querySelector('.bubble.has-img, img.bubble-img'),
+  })).filter((j) => Number.isInteger(j.hi) && j.hi >= 0)
+    .sort((a, b) => b.hi - a.hi);
   msExit();
   let removed = 0;
+  const done = new Set();
   try {
-    for (const i of idx) {
+    for (const j of jobs) {
+      if (done.has(j.hi)) continue;            // 同一条记录已经被整条删掉了
+      const payload = j.img
+        ? { channel: ch, index: j.hi, count: 1 }
+        : { channel: ch, index: j.hi, line: 0, text: j.raw };
       const r = await getJSON('/api/history/delete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ channel: ch, index: i, count: 1 }),
+        body: JSON.stringify(payload),
       });
-      if (r && r.ok) { removed += 1; if (r.history) setHistOf(ch, r.history); }
+      if (r && r.ok) {
+        removed += 1;
+        if (j.img) done.add(j.hi);
+        if (r.history) setHistOf(ch, r.history);
+      }
     }
   } catch (e) {
     toast('删除失败：' + e.message);
@@ -2762,8 +2786,7 @@ $('#dsDel').onclick = async () => {
 };
 $('#dsMore').onclick = () => {
   const row = delTarget;
-  const hi = row ? Number(row.dataset.hi) : NaN;
-  msEnter(hi);
+  msEnter(row);
 };
 $('#msCancel').onclick = () => msExit();
 $('#msDel').onclick = () => msDelete();
@@ -2773,9 +2796,9 @@ $('#lineBody').addEventListener('click', (e) => {
   if (!row) return;
   e.preventDefault();
   e.stopPropagation();
-  const hi = Number(row.dataset.hi);
-  if (!Number.isInteger(hi)) return;
-  if (S.msSel.has(hi)) S.msSel.delete(hi); else S.msSel.add(hi);
+  const id = row.dataset.sel;
+  if (id === undefined) return;
+  if (S.msSel.has(id)) S.msSel.delete(id); else S.msSel.add(id);
   msPaint();
 }, true);
 $('#lineBody').addEventListener('scroll', () => { if (delTarget) closeDelSheet(); }, { passive: true });
