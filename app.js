@@ -1759,22 +1759,18 @@ function appBoxSize() {
   const vv = window.visualViewport;
   const inner = window.innerHeight || document.documentElement.clientHeight || 0;
   const iw = window.innerWidth || document.documentElement.clientWidth || 0;
-  let h = vv ? Math.max(vv.height + vv.offsetTop, inner) : inner;
-  let w = vv ? Math.max(vv.width + vv.offsetLeft, iw) : iw;
-  let standalone = false;
-  try {
-    standalone = navigator.standalone === true ||
-      matchMedia('(display-mode: standalone)').matches ||
-      matchMedia('(display-mode: fullscreen)').matches ||
-      document.body.classList.contains('standalone');
-  } catch (e) { standalone = false; }
-  if (standalone) {
-    const sc = window.screen || {};
-    // 屏幕比视口明显大，说明上下被系统吃掉了，按屏幕补回来
-    if (sc.height > h + 8) h = sc.height;
-    if (sc.width > w + 8) w = sc.width;
-  }
-  return { w: Math.round(w), h: Math.round(h) };
+  /* 一律以「眼睛看得见的那块」为准（visualViewport）。
+     iOS 的 layout viewport（innerHeight）常常比可见区域高一截：底部还留着
+     浏览器浮条 / 主屏里的那条系统区，用 innerHeight 当画布高度就会把输入栏、
+     四键药丸推到看不见的地方——用户看到的就是「下面被一块白色截掉」。
+     build 151 之前拿 screen.height 兜底，反而把它推得更低，所以这个问题反而
+     更明显；现在改成：看得见多高，画布就多高，再按 visualViewport 的偏移对齐。 */
+  let h = vv && vv.height > 200 ? vv.height : inner;
+  let w = vv && vv.width > 200 ? vv.width : iw;
+  let top = vv && vv.height > 200 ? (vv.offsetTop || 0) : 0;
+  if (!h || h < 200) { h = inner || 640; top = 0; }
+  if (!w || w < 200) { w = iw || 360; }
+  return { w: Math.round(w), h: Math.round(h), top: Math.round(top) };
 }
 /* 把尺寸写进 CSS 变量，线上层（.online / .chat-list）直接用它铺满 */
 function syncAppBox() {
@@ -1783,19 +1779,39 @@ function syncAppBox() {
     const root = document.documentElement.style;
     root.setProperty('--app-w', b.w + 'px');
     root.setProperty('--app-h', b.h + 'px');
+    root.setProperty('--app-top', (b.top || 0) + 'px');
   } catch (e) { /* 量不到就让 CSS 退回 100% */ }
+}
+/* 设置面板最底下那行小字：出问题时报这几个数就能定位（屏幕/视口/画布对不上是哪一层的事） */
+function updateLayoutTag() {
+  const el = document.getElementById('layoutTag');
+  if (!el) return;
+  try {
+    const b = appBoxSize();
+    const vv = window.visualViewport || {};
+    const sc = window.screen || {};
+    let standalone = '否';
+    try {
+      if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) standalone = '是';
+    } catch (e) { /* ignore */ }
+    el.textContent = '画布 ' + b.w + '×' + b.h + '（top ' + (b.top || 0) + '）· 可视 ' +
+      Math.round(vv.height || 0) + '/' + Math.round(vv.width || 0) + ' · 视口 ' +
+      Math.round(window.innerHeight || 0) + ' · 屏 ' + Math.round(sc.height || 0) + '×' +
+      Math.round(sc.width || 0) + ' · 独立 ' + standalone;
+  } catch (e) { el.textContent = ''; }
 }
 function syncListViewport() {
   try {
     syncAppBox();
+    updateLayoutTag();
     const bar = document.querySelector('.cl-tabbar');
     if (!bar) return;
     bar.style.transform = '';
     const r = bar.getBoundingClientRect();
     if (!r.height) return;
     const gap = Math.round(listViewBottom() - 6 - r.bottom);
-    // 只往下补，最多 160；差得更多说明是别的原因，硬推会把药丸挤出画面
-    if (gap >= 1 && gap <= 160) bar.style.transform = 'translateY(' + gap + 'px)';
+    // 往下补（画布比视口高）或往上提（画布比 layout viewport 矮，比如底部有浏览器浮条）
+    if (gap !== 0 && Math.abs(gap) <= 200) bar.style.transform = 'translateY(' + gap + 'px)';
   } catch (e) { /* 量不到就按 CSS 的 bottom:6px 兜底 */ }
 }
 window.addEventListener('resize', syncListViewport);
@@ -2922,29 +2938,55 @@ function closeStkSheet() {
 if ($('#stkAdd')) $('#stkAdd').onclick = (e) => { e.stopPropagation(); openStkSheet(); };
 if ($('#stkSheetClose')) $('#stkSheetClose').onclick = closeStkSheet;
 if ($('#stkSheet')) $('#stkSheet').addEventListener('click', (e) => { if (e.target.id === 'stkSheet') closeStkSheet(); });
+/* 贴图模块没加载（老缓存 / 脚本 404）时别静默失败，给一句人话 */
+function stkOk() {
+  if (window.Stk) return true;
+  toast('贴图模块没加载出来，把页面刷新一下（或清掉缓存重开）');
+  return false;
+}
 if ($('#stkUrlGo')) $('#stkUrlGo').onclick = async () => {
+  if (!stkOk()) return;
   const box = $('#stkUrl');
+  const btn = $('#stkUrlGo');
   const u = String((box && box.value) || '').trim();
   if (!u) { toast('先把贴图包链接贴进来'); return; }
-  toast('正在导入…');
-  const r = await Stk.importURL(u);
-  if (!r.ok) { toast(r.error || '导入失败'); return; }
-  toast('导入 ' + r.added + ' 张' + (r.skipped ? '（跳过 ' + r.skipped + '）' : ''));
-  if (box) box.value = '';
-  stkSheetPaint();
-  paintStkGrid();
+  if (!/^https?:\/\//i.test(u) && !/^data:/i.test(u)) { toast('要 http(s) 开头的链接'); return; }
+  if (btn) { btn.disabled = true; btn.textContent = '导入中…'; }
+  toast('正在导入…（包大的话要等十几秒）');
+  try {
+    const r = await Stk.importURL(u);
+    if (!r.ok) { toast(r.error || '导入失败'); return; }
+    toast('导入 ' + r.added + ' 张' + (r.skipped ? '（跳过 ' + r.skipped + '，同名已在库里）' : ''));
+    if (box) box.value = '';
+    stkSheetPaint();
+    paintStkGrid();
+  } catch (e) {
+    toast('导入失败：' + (e && e.message ? e.message : e));
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '导入'; }
+  }
 };
-if ($('#stkFileGo')) $('#stkFileGo').onclick = () => { const f = $('#stkFile'); if (f) f.click(); };
+if ($('#stkFileGo')) $('#stkFileGo').onclick = () => {
+  if (!stkOk()) return;
+  const f = $('#stkFile'); if (f) f.click();
+};
 if ($('#stkFile')) $('#stkFile').onchange = async (e) => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
-  const txt = await f.text();
-  const r = await Stk.importText(txt);
-  e.target.value = '';
-  if (!r.ok) { toast(r.error || '导入失败'); return; }
-  toast('导入 ' + r.added + ' 张' + (r.skipped ? '（跳过 ' + r.skipped + '）' : ''));
-  stkSheetPaint();
-  paintStkGrid();
+  if (!stkOk()) return;
+  toast('正在读取 ' + f.name + '…');
+  try {
+    const txt = await f.text();
+    const r = await Stk.importText(txt);
+    e.target.value = '';
+    if (!r.ok) { toast(r.error || '导入失败'); return; }
+    toast('导入 ' + r.added + ' 张' + (r.skipped ? '（跳过 ' + r.skipped + '）' : ''));
+    stkSheetPaint();
+    paintStkGrid();
+  } catch (err) {
+    e.target.value = '';
+    toast('读不了这个文件：' + (err && err.message ? err.message : err));
+  }
 };
 /* 麦克风：支持语音识别就转文字，不支持就提示用键盘 */
 $('#lineMic').onclick = () => {

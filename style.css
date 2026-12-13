@@ -593,7 +593,7 @@ body.touch .seg-btn { font-size: 19px; padding: 9px 14px; }
   /* 不再用 inset:0 跟视口走：主屏幕 PWA 里 iOS 的视口只有「安全区」那么高，
      页面上下的状态栏 / Home 指示条区域没人画，就露出白条。
      这里改成用 JS 量出来的 --app-w/--app-h（物理屏幕尺寸兜底）铺满足。 */
-  position: fixed; left: 0; top: 0; z-index: 30;
+  position: fixed; left: 0; top: var(--app-top, 0px); z-index: 30;
   width: var(--app-w, 100%); height: var(--app-h, 100%);
   display: none;
   flex-direction: column;
@@ -1112,6 +1112,13 @@ body.touch .hdel-inline {
 .online, .online * { text-shadow: none !important; }
 /* 线上模式：中间层一律透明，蓝色只由聊天层自己画，画布留白接底（见文件末尾） */
 body.in-online { background: #FFFFFF !important; }
+/* 画布只铺到「看得见」的高度（--app-h）。剩下那条（浏览器浮条 / 系统区）用页面底色
+   盖住，别让线下的界面从缝里露出来。z-index 在 .online(30) 之下。 */
+body.in-online::after {
+  content: ''; position: fixed; left: 0; right: 0; bottom: 0;
+  height: calc(100vh - var(--app-h, 100vh) - var(--app-top, 0px));
+  background: #FFF; z-index: 25; pointer-events: none;
+}
 body.in-online #stage { background: transparent !important; }
 .online .line-body { background: transparent !important; }
 
@@ -1504,7 +1511,7 @@ html.in-online, html:has(body.in-online) { background: #FFFFFF !important; }
      不用 inset:0，否则主屏幕模式里上下会各缺一条（系统状态栏 / Home 指示条）
      而露出白边——线下模式是深色背景所以看不出来，线上白底就特别明显。 */
   position: fixed;
-  left: 0; top: 0;
+  left: 0; top: var(--app-top, 0px);
   width: var(--app-w, 100%); height: var(--app-h, 100%);
   z-index: 6;
   flex-direction: column;
