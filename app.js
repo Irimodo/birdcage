@@ -1729,9 +1729,17 @@ function renderChatList() {
     requestAnimationFrame(() => syncListViewport());
   }
 }
-/* 药丸已经 fixed 到视口底了，正常情况不用补。只有「药丸底边居然没贴到视口底」时
-   才用 translateY 往下顶一点点（别超过 90，也别采信屏幕高度——网页底部那条白边
-   是浏览器/App 自己留的，网页画不进去，硬顶只会把药丸推出画面）。 */
+/* 药丸要贴死可视区最下沿。以前只在「差 1~24px」时才补，可手机上那条白边
+   常常有三四十甚至六十像素（安全区 + 浏览器自己让出来的高度），于是药丸悬在
+   半空、下面露出一条白带。现在每次都实测量到的差多少就往下推多少，上限放大到
+   160，并且放在可视区（visualViewport）坐标系里算，键盘弹出时也不会算错。 */
+function listViewBottom() {
+  const vv = window.visualViewport;
+  const inner = window.innerHeight || document.documentElement.clientHeight || 0;
+  if (!vv) return inner;
+  // 取「可视区」和「布局视口」里更高的那个：两个都对不上时，宁可贴低一点也不要悬空
+  return Math.max(vv.height + vv.offsetTop, inner);
+}
 function syncListViewport() {
   try {
     const bar = document.querySelector('.cl-tabbar');
@@ -1739,19 +1747,19 @@ function syncListViewport() {
     bar.style.transform = '';
     const r = bar.getBoundingClientRect();
     if (!r.height) return;
-    const vv = window.visualViewport;
-    const bottom = Math.round(vv ? (vv.height + vv.offsetTop)
-      : (window.innerHeight || document.documentElement.clientHeight || 0));
-    const gap = bottom - r.bottom;
-    if (gap >= 1 && gap <= 24) bar.style.transform = 'translateY(' + Math.round(gap) + 'px)';
+    const gap = Math.round(listViewBottom() - r.bottom);
+    // 只往下补，最多 160；差得更多说明是别的原因，硬推会把药丸挤出画面
+    if (gap >= 1 && gap <= 160) bar.style.transform = 'translateY(' + gap + 'px)';
   } catch (e) { /* 量不到就按 CSS 的 bottom:0 兜底 */ }
 }
 window.addEventListener('resize', syncListViewport);
 window.addEventListener('orientationchange', () => setTimeout(syncListViewport, 250));
+window.addEventListener('load', () => { syncListViewport(); setTimeout(syncListViewport, 350); setTimeout(syncListViewport, 1200); });
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', syncListViewport);
   window.visualViewport.addEventListener('scroll', syncListViewport);
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncListViewport(); });
 /* 备注名改的是当前这个人，别人的名字不受影响 */
 function setLookName(id, v) {
   S.look.names = Object.assign({}, S.look.names || {});
