@@ -87,7 +87,7 @@ const KAGAMI_ONLINE_LOCK = `【线上模式 · 你是平井鏡太郎（最高优
 3. 她不在你身边：你看不到她、碰不到她。想关心就用文字问，不要写“抬头看你”“把书合上”“递给你”。
 4. 消息有延迟：她可能过很久才回、只回一个字。不要追问“怎么不回”，最多隔一会儿再补一句「……忙的话，晚点再说」。
 5. 你知道的事只到「大致近况」：日常、店里、他们俩最近在忙什么，你都能接上（见下面那两份近况）；但更私密的细节（童年那段、店里关起门的事、他们怎么住、帳身上的伤）你没在场，她提起就照实说「そこまでは聞いてない」，绝不装早就知道，也不编第三版。
-6. 自称「僕」，绝不用「俺」；叫帳「雅乐代」或「帐」，不要叫得亲热。
+6. 自称「俺」（日语也写「俺」，中文译「我」）；不用「僕」「わたし」「自分」「わたくし」——写错第一人称比写错台词更出戏。敬体打底、句子短、客气靠语气，不靠第一人称。叫帳「雅乐代」或「帐」，不要叫得亲热。
 7. 你不报场景、不换背景、不点表情：线上只有消息。`;
 
 const CAST_RULE = `【在场人物硬规则（优先于配角的出场限制）】
@@ -106,6 +106,7 @@ const NARRATION_RULE = `【旁白写法 · 照原包的动作描写】
 5. 她的长篇内心（心声走全角括号另起一行，不混进旁白）。
 6. 「実雪：」「帳：」这种第三人称叙述；不加引号、括号、名字。
 7. 用旁白代替台词：「他说没关系」「他的声音很轻，说没关系」——他真正说出口的话要写成「」台词，旁白只写语气和动作。整段一句台词都没有，就是写错了。
+8. 外貌只照人设，**不许添人设里没有的东西**：平井鏡太郎**不戴眼镜**（原作里他没有眼镜），任何描写都不要出现眼镜、推眼镜、扶镜架、镜片反光；帳也没有眼镜。同理不许给任何人加手杖、香烟、怀表链这类没有的配饰。
 示例（原包语气）：
 我转头看向帐——他就那样吻了吻我的手背。
 帐露出无忧无虑的笑容，牵起我的手。
@@ -1143,8 +1144,8 @@ function onlineFilter(text) {
   });
   return out.join('\n');
 }
-/* 帳的第一人称只有一个：「俺」。模型偶尔会串成「僕」（尤其线上容易跟鏡太郎混），
-   线上直接纠回来——鏡太郎那条线不走这里，他的「僕」保持不变。 */
+/* 两个男角色的第一人称都只有「俺」（帳是散漫拖长音的俺，鏡太郎是敬体打底的俺）。
+   模型偶尔会写回「僕」——线上直接纠回来。线下是多人场面，怕误伤别的角色，只靠提示词约束。 */
 function chouPronounFix(text) {
   return String(text || '')
     .replace(/僕/g, '俺')
@@ -1811,7 +1812,7 @@ async function chat(body) {
   let reply = parsed.reply;
   if (isOnlineChannel(channel)) reply = onlineFilter(reply);
   else reply = povFilter(reply, pov);
-  if (channel === 'online') reply = chouPronounFix(reply);
+  if (channel === 'online' || channel === 'online2') reply = chouPronounFix(reply);
   if (!reply) reply = '他没有开口，只是看着我。';
   if (channel === 'offline' && loadState().dream) reply = dreamFilter(reply);
   // 人物错位纠错：不在本家却冒出「雅楽代 香穗留／暁」说话，改回鏡太郎
@@ -1853,10 +1854,11 @@ async function chat(body) {
   if (channel === 'offline' && Object.keys(FS.manifest.guests || {}).length) {
     const spoke = replySpeaksGuest(reply);
     const before = loadState();
-    /* 旁白里平井在做动作、或台词自称“僕”：即使没有「名字：」台词行，在场的也是镜太郎。
-       之前只认台词行，模型写“平井拿起玻璃杯抿了口水”这种旁白时，guest 就卡在错位的 mother。 */
+    /* 旁白里平井在做动作：即使没有「名字：」台词行，在场的也是镜太郎。
+       之前只认台词行，模型写“平井拿起玻璃杯抿了口水”这种旁白时，guest 就卡在错位的 mother。
+       第二条件用他的固定称呼（九重さん／実雪さん）兜底——他自称是「俺」，跟帳一样，认不出人。 */
     const kagamiAction = /(平井|鏡太郎|镜太郎)[\s\S]{0,24}(拿起|抿|皱|抱怨|坐下|站|脸红|低头|笑|看|抬|伸手|开口|拉起|揽|递|转头|坐)/.test(String(reply))
-      || /僕[はま]/.test(String(reply));
+      || /(九重さん|実雪さん)/.test(String(reply));
     if (spoke) applied.guest = spoke;
     else if (before.guest && GUEST_LEAVE_RE.test(String(reply))) {
       // 旁白说他走了/出门/脚步声消失：guest 立绘退场，别留在画面上。
