@@ -84,12 +84,18 @@ function fitStage() {
   if (touch && safeBottom < 8 && edgeToEdge) {
     safeBottom = iosLike ? 34 : 16;
   }
+  /* iOS 26.1 起，主屏幕 PWA 会在屏幕最下面留一条系统区：屏幕 874、页面只给 812，
+     那 62 任何网页内容都画不进去（WebKit bug 323403 / 313800，数值一模一样）。
+     既然系统已经白给了这段空白，我们就不必再按 safe-area 让一次，否则输入栏上方
+     会堆出「34 + 62」一大条白。这里只把「线上层」用的 --safe-bottom 归零。 */
+  const sysBottomBar = standalone && gap >= 40;
+  const safeBottomOnline = sysBottomBar ? 0 : safeBottom;
   // 舞台整体是 scale(s) 的，安全区要换成舞台内坐标，否则会被一起缩小
   stage.style.setProperty('--safe-top-local', (safeTop / s).toFixed(1) + 'px');
   stage.style.setProperty('--safe-bottom-local', (safeBottom / s).toFixed(1) + 'px');
   // 线上聊天页是挂在 body 上的，不在舞台的缩放里，所以另存一份真实像素值给它用
   document.documentElement.style.setProperty('--safe-top', safeTop + 'px');
-  document.documentElement.style.setProperty('--safe-bottom', safeBottom + 'px');
+  document.documentElement.style.setProperty('--safe-bottom', safeBottomOnline + 'px');
   stage.style.setProperty('--scale', s.toFixed(4));
   document.body.classList.toggle('standalone', standalone);
   document.body.classList.toggle('portrait', portrait);
@@ -1794,10 +1800,15 @@ function updateLayoutTag() {
     try {
       if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) standalone = '是';
     } catch (e) { /* ignore */ }
+    const gutter = Math.max(0, Math.round((sc.height || 0) - (window.innerHeight || 0)));
+    const cs = getComputedStyle(document.documentElement);
+    const st = (cs.getPropertyValue('--safe-top') || '0').trim() || '0';
+    const sb = (cs.getPropertyValue('--safe-bottom') || '0').trim() || '0';
     el.textContent = '画布 ' + b.w + '×' + b.h + '（top ' + (b.top || 0) + '）· 可视 ' +
       Math.round(vv.height || 0) + '/' + Math.round(vv.width || 0) + ' · 视口 ' +
       Math.round(window.innerHeight || 0) + ' · 屏 ' + Math.round(sc.height || 0) + '×' +
-      Math.round(sc.width || 0) + ' · 独立 ' + standalone;
+      Math.round(sc.width || 0) + ' · 独立 ' + standalone + ' · 底余 ' + gutter +
+      ' · 让位 ' + st + '/' + sb;
   } catch (e) { el.textContent = ''; }
 }
 function syncListViewport() {
