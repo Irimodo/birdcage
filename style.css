@@ -590,7 +590,11 @@ body.touch .seg-btn { font-size: 19px; padding: 9px 14px; }
 
 /* ================= 线上模式：LINE 风格聊天页 ================= */
 .online {
-  position: absolute; inset: 0; z-index: 30;
+  /* 不再用 inset:0 跟视口走：主屏幕 PWA 里 iOS 的视口只有「安全区」那么高，
+     页面上下的状态栏 / Home 指示条区域没人画，就露出白条。
+     这里改成用 JS 量出来的 --app-w/--app-h（物理屏幕尺寸兜底）铺满足。 */
+  position: fixed; left: 0; top: 0; z-index: 30;
+  width: var(--app-w, 100%); height: var(--app-h, 100%);
   display: none;
   flex-direction: column;
   background: #0e0d0b;
@@ -853,7 +857,7 @@ body.touch .ds-cancel, body.touch .ds-del, body.touch .ds-more { font-size: 15px
 .ms-bar {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 8;
   display: none; align-items: center; gap: 10px;
-  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  padding: 12px 16px calc(12px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
   background: #fff; border-top: 1px solid #EDEDED;
 }
 .ms-bar.on { display: flex; }
@@ -1184,6 +1188,11 @@ body.in-online #stage { background: transparent !important; }
   display: flex !important; align-items: center !important; gap: 10px !important;
   padding: 8px 10px 8px 10px !important; position: relative;
 }
+/* 主屏幕模式里线上层已经铺到物理屏幕最下面，输入行要让出 Home 指示条那一条，
+   否则输入框会压在系统横条上（浏览器模式不动，安全区已经被地址栏让出来了） */
+body.standalone .online .line-composer {
+  padding-bottom: calc(8px + var(--safe-bottom, 0px)) !important;
+}
 .online .lc-ico {
   flex: none !important; width: 26px !important; height: 26px !important; padding: 0 !important;
   background: transparent !important; border: 0 !important; color: #111 !important; border-radius: 50%;
@@ -1417,10 +1426,12 @@ html.in-online, html:has(body.in-online) { background: #FFFFFF !important; }
    ================================================================ */
 .online .chat-list {
   display: none;
-  /* fixed + inset:0 就是「铺满整个视口」，高度不再用 JS 存的数值，
-     否则那个值一旦过时，底下就会多出一条白边 */
+  /* 用 --app-w/--app-h（JS 量的、standalone 下取物理屏幕）铺满整屏；
+     不用 inset:0，否则主屏幕模式里上下会各缺一条（系统状态栏 / Home 指示条）
+     而露出白边——线下模式是深色背景所以看不出来，线上白底就特别明显。 */
   position: fixed;
-  inset: 0;
+  left: 0; top: 0;
+  width: var(--app-w, 100%); height: var(--app-h, 100%);
   z-index: 6;
   flex-direction: column;
   background: #FFF !important;
@@ -1578,8 +1589,9 @@ html.in-online, html:has(body.in-online) { background: #FFFFFF !important; }
      列表容器在某些 WebView 里短一截时，药丸底下就会空出一条白边 */
   position: fixed;
   left: 22px; right: 22px;
-  /* 贴死页面最下沿：不再让安全区把药丸顶上去 */
-  bottom: 0;
+  /* 贴到底边只留 6px 呼吸位：页面本身已经铺到物理屏幕最下面，
+     这点间距是刻意的留白，不再是「药丸悬空 + 底下一片白」 */
+  bottom: 6px;
   z-index: 7;
   height: 62px;
   display: flex;

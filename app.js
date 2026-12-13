@@ -115,6 +115,7 @@ function fitStage() {
     stage.style.top = '50%';
     stage.style.transformOrigin = 'center center';
   }
+  syncAppBox();   // 线上层的铺满尺寸跟着一起刷新
 }
 function ambient(src) {
   const el = $('#ambient');
@@ -1734,23 +1735,55 @@ function renderChatList() {
    半空、下面露出一条白带。现在每次都实测量到的差多少就往下推多少，上限放大到
    160，并且放在可视区（visualViewport）坐标系里算，键盘弹出时也不会算错。 */
 function listViewBottom() {
+  return appBoxSize().h;
+}
+/* 线上页要铺的「整块画布」到底有多大。
+   普通浏览器里就是视口；但「添加到主屏幕」的 standalone 模式下，iOS/安卓报给页面的
+   视口只等于安全区那块（要减掉状态栏 59、Home 指示条 34 之类），fixed/inset:0 的
+   元素都只铺到中间这段，屏幕上下两条没人画 → 线上白底就露出白条（线下是深色背景，
+   看不出来，所以只有线上模式才觉得「铺不满」）。standalone 下改用物理屏幕尺寸兜底。 */
+function appBoxSize() {
   const vv = window.visualViewport;
   const inner = window.innerHeight || document.documentElement.clientHeight || 0;
-  if (!vv) return inner;
-  // 取「可视区」和「布局视口」里更高的那个：两个都对不上时，宁可贴低一点也不要悬空
-  return Math.max(vv.height + vv.offsetTop, inner);
+  const iw = window.innerWidth || document.documentElement.clientWidth || 0;
+  let h = vv ? Math.max(vv.height + vv.offsetTop, inner) : inner;
+  let w = vv ? Math.max(vv.width + vv.offsetLeft, iw) : iw;
+  let standalone = false;
+  try {
+    standalone = navigator.standalone === true ||
+      matchMedia('(display-mode: standalone)').matches ||
+      matchMedia('(display-mode: fullscreen)').matches ||
+      document.body.classList.contains('standalone');
+  } catch (e) { standalone = false; }
+  if (standalone) {
+    const sc = window.screen || {};
+    // 屏幕比视口明显大，说明上下被系统吃掉了，按屏幕补回来
+    if (sc.height > h + 8) h = sc.height;
+    if (sc.width > w + 8) w = sc.width;
+  }
+  return { w: Math.round(w), h: Math.round(h) };
+}
+/* 把尺寸写进 CSS 变量，线上层（.online / .chat-list）直接用它铺满 */
+function syncAppBox() {
+  try {
+    const b = appBoxSize();
+    const root = document.documentElement.style;
+    root.setProperty('--app-w', b.w + 'px');
+    root.setProperty('--app-h', b.h + 'px');
+  } catch (e) { /* 量不到就让 CSS 退回 100% */ }
 }
 function syncListViewport() {
   try {
+    syncAppBox();
     const bar = document.querySelector('.cl-tabbar');
     if (!bar) return;
     bar.style.transform = '';
     const r = bar.getBoundingClientRect();
     if (!r.height) return;
-    const gap = Math.round(listViewBottom() - r.bottom);
+    const gap = Math.round(listViewBottom() - 6 - r.bottom);
     // 只往下补，最多 160；差得更多说明是别的原因，硬推会把药丸挤出画面
     if (gap >= 1 && gap <= 160) bar.style.transform = 'translateY(' + gap + 'px)';
-  } catch (e) { /* 量不到就按 CSS 的 bottom:0 兜底 */ }
+  } catch (e) { /* 量不到就按 CSS 的 bottom:6px 兜底 */ }
 }
 window.addEventListener('resize', syncListViewport);
 window.addEventListener('orientationchange', () => setTimeout(syncListViewport, 250));
