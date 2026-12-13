@@ -63,6 +63,19 @@ const ONLINE_LOCK = `【线上模式 · 你不是面对面（最高优先）】
 7. 自称永远是「俺」（日语也写「俺」），中文译作「我」。绝对不用「僕」「わたし」「自分」「わたくし」——写错第一人称比写错台词更出戏。`;
 
 const ONLINE_TAIL = `【线上 · 回复前最后检查】这是手机消息，不是当面说话：只发消息文本，不写动作、旁白、心声，不假定她就在你眼前；短句、最多 5 条，写完停手等她回。第一人称只能是「俺」，出现「僕」「わたし」就是写错了，改掉再发。`;
+
+/* 貼圖：目录由页面上的 Stk 提供（导入过才有）。只给线上用，线下没有贴图这回事。 */
+function stickerBlocks() {
+  const names = (typeof window !== 'undefined' && window.Stk && window.Stk.catalogText) ? String(window.Stk.catalogText() || '') : '';
+  if (!names) return '';
+  return `【貼圖 · 只能从下面这些名字里挑，名字照抄，不许自己改字或翻译】
+${names}
+1. 贴图不是每条都发。只有当下这句的情绪/语气正好落在某个名字上、而且单独甩一个贴图比再打一行字更自然时才发。多数回复还是打字；同一段对话里偶尔一个，别连着发、别当句号用。
+2. 要发就把 @@STICKER=名字 单独写在最后一行（例：@@STICKER=無聊）。这一行不算消息正文，正文照常写。
+3. 一次回复最多一个贴图。名字对不上就别发，宁可只打字。
+4. 她发了贴图，你可以顺口反应一句（「……何だそれ」「それ、俺のだぞ」这种），也可以回一个；但不要每张都回，也不要解释贴图是什么意思。
+5. 绝不写 @@STICKER 以外的东西、不写贴图的文件名、不写「（贴图）」这种括号说明。`;
+}
 const OFFLINE_TAIL = `【线下 · 回复前最后检查】现在是面对面，手机收着：不写收到消息、手机震动、低头看屏幕，也不要把手机上的聊天当成正在发生的事；台词照旧是「旁白＋对话」，不是一行一条的聊天短句。他这一轮说过要去哪里（例如去学校），就按那个行程走，不要过两句话又推门回来，除非她明确叫他回来。
 如果这一轮是分开的状态（两人不在同一地点）：先看她有没有在联系他——她在打电话／发消息／喊他，他就必须开口，台词用「」单独成行写出来，至少两行、占全段一半以上，旁白最多开头一行；她只是自己过日子（睡觉、发呆、和在场的人说话），就不要给她他的台词，只写她那边的事。有人离场要写 @@STATE apart=true，配角也走了再写 @@STATE guest=none。`;
 
@@ -874,7 +887,8 @@ function kagamiSystemBlocks(cfg) {
     '【当前时间】' + nowText() + '（用户本地时间）\n' +
       '【当前情况】你们不在同一个地方。她在她那边看手机，你在森下老师家或自己房里；你看不见她的房间，也听不见她说话。',
     stage,
-    '【格式 · 回复前最后确认】每条「日语原文，（中文意思）」；一行一条，最多 5 条；不写动作、旁白、心声，不写控制行；写完就停，等她回。',
+    '【格式 · 回复前最后确认】每条「日语原文，（中文意思）」；一行一条，最多 5 条；不写动作、旁白、心声，不写控制行（唯一例外是贴图那行 @@STICKER=名字）；写完就停，等她回。',
+    stickerBlocks(),
   ].filter((b) => b && String(b).trim());
 }
 function buildSystemBlocks(cfg, channel, pov) {
@@ -927,6 +941,7 @@ function buildSystemBlocks(cfg, channel, pov) {
     readPersona('persona'), scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
     manifestDigest(cfg), readStory(cfg), (FS.rules && FS.rules.format) || '', CAST_RULE,
     channel === 'online' ? '' : NARRATION_RULE,
+    channel === 'online' ? stickerBlocks() : '',
   ];
   // 梦里/回忆里的身份规则放最后一条：人设是成年帳，越靠后会越容易被当成“当前设定”。
   blocks.push(st.dream
@@ -975,6 +990,10 @@ function buildMessages(cfg, userText, extraSystem, channel, pov, images) {
   // 只裁剪历史，系统提示词一律完整保留：以前预算把 system 也算进去，
   // 人设+总纲已经占满上限，历史被删到 0 条，看起来就像失忆、复读上一轮。
   let hist = recentHistory(turns, channel, relationStage(cfg)).slice();
+  // 历史里的贴图是 @@STICKER=名字 这种控制行，喂给模型时换成一句人话，别让它学着输出控制行。
+  hist = hist.map((m) => (m && /@@STICKER/.test(String(m.content))
+    ? Object.assign({}, m, { content: String(m.content).replace(/@@STICKER\s*[=:：]\s*([^\n]+)/g, '（贴图「$1」）') })
+    : m));
   // 断档修复：连续两条 user（上次生成失败/被删）只留后一条，否则模型会去回答那条没人回的话。
   hist = hist.reduce((acc, m) => {
     if (m.role === 'user' && acc.length && acc[acc.length - 1].role === 'user') acc[acc.length - 1] = m;
@@ -1225,10 +1244,15 @@ function sanitizeModelOutput(raw) {
 function splitReply(raw) {
   raw = sanitizeModelOutput(raw);
   const statePatch = {}, memos = [], userNotes = [];
-  let webQuery = '', section = '';
+  let webQuery = '', section = '', sticker = '';
   const keep = [];
   String(raw || '').replace(/\r/g, '').split('\n').forEach((ln) => {
     let s = ln.trim().replace(/^["']+|["']+$/g, '');
+    if (s.startsWith('@@STICKER')) {
+      const nm = s.slice(9).replace(/^[\s=:：]+/, '').replace(/^[「『]|[」』]$/g, '').trim();
+      if (nm) sticker = nm;
+      return;
+    }
     if (s.startsWith('@@WEB')) { webQuery = s.slice(5).trim().replace(/^[：:]+/, ''); return; }
     if (s.startsWith('@@STATE')) {
       section = 'state';
@@ -1265,7 +1289,7 @@ function splitReply(raw) {
     if (section === 'memo') { if (s) memos.push(...parseMemoLine(s)); return; }
     keep.push(ln);
   });
-  return { reply: cleanLines(keep.join('\n').trim()), statePatch, memos: memos.slice(0, 4), userNotes: userNotes.slice(0, 2), webQuery };
+  return { reply: cleanLines(keep.join('\n').trim()), statePatch, memos: memos.slice(0, 4), userNotes: userNotes.slice(0, 2), webQuery, sticker };
 }
 
 /* ---------------- 配角 / 状态校验 ---------------- */
@@ -1663,6 +1687,12 @@ async function chat(body) {
     // 续写：她没打字，让他把上一轮的反应/动作自然往下接；明确不许替她写台词。
     text = '（她没有说话，在等你接着上一轮继续：把你上一轮的反应、动作或台词自然往下写，不要替她写台词或动作）';
   }
+  // 她发来一张贴图：正文可能是空的，模型要知道她「发了个图」，而不是收到一条空消息。
+  const userStk = (body.sticker && typeof body.sticker === 'object' && body.sticker.name) ? body.sticker : null;
+  if (userStk) {
+    const note = '（她发来一张贴图：' + String(userStk.name) + '）';
+    text = text ? (text + '\n' + note) : note;
+  }
   if (!text) return { ok: false, error: '空消息' };
   const extraSystem = String(body.extra_system || '').trim();
   const channel = normChannel(body.channel);
@@ -1734,6 +1764,11 @@ async function chat(body) {
   })();
   let histText = text;
   if (isContinue) histText = '（她没有说话，示意你继续）';
+  // 历史里存成控制行，重进聊天页渲染时才能还原成贴图；喂模型时再翻回人话（buildMessages 里做）。
+  if (userStk) {
+    const own = String(body.text || '').trim();
+    histText = (own ? own + '\n' : '') + '@@STICKER=' + String(userStk.name);
+  }
   if (attachNote) {
     const head = attachNote.split('【附件正文')[0].trim();
     histText = (text.replace(attachNote, '').trim() + '\n' + head + '〔正文已读，见当轮回复〕').trim();
@@ -1799,6 +1834,19 @@ async function chat(body) {
     // 她这一轮说到的关于自己的新信息，直接进「日记」，下一轮起就在上下文中。
     addMemory(parsed.userNotes.map((n) => ({ kind: 'user', text: n.text, tag: n.tag || '', weight: 4 })));
   }
+  /* 贴图：模型只写名字，这里按库里的名字核对一遍，对上才拼到回复最后一行；
+     对不上就当它没发（宁可不发，也别在气泡里留一行裸文字）。 */
+  let stickerName = '';
+  if (parsed.sticker && isOnlineChannel(channel)
+      && typeof window !== 'undefined' && window.Stk && window.Stk.pick) {
+    const sid = window.Stk.pick(parsed.sticker);
+    if (sid) {
+      const mt = window.Stk.meta(sid);
+      stickerName = (mt && mt.meaning) || String(parsed.sticker);
+    }
+  }
+  if (stickerName && /^他没有开口，只是看着我。$/.test(reply)) reply = '';
+  if (stickerName) reply = (reply ? reply + '\n' : '') + '@@STICKER=' + stickerName;
   const applied = sanitizeStatePatch(parsed.statePatch);
   // 鏡太郎那条线不在任何场景里：不许他改动线下画面、立绘、分开状态
   if (channel === 'online2') Object.keys(applied).forEach((k) => delete applied[k]);
@@ -1876,7 +1924,7 @@ async function chat(body) {
   if (channel === 'offline') { clearTouches(); clearScene(); clearJoin(); }
   if (channel !== 'online2') tickSummary(cfg, channel);
   return { ok: true, reply, state: applied, memo: parsed.memos.length, dream: loadState().dream, dream_timeline: loadState().dream_timeline || '', dream_form: loadState().dream_form || '', dream_changed: dreamChanged,
-    flashback: !!loadState().flashback, flash_changed: flashChanged, flash_child: flashChild, model: (cfg.api || {}).model || '' };
+    flashback: !!loadState().flashback, flash_changed: flashChanged, flash_child: flashChild, sticker: stickerName, model: (cfg.api || {}).model || '' };
 }
 
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="150">
+<html lang="zh-CN" data-build="151">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
 <link rel="icon" href="icon-192.png?v=22">
-<link rel="stylesheet" href="style.css?v=87">
+<link rel="stylesheet" href="style.css?v=88">
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
@@ -513,6 +513,16 @@
       <button class="line-send" id="lineSend">送信</button>
       <div class="line-hint" id="lineHint"></div>
       <div class="emoji-pop" id="emojiPop"></div>
+      <!-- 貼圖面板：跟表情同一个入口，表情在上面一排，贴图在下面网格 -->
+      <div class="stk-pop" id="stkPop">
+        <div class="stk-emos" id="stkEmos"></div>
+        <div class="stk-head">
+          <b>貼圖</b><i id="stkCount"></i>
+          <button class="stk-add" id="stkAdd" aria-label="导入贴图">＋</button>
+        </div>
+        <div class="stk-grid" id="stkGrid"></div>
+        <div class="stk-empty" id="stkEmpty">还没有贴图。点右上角 ＋ 导入一包（链接或文件都行）。</div>
+      </div>
     </div>
     <div class="ms-bar" id="msBar">
       <button class="ms-cancel" id="msCancel">取消</button>
@@ -522,8 +532,23 @@
   </div>
 
 <script src="pure-data.js?v=51"></script>
-<script src="engine.js?v=92"></script>
-<script src="app.js?v=117"></script>
+<script src="stickers.js?v=1"></script>
+<script src="engine.js?v=93"></script>
+<script src="app.js?v=118"></script>
+<div class="stk-sheet" id="stkSheet">
+  <div class="stk-card">
+    <div class="stk-title">導入貼圖</div>
+    <div class="stk-url">
+      <input id="stkUrl" placeholder="贴图包链接（https://…/pack.json）" autocomplete="off">
+      <button id="stkUrlGo">导入</button>
+    </div>
+    <button class="stk-file" id="stkFileGo">从文件导入（.json）</button>
+    <input type="file" id="stkFile" accept=".json,application/json" hidden>
+    <div class="stk-packs" id="stkPacks"></div>
+    <div class="stk-note">格式：<code>[{category, meaning, url}]</code>，url 可以是 data:image 或 http 链接。</div>
+    <button class="stk-close" id="stkSheetClose">关闭</button>
+  </div>
+</div>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>

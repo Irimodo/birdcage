@@ -1264,6 +1264,8 @@ function autoRetryLimit() {
 
 async function sendChat(payload) {
   S.pendingText = String(payload && payload.text || '');
+  // 贴图库要先读完，引擎那边才拿得到贴图目录（不然第一轮发不出去）
+  if (window.Stk && Stk.ready) { try { await Stk.ready; } catch (e) {} }
   const channel = payload.channel || S.mode;
   // 记一下发消息之前焦点在哪：回复回来后只把焦点还给「本来就拿着焦点」的那个输入框。
   // 不这样的话，她切去别的模式了，回复一到还会把键盘顶出来。
@@ -1287,7 +1289,7 @@ async function sendChat(payload) {
         res = await getJSON('/api/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: payload.text, attach_note: payload.notes, channel, pov: payload.pov || currentPov(), regen: payload.regen === true, continue: payload.continue === true }),
+          body: JSON.stringify({ text: payload.text, attach_note: payload.notes, channel, pov: payload.pov || currentPov(), regen: payload.regen === true, continue: payload.continue === true, sticker: payload.sticker || null }),
         });
       } catch (e) {
         res = { ok: false, error: e.message || String(e) };
@@ -1365,8 +1367,11 @@ async function sendChat(payload) {
     }
     // 重来不动你那一条（本地没删它），再记一次会出现两条一模一样的话。
     if (payload.regen !== true) {
-      pushHist(channel, 'user', payload.text || '（发来一个文件）',
-        Object.assign({ pov: payload.pov || currentPov() }, (S.state && S.state.dream) ? { dream: true } : {}));
+      // 贴图：正文留空，只在 extra 里记 stk，气泡靠它画图；history 里存成 @@STICKER=名字
+      // 这一行，重进聊天页从后端拿回历史时也还认得出来。
+      pushHist(channel, 'user', payload.sticker ? '@@STICKER=' + payload.sticker.name : (payload.text || '（发来一个文件）'),
+        Object.assign({ pov: payload.pov || currentPov() }, (S.state && S.state.dream) ? { dream: true } : {},
+          payload.sticker ? { stk: payload.sticker } : {}));
       // 发出去之前她改过这一句：现在记录里有了，补上改动
       if (S.pendingEdit) {
         const t = S.pendingEdit; S.pendingEdit = null;
@@ -1674,9 +1679,17 @@ function previewOf(ch) {
   const arr = histOf(ch) || [];
   for (let i = arr.length - 1; i >= 0; i--) {
     const m = arr[i] || {};
+    if (m.stk) return '[貼圖] ' + (m.stk.name || '');
     const txt = String(m.content || '').trim();
     if (!txt) { if (Array.isArray(m.img) && m.img.length) return '[图片]'; continue; }
-    const line = txt.split('\n').map((x) => x.trim()).filter(Boolean).pop() || '';
+    // 一条里既有话又有贴图：预览显示话；只有贴图才显示 [貼圖]
+    const all = txt.split('\n').map((s) => s.trim()).filter(Boolean);
+    const spoken = all.filter((l) => !stkNameOf(l));
+    if (!spoken.length) {
+      const only = stkNameOf(all[all.length - 1]);
+      if (only) return '[貼圖] ' + only;
+    }
+    const line = spoken.length ? spoken[spoken.length - 1] : (all.pop() || '');
     if (/^（她发了一张图片/.test(line)) return '[图片]';
     return line.replace(/（她发了一张图片[^）]*）/g, '[图片]')
       .replace(/[」』]（/g, '（').replace(/^[「『]+/, '').replace(/[」』]+$/, '').slice(0, 42);
@@ -2071,7 +2084,7 @@ function stampHHMM(t) {
 }
 function pad2(n) { return String(n).padStart(2, '0'); }
 
-function addBubble(who, text, kind, meta, imageUrl) {
+function addBubble(who, text, kind, meta, imageUrl, stkId) {
   const body = $('#lineBody');
   const row = document.createElement('div');
   row.className = 'brow ' + who;
@@ -2100,6 +2113,16 @@ function addBubble(who, text, kind, meta, imageUrl) {
     im.src = imageUrl;
     b.appendChild(im);
     b.classList.add('has-img');
+  } else if (stkId) {
+    // 贴图气泡：只有图，没有白底也没有尖角（LINE 的贴图就是这样飘在墙上）
+    const im = document.createElement('img');
+    im.className = 'bubble-stk';
+    im.alt = '';
+    const cached = (window.Stk && Stk.urls && Stk.urls[stkId]) || '';
+    if (cached) im.src = cached;
+    else if (window.Stk) Stk.srcOf(stkId).then((u) => { if (u) im.src = u; });
+    b.appendChild(im);
+    b.classList.add('has-stk');
   } else {
     const pair = splitJaZh(text);
     if (who === 'him' && pair.trans) {
@@ -2136,7 +2159,7 @@ function addBubble(who, text, kind, meta, imageUrl) {
     st.textContent = stampHHMM(meta && meta.t) + ' 既読';
     row.appendChild(st);
   }
-  if (who === 'me' && !imageUrl) {
+  if (who === 'me' && !imageUrl && !stkId) {
     row.addEventListener('click', () => {
       openEdit(String(b.textContent || ''), (next) => saveBubbleText(row, next));
     });
@@ -2528,6 +2551,15 @@ function onlineText(ln) {
   return String(ln).replace(/^[「『]+/, '').replace(/[」』]+$/, '').trim();
 }
 
+/* 贴图在历史/回复里是一行控制行：@@STICKER=無聊 */
+function stkNameOf(ln) {
+  const m = String(ln || '').match(/^\s*@@STICKER\s*[=:：]\s*(.+?)\s*$/);
+  return m ? m[1] : '';
+}
+function stkIdByName(name) {
+  return (window.Stk && name) ? Stk.pick(name) : '';
+}
+
 async function playOnlineReply(reply) {
   reply = fixGuestDisplay(reply);
   const lines = String(reply).replace(/\r/g, '').split('\n').map((s) => s.trim()).filter(Boolean);
@@ -2535,6 +2567,16 @@ async function playOnlineReply(reply) {
   const turn = Date.now();
   const notices = [];
   for (const ln of lines) {
+    const stkName = stkNameOf(ln);
+    if (stkName) {
+      const sid = stkIdByName(stkName);
+      if (!sid) continue;          // 名字对不上就当没发，别在聊天里留一行怪东西
+      addBubble('him', '', 'say', { hi: (histOf(curChannel()) || []).length - 1, raw: ln, kind: 'line', t: Date.now() }, null, sid);
+      shown += 1;
+      notices.push({ t: '（发来一张贴图）', tag: 'birdcage-bubble-' + turn + '-' + shown });
+      await new Promise((r) => setTimeout(r, 420));
+      continue;
+    }
     const t = onlineText(ln);
     if (!t) continue;
     addBubble('him', t, 'say', { hi: (histOf(curChannel()) || []).length - 1, raw: ln, kind: 'line', t: Date.now() });
@@ -2566,6 +2608,12 @@ function renderOnlineHistory(hist) {
   }
   hist.forEach((m, i) => {
     if (m.role === 'user') {
+      const sName = (m.stk && m.stk.name) || stkNameOf(m.content);
+      if (sName) {
+        const sid = (m.stk && m.stk.id) || stkIdByName(sName);
+        if (sid) addBubble('me', '', '', { hi: i, kind: 'record', t: m.t }, null, sid);
+        return;
+      }
       const imgs = Array.isArray(m.img) ? m.img.filter(Boolean) : [];
       // 有缩略图就把图放回气泡里，那行「（她发了一张图片：…）」的文字占位不再显示
       imgs.forEach((u) => addBubble('me', '', '', { hi: i, kind: 'record', t: m.t }, u));
@@ -2578,6 +2626,12 @@ function renderOnlineHistory(hist) {
     } else {
       String(m.content).split('\n').map((s) => s.trim()).filter(Boolean)
         .forEach((ln) => {
+          const sName = stkNameOf(ln);
+          if (sName) {
+            const sid = stkIdByName(sName);
+            if (sid) addBubble('him', '', 'say', { hi: i, raw: ln, kind: 'line', t: m.t }, null, sid);
+            return;
+          }
           const t = onlineText(ln);
           if (t) addBubble('him', t, 'say', { hi: i, raw: ln, kind: 'line', t: m.t });
         });
@@ -2755,25 +2809,143 @@ $('#lineAlbum').onclick = () => {
   inp.onchange = () => { if (inp.files && inp.files[0]) handlePickedFile(inp.files[0]); };
   inp.click();
 };
-/* 表情：小面板，点一个直接插进输入框 */
+/* 表情 + 貼圖：同一个入口（输入框右边那个笑脸）。
+   上面一排是常用表情，直接插进输入框；下面是导入的貼圖，点一下就直接发出去。 */
 const EMOJIS = ['😀','😄','🥰','😘','😢','😡','🤔','😴','🥺','😎','💗','✨','🌸','🍓','🐹'];
 const emojiPop = $('#emojiPop');
-emojiPop.innerHTML = EMOJIS.map((e) => '<span class="ep-item">' + e + '</span>').join('');
-emojiPop.addEventListener('click', (e) => {
-  const it = e.target.closest('.ep-item');
-  if (!it) return;
-  const inp = $('#lineInput');
-  inp.value += it.textContent;
-  inp.focus();
-  emojiPop.classList.remove('show');
+const stkPop = $('#stkPop');
+const stkEmos = $('#stkEmos');
+if (stkEmos) {
+  stkEmos.innerHTML = EMOJIS.map((e) => '<span class="ep-item">' + e + '</span>').join('');
+  stkEmos.addEventListener('click', (e) => {
+    const it = e.target.closest('.ep-item');
+    if (!it) return;
+    const inp = $('#lineInput');
+    inp.value += it.textContent;
+    inp.focus();
+    closeStkPop();
+  });
+}
+function closeStkPop() {
+  if (stkPop) stkPop.classList.remove('show');
+  if (emojiPop) emojiPop.classList.remove('show');
+}
+/* 贴图网格：图片是懒加载的（IndexedDB 里存的是原图，直接塞进 DOM 太重） */
+function paintStkGrid() {
+  const grid = $('#stkGrid');
+  if (!grid) return;
+  const list = (window.Stk && Stk.metas) || [];
+  const cnt = $('#stkCount');
+  const empty = $('#stkEmpty');
+  if (cnt) cnt.textContent = list.length ? list.length + ' 张' : '';
+  if (empty) empty.style.display = list.length ? 'none' : 'block';
+  grid.innerHTML = '';
+  list.forEach((m) => {
+    const cell = document.createElement('button');
+    cell.className = 'stk-cell';
+    cell.type = 'button';
+    cell.title = m.meaning || '';
+    cell.dataset.id = m.id;
+    const im = document.createElement('img');
+    im.alt = m.meaning || '';
+    cell.appendChild(im);
+    grid.appendChild(cell);
+    Stk.srcOf(m.id).then((u) => { if (u) im.src = u; });
+  });
+}
+if (window.Stk) Stk.onChange(paintStkGrid);
+if (window.Stk) Stk.ready.then(paintStkGrid);
+
+$('#stkGrid') && $('#stkGrid').addEventListener('click', (e) => {
+  const cell = e.target.closest('.stk-cell');
+  if (!cell) return;
+  sendSticker(cell.dataset.id);
 });
+
 $('#lineEmoji').onclick = (e) => {
   e.stopPropagation();
-  emojiPop.classList.toggle('show');
+  const open = stkPop && stkPop.classList.contains('show');
+  closeStkPop();
+  if (!open && stkPop) { paintStkGrid(); stkPop.classList.add('show'); }
 };
 document.addEventListener('click', (e) => {
-  if (!e.target.closest('#emojiPop') && !e.target.closest('#lineEmoji')) emojiPop.classList.remove('show');
+  if (!e.target.closest('#stkPop') && !e.target.closest('#lineEmoji') &&
+      !e.target.closest('#emojiPop') && !e.target.closest('#stkSheet')) {
+    closeStkPop();
+  }
 });
+
+/* ---------------- 贴图：发送 / 导入 / 删除 ---------------- */
+function sendSticker(id) {
+  if (!window.Stk) return;
+  const m = Stk.meta(id);
+  if (!m) return;
+  closeStkPop();
+  if (S.busy) { toast('等他回完这一句再发贴图'); return; }
+  // 先把自己这条画出来（贴图不走 enqueue 的合并队列，直接发）
+  addBubble('me', '', '', { t: Date.now() }, null, m.id);
+  sendChat({ text: '', channel: curChannel(), sticker: { id: m.id, name: m.meaning } });
+}
+function stkSheetPaint() {
+  const box = $('#stkPacks');
+  if (!box || !window.Stk) return;
+  const packs = Stk.packs();
+  box.innerHTML = packs.length ? '' : '<div class="stk-pack"><span>还没有导入过贴图包</span></div>';
+  packs.forEach((p) => {
+    const row = document.createElement('div');
+    row.className = 'stk-pack';
+    const nm = document.createElement('span');
+    nm.textContent = p.cat + ' · ' + p.n + ' 张';
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.textContent = '删除';
+    del.onclick = async () => {
+      const n = await Stk.removePack(p.cat);
+      stkSheetPaint();
+      paintStkGrid();
+      toast('已删除 ' + p.cat + '（' + n + ' 张）');
+    };
+    row.appendChild(nm); row.appendChild(del);
+    box.appendChild(row);
+  });
+}
+function openStkSheet() {
+  stkSheetPaint();
+  const sh = $('#stkSheet');
+  if (sh) sh.classList.add('show');
+  closeStkPop();
+}
+function closeStkSheet() {
+  const sh = $('#stkSheet');
+  if (sh) sh.classList.remove('show');
+}
+if ($('#stkAdd')) $('#stkAdd').onclick = (e) => { e.stopPropagation(); openStkSheet(); };
+if ($('#stkSheetClose')) $('#stkSheetClose').onclick = closeStkSheet;
+if ($('#stkSheet')) $('#stkSheet').addEventListener('click', (e) => { if (e.target.id === 'stkSheet') closeStkSheet(); });
+if ($('#stkUrlGo')) $('#stkUrlGo').onclick = async () => {
+  const box = $('#stkUrl');
+  const u = String((box && box.value) || '').trim();
+  if (!u) { toast('先把贴图包链接贴进来'); return; }
+  toast('正在导入…');
+  const r = await Stk.importURL(u);
+  if (!r.ok) { toast(r.error || '导入失败'); return; }
+  toast('导入 ' + r.added + ' 张' + (r.skipped ? '（跳过 ' + r.skipped + '）' : ''));
+  if (box) box.value = '';
+  stkSheetPaint();
+  paintStkGrid();
+};
+if ($('#stkFileGo')) $('#stkFileGo').onclick = () => { const f = $('#stkFile'); if (f) f.click(); };
+if ($('#stkFile')) $('#stkFile').onchange = async (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const txt = await f.text();
+  const r = await Stk.importText(txt);
+  e.target.value = '';
+  if (!r.ok) { toast(r.error || '导入失败'); return; }
+  toast('导入 ' + r.added + ' 张' + (r.skipped ? '（跳过 ' + r.skipped + '）' : ''));
+  stkSheetPaint();
+  paintStkGrid();
+};
 /* 麦克风：支持语音识别就转文字，不支持就提示用键盘 */
 $('#lineMic').onclick = () => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;

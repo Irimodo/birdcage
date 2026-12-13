@@ -1234,6 +1234,76 @@ body.standalone .online .line-composer {
 }
 .online .emoji-pop.show { display: grid !important; }
 .online .ep-item { font-size: 20px; cursor: pointer; line-height: 1; }
+
+/* ---------- 貼圖（表情包）---------- */
+.online .stk-pop {
+  position: absolute !important; bottom: 100% !important; right: 10px !important;
+  width: min(320px, 86vw); max-height: 46vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background: #FFF !important; border: 1px solid #E8E8E8 !important; border-radius: 16px !important;
+  padding: 8px 10px 10px !important; display: none !important;
+  box-shadow: 0 6px 22px rgba(0,0,0,.14); z-index: 6;
+}
+.online .stk-pop.show { display: block !important; }
+.online .stk-emos {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+  padding: 2px 2px 8px; border-bottom: 1px solid #F2F2F2; margin-bottom: 8px;
+}
+.online .stk-emos span { font-size: 20px; line-height: 1.2; text-align: center; cursor: pointer; }
+.online .stk-head { display: flex; align-items: center; gap: 8px; padding: 2px 2px 8px; }
+.online .stk-head b { font-size: 13px; color: #333; font-weight: 600; }
+.online .stk-head i { font-style: normal; font-size: 12px; color: #9B9B9B; flex: 1 1 auto; }
+.online .stk-add {
+  width: 26px; height: 26px; border-radius: 50%; border: 1px solid #E2E2E2;
+  background: #FAFAFA; color: #333; font-size: 17px; line-height: 1; padding: 0; flex: none;
+}
+.online .stk-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.online .stk-cell {
+  border: 0; background: #F7F7F7; border-radius: 10px; padding: 3px; aspect-ratio: 1 / 1;
+  display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer;
+}
+.online .stk-cell:active { background: #EDEDED; }
+.online .stk-cell img { max-width: 100%; max-height: 100%; display: block; border-radius: 8px; }
+.online .stk-empty { font-size: 12px; color: #9B9B9B; line-height: 1.6; padding: 6px 2px 2px; }
+/* 贴图气泡：不要白底、不要绿底、不要尖角，只有图本身 */
+.bubble.has-stk { padding: 0 !important; background: transparent !important; clip-path: none !important; }
+.online .brow.me .bubble.has-stk, .online .brow.him .bubble.has-stk {
+  padding: 0 !important; background: transparent !important; box-shadow: none !important;
+  margin-left: 0 !important; margin-right: 0 !important; border-radius: 0 !important;
+  min-height: 0 !important; line-height: 0 !important;
+}
+.online .brow.me .bubble.has-stk::after, .online .brow.him .bubble.has-stk::after { display: none !important; }
+.bubble-stk { display: block; width: 124px; height: 124px; object-fit: contain; }
+
+/* 导入面板 */
+.stk-sheet {
+  position: fixed; inset: 0; z-index: 80; display: none;
+  align-items: center; justify-content: center; background: rgba(0,0,0,.34);
+}
+.stk-sheet.show { display: flex; }
+.stk-card {
+  width: min(340px, 88vw); max-height: 82vh; overflow-y: auto;
+  background: #FFF; border-radius: 18px; padding: 16px; color: #111;
+  box-shadow: 0 12px 40px rgba(0,0,0,.24); font-size: 14px;
+  font-family: -apple-system, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", sans-serif;
+}
+.stk-title { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+.stk-url { display: flex; gap: 8px; }
+.stk-url input {
+  flex: 1 1 auto; min-width: 0; border: 1px solid #E2E2E2; border-radius: 10px;
+  padding: 8px 10px; font: inherit; font-size: 13px; color: #111; background: #FFF;
+}
+.stk-url button, .stk-file, .stk-close {
+  border: 1px solid #E2E2E2; background: #FAFAFA; border-radius: 10px;
+  padding: 8px 12px; font: inherit; font-size: 13px; color: #222; cursor: pointer;
+}
+.stk-file { width: 100%; margin-top: 8px; }
+.stk-close { width: 100%; margin-top: 12px; }
+.stk-packs { margin-top: 10px; }
+.stk-pack { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 7px 0; border-top: 1px solid #F0F0F0; }
+.stk-pack span { flex: 1 1 auto; color: #333; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stk-pack button { border: 0; background: transparent; color: #D14343; font-size: 12px; padding: 2px 0; }
+.stk-note { font-size: 11.5px; color: #9B9B9B; margin-top: 10px; line-height: 1.55; }
+.stk-note code { background: #F4F4F4; padding: 1px 4px; border-radius: 4px; }
 .online .del-sheet { background: #FFF !important; border: 1px solid #E6E6E6 !important; }
 .online .del-sheet .ds-text { color: #111 !important; }
 .online .ds-cancel, .online .ds-more { color: #333 !important; border-color: #DCDCDC !important; background: #FAFAFA !important; }
@@ -1418,6 +1488,10 @@ html.in-online, html:has(body.in-online) { background: #FFFFFF !important; }
 /* ---------- 132/134：我方气泡只有「最新那一条」带尖角，连发中间几条不带 ---------- */
 .online .brow.me .bubble::after { display: none !important; }
 .online .brow.me.tail .bubble::after { display: block !important; }
+/* 贴图气泡例外：不管是不是最新一条都不带尖角，只有图 */
+.online .brow.me.tail .bubble.has-stk::after,
+.online .brow.him.tail .bubble.has-stk::after,
+.online .brow.cont .bubble.has-stk::after { display: none !important; }
 
 /* ================================================================
    线上 · 消息列表（点「线上」先看到这个）
