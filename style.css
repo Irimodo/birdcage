@@ -816,11 +816,12 @@ body.touch .seg-btn { font-size: 19px; padding: 9px 14px; }
 .del-sheet.on { display: flex; }
 .ds-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .86; }
 .ds-btns { display: flex; gap: 6px; flex: none; }
-.ds-cancel, .ds-del {
+.ds-cancel, .ds-del, .ds-more {
   font: inherit; font-size: 12px; padding: 5px 11px; border-radius: 8px; cursor: pointer;
   border: 1px solid rgba(200,169,122,.34); background: transparent; color: #ece3d4;
 }
 .ds-del { background: #a2453b; border-color: #a2453b; color: #fff; }
+.ds-more { border-color: rgba(200,169,122,.55); }
 .brow.sel .bubble { outline: 2px solid rgba(200,169,122,.75); outline-offset: 2px; }
 .bubble { -webkit-touch-callout: none; }
 /* 自己的气泡可以直接点进去改字：给光标、给选中能力 */
@@ -830,7 +831,40 @@ body.touch .seg-btn { font-size: 19px; padding: 9px 14px; }
 .say[contenteditable="true"]:focus { outline: none; }
 .bubble.editing { outline: 1px dashed rgba(200,169,122,.8); outline-offset: 2px; }
 body.touch .del-sheet { font-size: 15px; padding: 10px 12px; }
-body.touch .ds-cancel, body.touch .ds-del { font-size: 15px; padding: 8px 16px; }
+body.touch .ds-cancel, body.touch .ds-del, body.touch .ds-more { font-size: 15px; padding: 8px 16px; }
+
+/* 多选删除：勾选圈 + 底部操作条 */
+.line-body.ms-on { padding-bottom: 96px; }
+.line-body.ms-on .brow { position: relative; padding-left: 32px; }
+.line-body.ms-on .brow.me { padding-left: 0; padding-right: 32px; }
+.line-body.ms-on .brow.sys { display: none; }
+.brow .ms-check {
+  position: absolute; left: 3px; top: 50%; transform: translateY(-50%);
+  width: 21px; height: 21px; box-sizing: border-box; border-radius: 50%;
+  border: 1.5px solid #C9C9C9; background: #fff;
+}
+.brow.me .ms-check { left: auto; right: 3px; }
+.brow.picked .ms-check { background: #0B93F6; border-color: #0B93F6; }
+.brow.picked .ms-check::after {
+  content: ''; position: absolute; left: 6px; top: 5px; width: 8px; height: 4px;
+  border-left: 1.8px solid #fff; border-bottom: 1.8px solid #fff;
+  transform: rotate(-45deg);
+}
+.ms-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 8;
+  display: none; align-items: center; gap: 10px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: #fff; border-top: 1px solid #EDEDED;
+}
+.ms-bar.on { display: flex; }
+.ms-cancel, .ms-del {
+  font: inherit; font-size: 15px; padding: 8px 18px; border-radius: 999px; cursor: pointer;
+  border: 1px solid #E2E2E2; background: #fff; color: #333;
+}
+.ms-count { flex: 1; text-align: center; font-size: 14px; color: #666; }
+.ms-del { background: #E4453A; border-color: #E4453A; color: #fff; }
+.ms-del[disabled] { opacity: .4; }
+.online.ms-mode .line-composer { display: none !important; }
 
 /* ================= 手机版适配（iOS/安卓浏览器 + 加到主屏幕） ================= */
 /* 舞台仍是 816×624 的等比缩放；这里只是把「单位」里的字号/控件放大，
@@ -1193,6 +1227,7 @@ body.in-online #stage { background: transparent !important; }
 .online .ep-item { font-size: 20px; cursor: pointer; line-height: 1; }
 .online .del-sheet { background: #FFF !important; border: 1px solid #E6E6E6 !important; }
 .online .del-sheet .ds-text { color: #111 !important; }
+.online .ds-cancel, .online .ds-more { color: #333 !important; border-color: #DCDCDC !important; background: #FAFAFA !important; }
 
 /* ---------- 120-122：底栏必须贴到屏幕最底 ---------- */
 /* 手机网页的布局区常常比屏幕矮一截（状态栏、底部横条都算在里面），聊天层最高只能画到那条线，

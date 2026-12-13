@@ -148,6 +148,14 @@ function syncChatPad() {
   const comp = document.querySelector('.line-composer');
   if (!bodyEl || !comp) return;
   const s = parseFloat(getComputedStyle(stage).getPropertyValue('--scale')) || 1;
+  // 输入栏被藏起来（多选态 / 消息列表）时它的 top 会变成 0，
+  // 照旧算会得出一千多像素的下边距，消息直接被顶出屏幕。
+  if (getComputedStyle(comp).display === 'none') {
+    const bar = $('#msBar');
+    const bh = bar && bar.classList.contains('on') ? bar.getBoundingClientRect().height : 0;
+    bodyEl.style.paddingBottom = Math.round(bh / s) + 28 + 'px';
+    return;
+  }
   const stageBottom = stage.getBoundingClientRect().bottom;
   let top = comp.getBoundingClientRect().top;
   const hint = $('#lineHint');
@@ -2260,6 +2268,8 @@ function openDelSheet(row) {
   delTarget = row;
   document.querySelectorAll('#lineBody .brow.sel').forEach((n) => n.classList.remove('sel'));
   row.classList.add('sel');
+  const delBtn = $('#dsDel');
+  if (delBtn) delBtn.style.display = row.classList.contains('me') ? '' : 'none';
   const raw = (row.dataset.raw || row.textContent || '').trim();
   $('#dsText').textContent = raw.length > 28 ? raw.slice(0, 28) + '…' : raw;
   const sheet = $('#delSheet');
@@ -2296,11 +2306,92 @@ async function deleteOneBubble(row) {
     if (!r.ok) { toast(r.error || '删不掉这一条'); return; }
     setHistOf(curChannel(), r.history || []);
     if (S.chatView === 'chat') renderOnlineHistory(histOf(curChannel()));
+    renderChatList();
     updateRetryBtn();
     if ($('#drawer').classList.contains('open') && (S.histView || 'offline') === 'online') paintHistView(false);
   } catch (e) {
     toast('删除失败：' + e.message);
   }
+}
+
+/* ── 多选删除 ────────────────────────────────────────── */
+function msPaint() {
+  const body = $('#lineBody');
+  if (!body || !S.msSel) return;
+  body.querySelectorAll('.brow').forEach((row) => {
+    if (!row.dataset.hi || row.classList.contains('sys')) { row.classList.remove('picked'); return; }
+    row.classList.toggle('picked', S.msSel.has(Number(row.dataset.hi)));
+  });
+  const n = S.msSel.size;
+  const c = $('#msCount');
+  if (c) c.textContent = n ? '已选 ' + n + ' 条' : '选几条要删的';
+  const d = $('#msDel');
+  if (d) d.disabled = n === 0;
+}
+
+function msEnter(seedHi) {
+  const body = $('#lineBody');
+  if (!body) return;
+  closeDelSheet();
+  try { inputEl.blur(); } catch (_) {}
+  S.msSel = new Set();
+  if (Number.isInteger(seedHi) && seedHi >= 0) S.msSel.add(seedHi);
+  body.classList.add('ms-on');
+  const layer = $('#online');
+  if (layer) layer.classList.add('ms-mode');
+  body.querySelectorAll('.brow').forEach((row) => {
+    if (!row.dataset.hi || row.classList.contains('sys')) return;
+    if (!row.querySelector('.ms-check')) {
+      const c = document.createElement('span');
+      c.className = 'ms-check';
+      row.appendChild(c);
+    }
+  });
+  const bar = $('#msBar');
+  if (bar) bar.classList.add('on');
+  syncChatPad();
+  msPaint();
+}
+
+function msExit() {
+  S.msSel = null;
+  const body = $('#lineBody');
+  if (body) {
+    body.classList.remove('ms-on');
+    body.querySelectorAll('.ms-check').forEach((n) => n.remove());
+    body.querySelectorAll('.brow.picked').forEach((n) => n.classList.remove('picked'));
+  }
+  const layer = $('#online');
+  if (layer) layer.classList.remove('ms-mode');
+  const bar = $('#msBar');
+  if (bar) bar.classList.remove('on');
+  syncChatPad();
+}
+
+async function msDelete() {
+  if (!S.msSel || !S.msSel.size) return;
+  if (S.busy) { toast('等这一轮回复完再删'); return; }
+  const ch = curChannel();
+  const idx = [...S.msSel].filter((n) => Number.isInteger(n)).sort((a, b) => b - a);
+  const want = idx.length;
+  msExit();
+  let removed = 0;
+  try {
+    for (const i of idx) {
+      const r = await getJSON('/api/history/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel: ch, index: i, count: 1 }),
+      });
+      if (r && r.ok) { removed += 1; if (r.history) setHistOf(ch, r.history); }
+    }
+  } catch (e) {
+    toast('删除失败：' + e.message);
+  }
+  if (S.chatView === 'chat') renderOnlineHistory(histOf(ch));
+  renderChatList();
+  updateRetryBtn();
+  if (removed) toast('删掉 ' + removed + ' 条' + (removed < want ? '，另有几条没找到' : ''));
 }
 
 function bindLongPress() {
@@ -2396,6 +2487,7 @@ async function playOnlineReply(reply) {
 
 function renderOnlineHistory(hist) {
   const body = $('#lineBody');
+  if (S.msSel) msExit();
   body.innerHTML = '';
   typingRow = null;
   if (!hist.length) {
@@ -2668,6 +2760,24 @@ $('#dsDel').onclick = async () => {
   closeDelSheet();
   if (row) await deleteOneBubble(row);
 };
+$('#dsMore').onclick = () => {
+  const row = delTarget;
+  const hi = row ? Number(row.dataset.hi) : NaN;
+  msEnter(hi);
+};
+$('#msCancel').onclick = () => msExit();
+$('#msDel').onclick = () => msDelete();
+$('#lineBody').addEventListener('click', (e) => {
+  if (!S.msSel) return;
+  const row = e.target && e.target.closest ? e.target.closest('.brow') : null;
+  if (!row) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const hi = Number(row.dataset.hi);
+  if (!Number.isInteger(hi)) return;
+  if (S.msSel.has(hi)) S.msSel.delete(hi); else S.msSel.add(hi);
+  msPaint();
+}, true);
 $('#lineBody').addEventListener('scroll', () => { if (delTarget) closeDelSheet(); }, { passive: true });
 $('#lineInput').addEventListener('input', updateRetryBtn);
 $('#lineHint').onclick = () => flushQueue();

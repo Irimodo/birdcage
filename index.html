@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="143">
+<html lang="zh-CN" data-build="144">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
 <link rel="icon" href="icon-192.png?v=22">
-<link rel="stylesheet" href="style.css?v=85">
+<link rel="stylesheet" href="style.css?v=86">
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
@@ -434,6 +434,7 @@
     <div class="del-sheet" id="delSheet">
       <div class="ds-text" id="dsText"></div>
       <div class="ds-btns">
+        <button class="ds-more" id="dsMore">多选</button>
         <button class="ds-cancel" id="dsCancel">取消</button>
         <button class="ds-del" id="dsDel">删除</button>
       </div>
@@ -513,11 +514,16 @@
       <div class="line-hint" id="lineHint"></div>
       <div class="emoji-pop" id="emojiPop"></div>
     </div>
+    <div class="ms-bar" id="msBar">
+      <button class="ms-cancel" id="msCancel">取消</button>
+      <span class="ms-count" id="msCount">选几条要删的</span>
+      <button class="ms-del" id="msDel" disabled>删除</button>
+    </div>
   </div>
 
 <script src="pure-data.js?v=51"></script>
 <script src="engine.js?v=88"></script>
-<script src="app.js?v=113"></script>
+<script src="app.js?v=114"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>
