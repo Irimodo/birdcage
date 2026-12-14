@@ -438,6 +438,20 @@ function deleteMemory(mid) {
   return true;
 }
 function clearMemory() { writeRaw(MEM_KEY, []); }
+/* kind === 'user' 的条目是「日记」（关于実雪自己），和帳的记忆分开清：
+   在设置里清空记忆只该清帳记的事，不该把她那本日记一起撕了。 */
+function clearMemoryKeepDiary() {
+  const mem = loadMemory();
+  const rest = mem.filter((x) => x.kind === 'user');
+  writeRaw(MEM_KEY, rest);
+  return rest;
+}
+function clearDiary() {
+  const mem = loadMemory();
+  const rest = mem.filter((x) => x.kind !== 'user');
+  writeRaw(MEM_KEY, rest);
+  return rest;
+}
 
 /* ---------------- 备份 / 迁移 ---------------- */
 function exportPayload() {
@@ -2122,10 +2136,17 @@ async function request(url, opt) {
       return { ok: true, dream: !!s.dream, dream_timeline: s.dream_timeline || '', state: s };
     }
     if (path === '/api/memory/clear') {
-      clearMemory();
+      // keep_diary：只清帳的记忆，日记（kind=user）原样留着
+      const keepDiary = body.keep_diary === true || body.keep_diary === 'true' || body.scope === 'memory';
+      if (keepDiary) clearMemoryKeepDiary(); else clearMemory();
       writeRaw(HIST_KEY, { offline: [], online: [], online2: [] });
       writeRaw(SUMMARY_KEY, { n: 0, t: stamp(false) });
-      return { ok: true, memory: [] };
+      return { ok: true, memory: keepDiary ? loadMemory() : [] };
+    }
+    if (path === '/api/memory/clear_diary') {
+      // 只清日记（关于她的条目），帳的记忆和对话流水都不动
+      const rest = clearDiary();
+      return { ok: true, memory: rest };
     }
     if (path === '/api/import') {
       try {

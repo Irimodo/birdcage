@@ -632,6 +632,9 @@ body.touch .seg-btn { font-size: 19px; padding: 9px 14px; }
 .btn:hover { border-color: rgba(200,169,122,.7); color: var(--gold); }
 .btn.primary { background: linear-gradient(180deg, rgba(200,169,122,.95), rgba(160,131,90,.95)); color: #191310; border: 0; }
 .btn.primary:hover { filter: brightness(1.08); }
+.btn.warn { color: #e7b3a8; border-color: rgba(231,179,168,.4); }
+.btn.warn:hover { color: #ffd9d3; border-color: rgba(255,217,211,.7); }
+.diary-clear { margin-top: 10px; display: block; }
 .status { flex: 1; font-size: 12px; color: #8f8474; }
 
 /* 遮罩（面板打开时）不铺满，只压住舞台边角 */

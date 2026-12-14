@@ -3146,10 +3146,11 @@ if ($('#csClearCtx')) $('#csClearCtx').onclick = async () => {
   } catch (e) { toast('删除失败：' + e.message); }
 };
 if ($('#csClearMem')) $('#csClearMem').onclick = async () => {
-  if (!confirm('清空记忆与全部对话流水？人设、素材、设置都不会动。')) return;
+  if (!confirm('清空帳的记忆与全部对话流水？日记里的条目会留着（要删日记，去「日记」里单独清）。')) return;
   try {
     const r = await getJSON('/api/memory/clear', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ keep_diary: true }),
     });
     if (r && r.ok === false) { toast(r.error || '清空失败'); return; }
     S.histOnline = [];
@@ -3160,7 +3161,8 @@ if ($('#csClearMem')) $('#csClearMem').onclick = async () => {
     renderChatList();
     updateRetryBtn();
     closeChatSet();
-    toast('已清空记忆和上下文');
+    loadMemory();   // 记忆清掉了，日记里那本还在，界面两边都刷一下
+    toast('已清空记忆和上下文（日记保留）');
   } catch (e) { toast('清空失败：' + e.message); }
 };
 
@@ -3758,6 +3760,30 @@ if ($('#btnDiaryAdd')) {
     if (e.key === 'Enter') { e.preventDefault(); addDiary(); }
   });
 }
+/* 清空日记：只清「关于她」这一本，帳的记忆和对话流水一条都不动。 */
+if ($('#diaryClearAll')) {
+  $('#diaryClearAll').onclick = async () => {
+    const n = diaryItems().length;
+    if (!n) { toast('日记本来就是空的'); return; }
+    if (!confirm('清空日记里的 ' + n + ' 条？帳的记忆和聊过的对话都留着。')) return;
+    const btn = $('#diaryClearAll');
+    btn.disabled = true;
+    try {
+      const r = await getJSON('/api/memory/clear_diary', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+      });
+      if (r && r.ok === false) { toast(r.error || '清空失败'); return; }
+      S.memory = r.memory || (S.memory || []).filter((x) => x.kind !== 'user');
+      renderMemory();
+      renderDiary();
+      toast('日记已清空');
+    } catch (e) {
+      toast('清空失败：' + e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+}
 $('#memClose').onclick = closeMemory;
 
 if ($('#btnSumNow')) {
@@ -4086,11 +4112,12 @@ $('#btnClearHist').onclick = async () => {
 };
 
 $('#btnClearMem').onclick = async () => {
-  if (!confirm('清空记忆与对话流水？人设、素材、设置都不会动。')) return;
-  await getJSON('/api/memory/clear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  if (!confirm('清空帳的记忆与全部对话流水？日记里的条目会留着（要删日记，去「日记」里单独清）。')) return;
+  await getJSON('/api/memory/clear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keep_diary: true }) });
   sayEl().textContent = '';
   $('#histLog').innerHTML = '';
-  toast('已清空');
+  loadMemory();
+  toast('已清空（日记保留）');
 };
 
 /* ---------------- 线上聊天外观：选图 / 清除 ---------------- */
