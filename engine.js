@@ -1909,6 +1909,14 @@ async function chat(body) {
       if (applied.apart === true) applied.guest = '';
     }
   }
+  /* 反过来也一样：模型写了「他推门进来」「回到屋里」，却没写 @@STATE apart=false，
+     立绘就一直藏着，下一句台词只有字没有人。这里补一个回场信号，
+     前端收到 apart=false 才播「从左边走进来」的动画。 */
+  if (channel === 'offline' && !loadState().dream && loadState().apart) {
+    const body = String(reply);
+    const cameBack = /(推门(?:进来|而入|走进)|走进(?:屋里|屋子|房间|来)|回到(?:了)?(?:屋里|房间|我身边)|他回来了)/.test(body);
+    if (cameBack && !('apart' in applied)) applied.apart = false;
+  }
   if (channel === 'offline' && Object.keys(applied).length) saveState(applied);
   // 记忆只由每 30 轮的自动总结写入；忽略模型偶尔漏出的 @@MEMO，避免又变成一句话一条。
   // addMemory(parsed.memos);

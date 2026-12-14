@@ -66,11 +66,12 @@ html, body {
   background-position: center center;
   background-size: cover;
   opacity: 0;
+  scale: 1.045;
   pointer-events: none;
-  transition: opacity .35s ease;
+  transition: opacity .35s ease, scale .5s cubic-bezier(.2,.85,.25,1);
   z-index: 4;
 }
-.near.show { opacity: 1; pointer-events: auto; }
+.near.show { opacity: 1; scale: 1; pointer-events: auto; }
 
 .sprite {
   inset: auto 0 0 0;
@@ -84,7 +85,8 @@ html, body {
 .sprite.swap { opacity: 0; transform: translateY(6px); }
 .sprite.away { opacity: 0; }   /* 近景时把半身收起来，避免两张叠影 */
 
-/* 配角（平井鏡太郎）：站右侧、略矮一点；帳退到左侧让位（不变暗） */
+/* 配角（平井鏡太郎）：站右侧、略矮一点；帳退到左侧让位（不变暗）
+   出场/退场走「侧滑」，不是凭空显影：translate 单独动，不碰 transform。 */
 .guest-sprite {
   position: absolute;
   right: -2%;
@@ -95,12 +97,22 @@ html, body {
   align-items: flex-end;
   justify-content: center;
   opacity: 0;
-  transform: translateX(10%);
-  transition: opacity .3s ease, transform .3s ease;
+  translate: 34% 0;
+  transition: opacity .26s ease-in, translate .3s cubic-bezier(.5,0,.75,0);
   pointer-events: none;
   z-index: 3;
 }
-.guest-sprite.show { opacity: 1; transform: none; }
+.guest-sprite.show {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity .4s ease-out, translate .48s cubic-bezier(.2,.85,.25,1);
+}
+/* 转身就走：先滑出再清图（JS 负责延时移除 src） */
+.guest-sprite.leaving {
+  opacity: 0;
+  translate: 36% 0;
+  transition: opacity .24s ease-in, translate .28s cubic-bezier(.5,0,.75,0);
+}
 .guest-sprite img {
   height: 100%;
   width: auto;
@@ -123,15 +135,81 @@ html, body {
   100% { transform: translateX(-16%) scale(1); }
 }
 
+/* ---------- 立绘动效：进场 / 退场 / 受击 ----------
+   位移一律用独立的 translate 属性，和 .shift/.pat 的 transform 互不干扰；
+   transform 还是管「让位」和「被戳」，translate 管「从侧边走进走出」和「挨打」。 */
+.sprite { translate: 0 0; }
+.sprite.gone { opacity: 0 !important; visibility: hidden; }
+.sprite.enter-l { animation: sInL .54s cubic-bezier(.19,.9,.24,1) both; }
+.sprite.enter-r { animation: sInR .54s cubic-bezier(.19,.9,.24,1) both; }
+.sprite.leave-l { animation: sOutL .34s cubic-bezier(.55,.06,.68,.19) both; }
+.sprite.leave-r { animation: sOutR .34s cubic-bezier(.55,.06,.68,.19) both; }
+@keyframes sInL {
+  0% { translate: -22% 0; opacity: 0; }
+  30% { opacity: 1; }
+  100% { translate: 0 0; opacity: 1; }
+}
+@keyframes sInR {
+  0% { translate: 22% 0; opacity: 0; }
+  30% { opacity: 1; }
+  100% { translate: 0 0; opacity: 1; }
+}
+@keyframes sOutL {
+  0% { translate: 0 0; opacity: 1; }
+  100% { translate: -21% 0; opacity: 0; }
+}
+@keyframes sOutR {
+  0% { translate: 0 0; opacity: 1; }
+  100% { translate: 21% 0; opacity: 0; }
+}
+
+/* 挨了一下的抖动：短、狠、立刻停，不做弹簧回弹 */
+.sprite.hit { animation: hitShake .42s cubic-bezier(.36,.07,.19,.97) both; }
+.guest-sprite.hit { animation: hitShake .42s cubic-bezier(.36,.07,.19,.97) both; }
+@keyframes hitShake {
+  0%, 100% { translate: 0 0; }
+  10% { translate: -2.4% .5%; }
+  26% { translate: 2.1% -.4%; }
+  42% { translate: -1.5% .3%; }
+  58% { translate: 1% -.2%; }
+  76% { translate: -.5% 0; }
+}
+/* 重击时画面整体轻晃一下（只有最重那级才给）。
+   竖屏下 .pic 靠 transform: translateX(-50%) 居中，所以镜头晃必须走 translate，
+   否则动画一接管 transform，整幅画会瞬移半个屏幕。 */
+.pic.pic-hit { animation: picHit .5s cubic-bezier(.36,.07,.19,.97); }
+@keyframes picHit {
+  0%, 100% { translate: 0 0; }
+  12% { translate: 3px 1px; }
+  30% { translate: -2px -1px; }
+  50% { translate: 2px 1px; }
+  72% { translate: -1px 0; }
+}
+/* 重击的白闪 */
+.flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 7;
+}
+.flash.on { animation: flashOut .26s ease-out; }
+@keyframes flashOut {
+  0% { opacity: .42; }
+  100% { opacity: 0; }
+}
+
 .cg {
   background-size: cover;
   background-position: center;
   opacity: 0;
+  scale: 1.03;
   pointer-events: none;
-  transition: opacity .8s ease;
+  transition: opacity .8s ease, scale 1.1s ease-out;
   z-index: 5;
 }
-.cg.show { opacity: 1; }
+.cg.show { opacity: 1; scale: 1; }
 
 .vignette {
   position: absolute; inset: 0; z-index: 6; pointer-events: none;
@@ -329,7 +407,7 @@ body.touch .hrow { font-size: 26px; line-height: 1.7; }
 
 /* 角色视角：他不在画面里（用户就在他身体里） */
 body.pov-char .near { opacity: 0 !important; pointer-events: none; }
-body.pov-user.apart .sprite,
+/* 分开（他不在场）时立绘靠 .gone 收起来，好让退场动画先滑完再消失 */
 body.pov-user.apart .near { opacity: 0 !important; pointer-events: none; }
 /* 梦里他成了动物／影子／物件：没有对应立绘，画面留空只走文字 */
 body.formless .sprite,

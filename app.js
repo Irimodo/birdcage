@@ -387,21 +387,60 @@ function showCg(id) {
   el.onclick = () => el.classList.remove('show');
 }
 
-/* 配角立绘（平井鏡太郎）：他出场时站在画面右侧，帳自动退到左侧给他让位（不变暗） */
+/* 配角立绘（平井鏡太郎）：他出场时站在画面右侧，帳自动退到左侧给他让位（不变暗）
+   出场从右侧滑进来，退场朝右侧滑出去，换表情就不重播入场。 */
+let guestTimer = 0;
 function setGuest(id, faceKey, instant) {
   const el = $('#sprite2');
   const img = $('#sprite2img');
   const bust = $('#sprite');
   const g = (S.manifest.guests || {})[id];
   if (!g) {
-    el.classList.remove('show');
-    if (img) img.removeAttribute('src');
+    if (el.classList.contains('show') || el.classList.contains('leaving')) {
+      if (instant) {
+        el.classList.remove('show', 'leaving');
+        if (img) img.removeAttribute('src');
+      } else {
+        // 先滑出去，片子滑完了再清图，不然会出现「人凭空消失」
+        el.classList.remove('show');
+        el.classList.add('leaving');
+        clearTimeout(guestTimer);
+        guestTimer = setTimeout(() => {
+          el.classList.remove('leaving');
+          if (img) img.removeAttribute('src');
+        }, 320);
+      }
+    } else {
+      el.classList.remove('show');
+      if (img) img.removeAttribute('src');
+    }
     bust.classList.remove('dim', 'shift');
     return null;
   }
   const key = (g.bust || {})[faceKey] ? faceKey : (g.order || ['calm'])[0];
   const item = (g.bust || {})[key];
-  img.src = assetUrl(item.file);
+  const shown = el.classList.contains('show');
+  clearTimeout(guestTimer);
+  if (shown && !instant) {
+    // 人已经在画面里，只是换个表情：轻淡一下再换图，别整块重滑
+    if (img) {
+      img.style.transition = 'opacity .16s ease';
+      img.style.opacity = '0';
+      setTimeout(() => {
+        img.src = assetUrl(item.file);
+        img.style.opacity = '1';
+        setTimeout(() => { img.style.transition = ''; }, 220);
+      }, 150);
+    }
+    bust.classList.add('shift');
+    bust.classList.remove('away');
+    return { id: id, src: item.file, label: (item.label || ''), name: g.name || id };
+  }
+  if (img) {
+    img.style.opacity = '';
+    img.src = assetUrl(item.file);
+  }
+  el.classList.remove('leaving');
   el.classList.add('show');
   bust.classList.add('shift');
   // 有配角在画面里时不能再切整屏近景，否则会把他盖掉
@@ -426,6 +465,92 @@ function setNear(dist, faceKey, instant) {
   el.classList.add('show');
   bust.classList.add('away');
   if (instant) requestAnimationFrame(() => { el.style.transition = ''; });
+}
+
+/* ---------- 立绘动效：进场 / 退场 / 受击 ----------
+   以前他一“分开”就是 opacity:0 瞬间消失，配角出场也就是原地显影。
+   现在统一走这里：帳从左边走进走出，配角从右边滑进来滑出去，挨打抖一下。 */
+const SPRITE_IN_MS = 560;
+const SPRITE_OUT_MS = 360;
+let spritePresence = true;      // 帳此刻在不在画面里（跟 body.apart 同步）
+let spriteAnimTimer = 0;
+let spriteGoneTimer = 0;
+
+function spritePlay(kind) {
+  const el = $('#sprite');
+  if (!el) return;
+  el.classList.remove('enter-l', 'enter-r', 'leave-l', 'leave-r');
+  void el.offsetWidth;
+  el.classList.add(kind);
+  clearTimeout(spriteAnimTimer);
+  spriteAnimTimer = setTimeout(() => el.classList.remove(kind), kind.startsWith('enter') ? SPRITE_IN_MS : SPRITE_OUT_MS);
+}
+
+/* apart 一变就调这里：进场先清 .gone 再滑入，退场先滑出 340ms 后再挂 .gone */
+function syncSpritePresence(apart, instant) {
+  const el = $('#sprite');
+  if (!el) return;
+  const want = !apart;
+  if (want === spritePresence) {
+    if (!want && !el.classList.contains('gone')) el.classList.add('gone');
+    return;
+  }
+  spritePresence = want;
+  clearTimeout(spriteGoneTimer);
+  if (want) {
+    el.classList.remove('gone');
+    if (!instant) spritePlay('enter-l');
+  } else if (instant) {
+    el.classList.add('gone');
+  } else {
+    spritePlay('leave-l');
+    spriteGoneTimer = setTimeout(() => el.classList.add('gone'), 340);
+  }
+}
+
+/* 受击抖动：s=轻推，m=挨了一下，l=重击（人物抖 + 画面晃 + 白闪） */
+let impactBusyUntil = 0;
+function stageImpact(level) {
+  const now = Date.now();
+  if (now < impactBusyUntil) return;
+  impactBusyUntil = now + 260;
+  const targets = [$('#sprite')];
+  const g = $('#sprite2');
+  if (g && g.classList.contains('show')) targets.push(g);
+  targets.forEach((el) => {
+    if (!el || el.classList.contains('gone')) return;
+    el.classList.remove('hit');
+    void el.offsetWidth;
+    el.classList.add('hit');
+    setTimeout(() => el.classList.remove('hit'), 460);
+  });
+  if (level === 'l') {
+    const pic = $('#pic');
+    if (pic) {
+      pic.classList.remove('pic-hit');
+      void pic.offsetWidth;
+      pic.classList.add('pic-hit');
+      setTimeout(() => pic.classList.remove('pic-hit'), 520);
+    }
+    const fl = $('#flash');
+    if (fl) {
+      fl.classList.remove('on');
+      void fl.offsetWidth;
+      fl.classList.add('on');
+      setTimeout(() => fl.classList.remove('on'), 300);
+    }
+  }
+}
+
+/* 从这一句里判有没有“动手”：只认动作，不认形容词。整轮只抖一次，取最重那级。 */
+const HIT_HARD_RE = /(一巴掌|一记耳光|耳光|重重|狠狠|重击|砸|摔|撞上|推倒|揪住|掐住|拽倒|一拳|踢|枪响|开枪|砰|轰|踹)/;
+const HIT_SOFT_RE = /(一把抓住|抓住|攥住|按住|拍在|拍桌|猛地|用力|扯|拉开|拽|推了|推开他|推到|抵住|捏住)/;
+function impactLevelOf(text) {
+  const t = String(text || '');
+  if (!t || t.length > 80) return '';
+  if (HIT_HARD_RE.test(t)) return 'l';
+  if (HIT_SOFT_RE.test(t)) return 'm';
+  return '';
 }
 
 function pushState(patch, opt) {
@@ -467,12 +592,14 @@ function syncFormUI() {
   const form = st.dream ? String(st.dream_form || '') : '';
   document.body.classList.toggle('formless', !!form && FORM_NONHUMAN_RE.test(form));
 }
-function syncPovUi(pov) {
+function syncPovUi(pov, instant) {
   const isChar = pov === 'char';
   document.body.classList.toggle('pov-char', isChar);
   document.body.classList.toggle('pov-user', !isChar);
   // 梦里他就在眼前，不能因为「现实里分开了」把立绘藏掉。
-  document.body.classList.toggle('apart', !!(S.state && S.state.apart) && !(S.state && S.state.dream));
+  const apartNow = !!(S.state && S.state.apart) && !(S.state && S.state.dream);
+  document.body.classList.toggle('apart', apartNow);
+  syncSpritePresence(apartNow, !!instant);
   syncFormUI();
   document.body.classList.toggle('timeline-e', String(effectiveTimeline() || '').toUpperCase() === 'E');
   const b = $('#btnPov');
@@ -535,7 +662,7 @@ async function applyState(patch, instant) {
   S.state = Object.assign({}, S.state, patch);
   if (patch.apart === false) { S.state.bg_user = S.state.background; S.state.bg_char = S.state.background; }
   if (patch.guest !== undefined) setGuest(S.state.guest, S.guestFace || 'calm', instant);
-  syncPovUi(S.state.pov || 'user');
+  syncPovUi(S.state.pov || 'user', instant);
   setNear(S.state.dist || 'far', S.state.expression || 'normal', instant);
   if (S.mode === 'online') paintAvatar();
 }
@@ -1177,6 +1304,7 @@ async function playReply(reply) {
   }
   const manual = manualMode();
   S.histPageQueue = null;
+  let hitDone = '';
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
     if (it.guest) {
@@ -1196,6 +1324,11 @@ async function playReply(reply) {
       setSpeaker(it.who || (it.kind === 'say' || it.kind === 'inner' ? NAME_HIM : ''));
     }
     const cls = it.ambient ? 'env' : (it.kind === 'say' ? 'say' : (it.kind === 'nar' ? 'nar' : 'inner'));
+    /* 这一句里有动手的动静就抖一下，抖的是立绘不是字；一轮只抖一次，取最重的 */
+    if (!hitDone) {
+      const lv = impactLevelOf(it.text);
+      if (lv) { hitDone = lv; stageImpact(lv); }
+    }
     const long = it.text.length > 55;
     const pages = splitTextToPages(it.text, cls);
     for (let p = 0; p < pages.length; p++) {
