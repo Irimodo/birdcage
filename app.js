@@ -203,6 +203,20 @@ async function getJSON(url, opt) {
 
 async function boot() {
   fitStage();
+  /* 动效类靠定时器清，后台回来定时器可能已经没了：动画一结束就自己摘类。 */
+  const spEl = $('#sprite');
+  if (spEl && !spEl.dataset.animHook) {
+    spEl.dataset.animHook = '1';
+    const ANIM_CLASS = { sInL: 'enter-l', sInR: 'enter-r', sOutL: 'leave-l', sOutR: 'leave-r', hitShake: 'hit' };
+    spEl.addEventListener('animationend', (e) => {
+      const cls = ANIM_CLASS[e.animationName];
+      if (cls && spEl.classList.contains(cls)) spEl.classList.remove(cls);
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) setTimeout(() => healSprite(false), 160);
+    });
+    window.addEventListener('pageshow', () => setTimeout(() => healSprite(false), 160));
+  }
   const [cfgRes, manRes, stRes, hisRes, hisOn, hisK] = await Promise.all([
     getJSON('/api/config'), getJSON('/api/manifest'), getJSON('/api/state'),
     getJSON('/api/history?channel=offline'), getJSON('/api/history?channel=online'),
@@ -358,6 +372,7 @@ function setSprite(key, instant) {
     el.style.backgroundImage = 'url("' + assetUrl(item.file) + '")';
     return;
   }
+  spriteSwapAt = Date.now();
   el.classList.add('swap');
   setTimeout(() => {
     el.style.backgroundImage = 'url("' + assetUrl(item.file) + '")';
@@ -464,10 +479,11 @@ function setNear(dist, faceKey, instant) {
   if (String(effectiveTimeline() || '').toUpperCase() === 'E' || currentPov() === 'char' || dist !== 'near' || S.state.guest) {
     el.classList.remove('show');
     bust.classList.remove('away');
+    healSprite(true);   // 特写退场时顺手校正一次（不播进场动画），别把半身留在隐藏态
     return;
   }
   const item = near[faceKey] || near.normal;
-  if (!item) { el.classList.remove('show'); bust.classList.remove('away'); return; }
+  if (!item) { el.classList.remove('show'); bust.classList.remove('away'); healSprite(true); return; }
   if (instant) el.style.transition = 'none';
   el.style.backgroundImage = 'url("' + assetUrl(item.file) + '")';
   el.classList.add('show');
@@ -483,6 +499,7 @@ const SPRITE_OUT_MS = 360;
 let spritePresence = true;      // 帳此刻在不在画面里（跟 body.apart 同步）
 let spriteAnimTimer = 0;
 let spriteGoneTimer = 0;
+let spriteSwapAt = 0;           // 换脸淡出开始的时刻，看门狗用
 
 function spritePlay(kind) {
   const el = $('#sprite');
@@ -514,6 +531,38 @@ function syncSpritePresence(apart, instant) {
     spritePlay('leave-l');
     spriteGoneTimer = setTimeout(() => el.classList.add('gone'), 340);
   }
+}
+
+/* 立绘“人间蒸发”看门狗：该在的时候不在了，就当场修回来。
+   允许看不见他的只有四种：真的分开（apart）、近景特写占屏、夢里他不是人形、帳视角。
+   其余情况只要 .gone / 退场类 / swap 残留 / opacity 掉到 0，一律清干净重显——
+   这些类都靠 setTimeout 清，iOS 把页面挂后台时定时器会被节流甚至不再跑，
+   回来就剩一个“人没了”的画面。 */
+function spriteShouldShow() {
+  if (!S.state) return false;
+  if (document.body.classList.contains('formless')) return false;
+  if (document.body.classList.contains('pov-char')) return false;
+  if (S.state.dream) return true;            // 梦里他一定在场
+  return !S.state.apart;
+}
+function healSprite(force) {
+  const el = $('#sprite');
+  if (!el || !spriteShouldShow()) return false;
+  const near = $('#near');
+  if (near && near.classList.contains('show')) return false;
+  const animating = el.classList.contains('enter-l') || el.classList.contains('enter-r') || el.classList.contains('hit');
+  const swapping = el.classList.contains('swap') && Date.now() - spriteSwapAt < 700;
+  if (animating || swapping) return false;
+  const cs = getComputedStyle(el);
+  const blind = el.classList.contains('gone') || el.classList.contains('leave-l')
+    || el.classList.contains('leave-r') || cs.visibility === 'hidden' || Number(cs.opacity) < 0.02;
+  if (!blind) return false;
+  clearTimeout(spriteGoneTimer);
+  clearTimeout(spriteAnimTimer);
+  ['gone', 'leave-l', 'leave-r', 'enter-l', 'enter-r', 'hit', 'swap', 'away'].forEach((c) => el.classList.remove(c));
+  spritePresence = true;
+  if (!force) spritePlay('enter-l');
+  return true;
 }
 
 /* 受击抖动：s=轻推，m=挨了一下，l=重击（人物抖 + 画面晃 + 白闪） */
@@ -672,6 +721,7 @@ async function applyState(patch, instant) {
   if (patch.guest !== undefined) setGuest(S.state.guest, S.guestFace || 'calm', instant);
   syncPovUi(S.state.pov || 'user', instant);
   setNear(S.state.dist || 'far', S.state.expression || 'normal', instant);
+  healSprite(false);   // 状态说“该在”，画面却不在了，这里补回来
   if (S.mode === 'online') paintAvatar();
 }
 
@@ -1315,6 +1365,7 @@ async function playReply(reply) {
   let hitDone = '';
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
+    healSprite(false);   // 每一句开播前校正一次：不该消失的人别消失
     if (it.guest) {
       S.state.guest = it.guest;
       S.guestFace = it.face;
@@ -2089,8 +2140,18 @@ function updateLayoutTag() {
       Math.round(vv.height || 0) + '/' + Math.round(vv.width || 0) + ' · 视口 ' +
       Math.round(window.innerHeight || 0) + ' · 屏 ' + Math.round(sc.height || 0) + '×' +
       Math.round(sc.width || 0) + ' · 独立 ' + standalone + ' · 底余 ' + gutter +
-      ' · 让位 ' + st + '/' + sb;
+      ' · 让位 ' + st + '/' + sb + ' · 状态 ' + stateTag();
   } catch (e) { el.textContent = ''; }
+}
+/* 设置面板里那行状态：立绘不见了的时候，看这几项就知道是谁把它藏了 */
+function stateTag() {
+  const s = S.state || {};
+  const sp = $('#sprite');
+  const nearOn = $('#near') && $('#near').classList.contains('show');
+  return (s.apart ? '分开' : '同处') + '／' + (s.dist === 'near' ? '近景' : '远景') +
+    (nearOn ? '（特写中）' : '') + '／配角 ' + (s.guest || '无') +
+    '／立绘 ' + (sp && getComputedStyle(sp).visibility === 'hidden' ? '隐藏' : '在位') +
+    '／视角 ' + (s.pov === 'char' ? '帳' : '我');
 }
 function syncListViewport() {
   try {
