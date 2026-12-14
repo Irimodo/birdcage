@@ -390,6 +390,7 @@ function showCg(id) {
 /* 配角立绘（平井鏡太郎）：他出场时站在画面右侧，帳自动退到左侧给他让位（不变暗）
    出场从右侧滑进来，退场朝右侧滑出去，换表情就不重播入场。 */
 let guestTimer = 0;
+let guestFadeTimer = 0;
 function setGuest(id, faceKey, instant) {
   const el = $('#sprite2');
   const img = $('#sprite2img');
@@ -422,15 +423,22 @@ function setGuest(id, faceKey, instant) {
   const shown = el.classList.contains('show');
   clearTimeout(guestTimer);
   if (shown && !instant) {
-    // 人已经在画面里，只是换个表情：轻淡一下再换图，别整块重滑
-    if (img) {
+    /* 人已经在画面里。只有真的换了张脸才淡一下换图；
+       同一张脸直接什么都不做——每句台词都会再调一次 setGuest，
+       以前这里无条件淡一下，结果点一次立绘（他会回一句）镜太郎就闪一次。 */
+    const want = assetUrl(item.file);
+    clearTimeout(guestFadeTimer);
+    if (img && img.getAttribute('src') !== want) {
       img.style.transition = 'opacity .16s ease';
       img.style.opacity = '0';
-      setTimeout(() => {
-        img.src = assetUrl(item.file);
+      guestFadeTimer = setTimeout(() => {
+        img.src = want;
         img.style.opacity = '1';
-        setTimeout(() => { img.style.transition = ''; }, 220);
+        guestFadeTimer = setTimeout(() => { img.style.transition = ''; }, 220);
       }, 150);
+    } else if (img) {
+      img.style.transition = '';
+      img.style.opacity = '1';
     }
     bust.classList.add('shift');
     bust.classList.remove('away');
