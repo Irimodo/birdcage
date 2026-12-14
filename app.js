@@ -3901,6 +3901,8 @@ function fillPanel() {
     : '只存在这台设备的浏览器里，不上传；换设备或清缓存要重新填。';
   $('#fModel').value = c.api.model || '';
   $('#fMaxTok').value = c.api.max_tokens || 1200;
+  $('#fTemp').value = c.api.temperature == null ? 0.85 : c.api.temperature;
+  $('#fSweet').value = String(Number((c.prompt || {}).sweetness ?? 1));
   if ($('#fDreamForm')) $('#fDreamForm').value = (S.state && S.state.dream_form) || '';
   $('#fTimeline').value = c.timeline || 'A';
   $('#fTimelineCustom').value = c.timeline_custom || '';
@@ -4040,10 +4042,13 @@ const notifyTestBtn = $('#btnNotifyTest');
 if (notifyTestBtn) notifyTestBtn.onclick = testReplyNotify;
 
 $('#btnSave').onclick = async () => {
+  const tv = $('#fTemp').value.trim();
+  const sv = $('#fSweet').value.trim();
   const api = {
     base_url: $('#fBase').value.trim(),
     model: $('#fModel').value.trim(),
     max_tokens: Math.max(200, Number($('#fMaxTok').value) || 1200),
+    temperature: tv === '' ? 0.85 : Math.max(0, Math.min(1.5, Number(tv))),
   };
   const key = $('#fKey').value.trim();
   if (key) api.key = key;
@@ -4067,6 +4072,7 @@ $('#btnSave').onclick = async () => {
       prompt: {
         history_turns: Math.max(2, Number($('#fHist').value) || 12),
         summary_every: Math.max(0, Number($('#fSummary').value) || 0),
+        sweetness: sv === '' ? 1 : Math.max(0, Math.min(2, Number(sv))),
       },
     },
   };

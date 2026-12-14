@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="159">
+<html lang="zh-CN" data-build="160">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -173,6 +173,20 @@
           <label>最大输出 tokens</label>
           <input type="number" id="fMaxTok" min="200" max="4000" step="100">
           <div class="hint">带「思考」的模型会先花几百 token 想，正文容易被挤成空。这里调到 1200 以上更稳。</div>
+        </div>
+        <div class="field">
+          <label>温度 <span class="mini">temperature · 0～1.5</span></label>
+          <input type="number" id="fTemp" min="0" max="1.5" step="0.05">
+          <div class="hint">越高他越自由发挥、越容易自说自话；越低越贴着刚才的口气。默认 0.85，觉得他说话飘就压到 0.7。</div>
+        </div>
+        <div class="field">
+          <label>他说话的甜度</label>
+          <select id="fSweet">
+            <option value="0">克制（少甜话，亲密落在动作里）</option>
+            <option value="1">正常</option>
+            <option value="2">更亲近一点</option>
+          </select>
+          <div class="hint">温度管「飘不飘」，这一项管「肉不肉麻」。选克制会禁掉哄小孩式的称呼和每轮抱抱亲亲。</div>
         </div>
       </div>
 
@@ -555,8 +569,8 @@
 </div>
 <script src="pure-data.js?v=52"></script>
 <script src="stickers.js?v=1"></script>
-<script src="engine.js?v=97"></script>
-<script src="app.js?v=127"></script>
+<script src="engine.js?v=98"></script>
+<script src="app.js?v=128"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>

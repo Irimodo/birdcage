@@ -676,6 +676,25 @@ function relationRules(cfg) {
     '婚前的亲近方式是：来店里看她、请客、拿旧事逗她、问她“俺のこと、どう思ってる？”、被拒绝时笑着说“じゃあ、今日はここまでにしとくよ”。\n' +
     historyRule;
 }
+/* 他说话的甜度：0 克制 / 1 正常（不加规则）/ 2 更亲近。
+   温度管的是「自由发挥」，这一项管的是「肉不肉麻」。 */
+function toneRules(cfg) {
+  const raw = Number(((cfg || {}).prompt || {}).sweetness);
+  const lv = Number.isFinite(raw) ? Math.max(0, Math.min(2, raw)) : 1;
+  if (lv === 0) {
+    return '【口吻 · 克制｜优先于表达习惯和旧对话】\n' +
+      '- 不用哄小孩的称呼和甜腻的词：「乖」「乖孩子」「宝贝」「小笨蛋」「我的小姑娘」这类一律不说，除非她自己先用、而且明显想听。\n' +
+      '- 不每轮都靠近、抱住、摸头、亲；两三句里最多一个身体接触，同一段不要连着来。\n' +
+      '- 不堆形容词解释情绪。「温柔得让人心颤」「眼里几乎要溢出来」这种，换成具体的动作：他停了一下、把杯子推回去、别开眼。\n' +
+      '- 不重复上一轮说过的情话，也不要在结尾补一句表白式的收尾。\n' +
+      '- 亲昵落在细节上——留半句话、手指停在杯沿、把外套搭过去——不要靠「我喜欢你」「我想你了」直说。';
+  }
+  if (lv === 2) {
+    return '【口吻 · 更亲近】\n' +
+      '可以更主动地靠近、更直白地表达在意，但仍然不许堆形容词、不许每段都告白；一句就够，说完照样把话落回眼前的事。';
+  }
+  return '';
+}
 function presenceRules(st) {
   if (st.apart) {
     return '【空间关系 · 分开｜硬规则】你们现在不在同一地点，彼此看不见对方；联系只靠电话、短信、回忆。\n' +
@@ -955,7 +974,7 @@ function buildSystemBlocks(cfg, channel, pov) {
     TURN_LOCK,
     (channel === 'online' ? ONLINE_LOCK : ''),
     (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)),
-    readPersona('persona'), scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
+    readPersona('persona'), scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), toneRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
     manifestDigest(cfg), readStory(cfg), (FS.rules && FS.rules.format) || '', CAST_RULE,
     channel === 'online' ? '' : NARRATION_RULE,
     channel === 'online' ? stickerBlocks() : '',
