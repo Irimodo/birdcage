@@ -27,6 +27,7 @@ const S = {
   chatView: 'list',     // 线上先出「消息」列表，点进某个人才是聊天页
   clTab: 'in',          // 消息列表：收件箱 / 陌生消息
   histView: 'offline',
+  hsSel: null,          // 历史抽屉：多选删除时选中的句子集合（key = "记录索引:句索引"）
   memory: [],
   queue: [],
   queueTimer: null,
@@ -726,6 +727,10 @@ function renderHistory(pairs, target, channel) {
         const pl = act ? { who: '', text: s } : (isUser ? { who: NAME_ME, text: s } : parseLine(s));
         const d = document.createElement('div');
         d.className = 'hrow ' + (isUser ? (pl.who ? 'me' : 'nar') : (pl.ambient ? 'npc' : (pl.who ? 'him' : 'nar')));
+        /* 长按多选要按「记录索引 + 句索引」定位，删的时候才不会串行 */
+        d.dataset.hi = String(start + gi);
+        d.dataset.li = String(li);
+        d.dataset.raw = s;
         const tx = document.createElement('span');
         tx.className = 'htxt';
         tx.textContent = (pl.who ? pl.who + '：' : '') + pl.text;
@@ -790,6 +795,140 @@ async function deleteHistoryLine(channel, index, line) {
   }
 }
 
+/* ── 历史抽屉：长按多选删除（线下 / 线上两条线都能用）──────────
+   和线上聊天气泡那套多选是一个思路：长按一句进选中态，点其它句加减，
+   底部一条把「已选 N 句」和删除摆出来。删的粒度是「一句」，不是整段。 */
+function hsKey(row) {
+  return String(row.dataset.hi) + ':' + String(row.dataset.li);
+}
+function hsPaint() {
+  const log = $('#histLog');
+  if (!log || !S.hsSel) return;
+  log.querySelectorAll('.hrow').forEach((r) => {
+    if (r.dataset.hi === undefined) return;
+    r.classList.toggle('picked', S.hsSel.has(hsKey(r)));
+  });
+  const n = S.hsSel.size;
+  const c = $('#hsCount');
+  if (c) c.textContent = n ? '已选 ' + n + ' 句' : '选几句要删的';
+  const d = $('#hsDel');
+  if (d) d.disabled = n === 0;
+}
+function hsEnter(seed) {
+  const log = $('#histLog');
+  if (!log) return;
+  S.hsSel = new Set();
+  log.classList.add('hs-on');
+  const dr = $('#drawer');
+  if (dr) dr.classList.add('hs-mode');
+  const bar = $('#hsBar');
+  if (bar) bar.classList.add('on');
+  if (seed && seed.dataset && seed.dataset.hi !== undefined) S.hsSel.add(hsKey(seed));
+  hsPaint();
+}
+function hsExit() {
+  S.hsSel = null;
+  const log = $('#histLog');
+  if (log) {
+    log.classList.remove('hs-on');
+    log.querySelectorAll('.hrow.picked').forEach((r) => r.classList.remove('picked'));
+  }
+  const dr = $('#drawer');
+  if (dr) dr.classList.remove('hs-mode');
+  const bar = $('#hsBar');
+  if (bar) bar.classList.remove('on');
+}
+async function hsDelete() {
+  if (!S.hsSel || !S.hsSel.size) return;
+  if (S.busy) { toast('等这一轮回复完再删'); return; }
+  const ch = S.histView || 'offline';
+  /* 倒序删：后面的句子先走，前面的索引就不会被顶掉 */
+  const jobs = [...S.hsSel].map((k) => k.split(':').map((n) => Number(n)))
+    .filter(([hi, li]) => Number.isInteger(hi) && Number.isInteger(li) && hi >= 0 && li >= 0)
+    .sort((a, b) => (b[0] - a[0]) || (b[1] - a[1]));
+  hsExit();
+  let ok = 0;
+  let last = null;
+  try {
+    for (const [index, line] of jobs) {
+      const r = await getJSON('/api/history/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel: ch, index, line }),
+      });
+      if (r && r.ok) { ok += 1; last = r.history || []; }
+    }
+    if (last) applyHistoryChange(ch, last);
+    if (ok) toast('删掉 ' + ok + ' 句，不再进入上下文');
+    else toast('没删掉，记录可能已经变了');
+  } catch (e) {
+    toast('删除失败：' + e.message);
+  }
+}
+/* 长按 460ms 进选中态；手指一移就当滚动，取消计时 */
+function bindHistLongPress() {
+  const log = $('#histLog');
+  if (!log || log.dataset.hsBound) return;
+  log.dataset.hsBound = '1';
+  let timer = 0;
+  let seed = null;
+  let sx = 0;
+  let sy = 0;
+  let swallow = 0;
+  const stop = () => { if (timer) { clearTimeout(timer); timer = 0; } };
+  const arm = (row, x, y) => {
+    stop();
+    if (!row) return;
+    seed = row; sx = x; sy = y;
+    timer = setTimeout(() => {
+      timer = 0;
+      if (!seed || S.hsSel) return;
+      hsEnter(seed);
+      swallow = Date.now() + 600;      // 长按之后紧跟的那次 click 不要当成勾选
+      try { if (navigator.vibrate) navigator.vibrate(8); } catch (_) {}
+    }, 460);
+  };
+  log.addEventListener('touchstart', (e) => {
+    if (S.hsSel) return;
+    const row = e.target.closest && e.target.closest('.hrow');
+    if (!row || row.dataset.hi === undefined) return;
+    const t = (e.touches && e.touches[0]) || {};
+    arm(row, t.clientX || 0, t.clientY || 0);
+  }, { passive: true });
+  log.addEventListener('touchmove', (e) => {
+    if (!timer) return;
+    const t = (e.touches && e.touches[0]) || {};
+    if (Math.abs((t.clientX || 0) - sx) > 10 || Math.abs((t.clientY || 0) - sy) > 10) stop();
+  }, { passive: true });
+  ['touchend', 'touchcancel'].forEach((ev) => {
+    log.addEventListener(ev, () => { stop(); seed = null; }, { passive: true });
+  });
+  /* 桌面端（浏览器调试）用鼠标长按，逻辑一样 */
+  log.addEventListener('mousedown', (e) => {
+    if (S.hsSel || e.button !== 0) return;
+    const row = e.target.closest && e.target.closest('.hrow');
+    if (!row || row.dataset.hi === undefined) return;
+    arm(row, e.clientX, e.clientY);
+  });
+  log.addEventListener('mousemove', (e) => {
+    if (!timer) return;
+    if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) stop();
+  });
+  log.addEventListener('mouseup', () => { stop(); seed = null; });
+  /* 选中态里点哪儿就是勾哪儿 */
+  log.addEventListener('click', (e) => {
+    if (!S.hsSel) return;
+    if (Date.now() < swallow) { e.preventDefault(); e.stopPropagation(); return; }
+    const row = e.target.closest && e.target.closest('.hrow');
+    if (!row || row.dataset.hi === undefined) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const k = hsKey(row);
+    if (S.hsSel.has(k)) S.hsSel.delete(k); else S.hsSel.add(k);
+    hsPaint();
+  }, true);
+}
+
 function applyHistoryChange(ch, hist) {
   const arr = hist || [];
   setHistOf(ch, arr);
@@ -835,6 +974,7 @@ function paintHistView(keepBottom) {
   }
 }
 async function loadDrawer(ch) {
+  if (S.hsSel) hsExit();          // 换一条历史就清掉上一轮的选中
   S.histView = ch;
   drawerTabPaint();
   const co = $('#btnClearOnline');
@@ -3109,6 +3249,7 @@ function closePanel() {
   syncScrim();
 }
 function closeDrawer() {
+  if (S.hsSel) hsExit();          // 关抽屉就退出多选，别把选中态带到下一次打开
   $('#drawer').classList.remove('open');
   syncScrim();
 }
@@ -3117,6 +3258,9 @@ $('#btnPanelClose').onclick = closePanel;
 $('#btnHistory').onclick = openDrawer;
 $('#drawerClose').onclick = closeDrawer;
 $('#scrim').onclick = () => { closePanel(); closeDrawer(); closeMemory(); closeDiary(); };
+if ($('#hsDel')) $('#hsDel').onclick = hsDelete;
+if ($('#hsCancel')) $('#hsCancel').onclick = () => hsExit();
+bindHistLongPress();
 
 /* ---------------- 记忆抽屉：看得见、能改、能单条删 ---------------- */
 const MEM_KIND = { fact: '事实', event: '事件', prefer: '偏好', promise: '约定', mood: '心情', dream: '梦里', recollect: '回忆', user: '她' };
