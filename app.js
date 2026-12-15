@@ -870,6 +870,24 @@ function parseLine(line) {
   return { who: '', guest: '', face: null, text: t, kind: 'nar' };
 }
 
+/* 显示层兜底：行首挂了帳的名字，可台词里却在被叫「雅楽代くん」「帳君」——那说的人就不可能是帳，
+   这句话一定属于旁边的另一个说话人（同学、店员、路人）。改挂到最近一次出场的那个名字上；
+   没有可用的名字时退成旁白，总之不能算帳说的。 */
+const SELF_THIRD_RE = /雅[樂乐楽]代\s*(?:くん|君|さん|様)|帳\s*(?:くん|君)/;
+/* 旁白里点到的名字（「爱子听了我的话」「店員笑着」）：前一句是这种旁白时，
+   下一句要是被错挂到帳头上，至少还能把名字找回来。 */
+const NPC_HEAD_RE = /^([\u4e00-\u9fff]{2,3})(?=听|聽|说|說|看|笑|皱|皺|抬|低|凑|湊|点|點|摇|搖|叹|嘆|站|坐|伸|把|用|问|問|答|愣|楞|抿|哼|瞪|转|轉|靠|叫|缩|縮|歪|弯|彎|侧|側|扶|拍|推|拉)/;
+function npcHeadName(text) {
+  const m = String(text || '').match(NPC_HEAD_RE);
+  return (m && isAmbientName(m[1])) ? m[1] : '';
+}
+function fixSelfThirdSpeaker(it, lastNpc) {
+  if (!it || it.guest || it.who !== NAME_HIM) return it;
+  if (it.kind !== 'say' && it.kind !== 'inner') return it;
+  if (!SELF_THIRD_RE.test(String(it.text || '').slice(0, 40))) return it;
+  return Object.assign({}, it, { who: lastNpc || '', guest: '', face: null });
+}
+
 function setSpeaker(name) { speakerEl().textContent = name; }
 
 /* 历史里可能留着旧版泄漏的工具包装：显示前再洗一遍，别让 default_api 出现在抽屉里 */
@@ -926,6 +944,7 @@ function renderHistory(pairs, target, channel) {
     return;
   }
   let i = 0;
+  let lastNpc = '';
   while (i < pairs.length) {
     const start = i;
     const p = pairs[i];
@@ -941,7 +960,10 @@ function renderHistory(pairs, target, channel) {
       body.split('\n').map((s) => s.trim()).filter(Boolean).forEach((s, li) => {
         const charPov = isUser && item.pov === 'char';
         const act = isUser && (/^[（(]/.test(s) || charPov); // 她自己的动作 / 帳视角旁白都不挂名字
-        const pl = act ? { who: '', text: s } : (isUser ? { who: NAME_ME, text: s } : parseLine(s));
+        let pl = act ? { who: '', text: s } : (isUser ? { who: NAME_ME, text: s } : parseLine(s));
+        if (pl && pl.ambient && pl.who) lastNpc = pl.who;
+        else if (pl) { const h = npcHeadName(pl.text); if (h) lastNpc = h; }
+        if (!isUser) pl = fixSelfThirdSpeaker(pl, lastNpc);
         const d = document.createElement('div');
         d.className = 'hrow ' + (isUser ? (pl.who ? 'me' : 'nar') : (pl.ambient ? 'npc' : (pl.who ? 'him' : 'nar')));
         /* 长按多选要按「记录索引 + 句索引」定位，删的时候才不会串行 */
@@ -1395,8 +1417,11 @@ async function playReply(reply) {
   const manual = manualMode();
   S.histPageQueue = null;
   let hitDone = '';
+  let lastNpc = '';
   for (let i = 0; i < items.length; i++) {
-    const it = items[i];
+    if (items[i].ambient && items[i].who) lastNpc = items[i].who;
+    else { const h = npcHeadName(items[i].text); if (h) lastNpc = h; }
+    const it = fixSelfThirdSpeaker(items[i], lastNpc);
     healSprite(false);   // 每一句开播前校正一次：不该消失的人别消失
     if (it.guest) {
       S.state.guest = it.guest;
