@@ -3529,19 +3529,19 @@ function ltPaintBox() {
 function ltEnvEl(it) {
   const b = document.createElement('button');
   b.type = 'button';
-  b.className = 'env' + (it.read ? '' : ' unread');
+  b.className = 'lt-env' + (it.read ? '' : ' unread');
   const top = document.createElement('div');
-  top.className = 'env-top';
+  top.className = 'lt-env-top';
   const from = document.createElement('span');
-  from.className = 'env-from';
+  from.className = 'lt-env-from';
   from.textContent = WHO_FROM[it.who] || WHO_FROM.tobari;
   const date = document.createElement('span');
-  date.className = 'env-date';
+  date.className = 'lt-env-date';
   date.textContent = letterStamp(it.ts);
   top.appendChild(from);
   top.appendChild(date);
   const prev = document.createElement('div');
-  prev.className = 'env-prev';
+  prev.className = 'lt-env-prev';
   /* 预览只留正文：去掉开头的称呼行和结尾的落款 */
   let lines = String(it.his || '').split('\n').map((x) => x.trim()).filter(Boolean);
   if (lines.length > 2 && /へ$/.test(lines[0])) lines = lines.slice(1);
@@ -3551,7 +3551,7 @@ function ltEnvEl(it) {
   b.appendChild(prev);
   if (!it.read) {
     const dot = document.createElement('i');
-    dot.className = 'env-dot';
+    dot.className = 'lt-env-dot';
     b.appendChild(dot);
   }
   b.onclick = () => {
@@ -3570,9 +3570,9 @@ function ltRenderRead(it) {
   if (!box) return;
   box.innerHTML = '';
   const paper = document.createElement('div');
-  paper.className = 'lpr';
+  paper.className = 'lt-sheet';
   const head = document.createElement('div');
-  head.className = 'lpr-head';
+  head.className = 'lt-sheet-head';
   const nm = document.createElement('span');
   nm.textContent = WHO_FROM[it.who] || WHO_FROM.tobari;
   const dt = document.createElement('span');
@@ -3581,13 +3581,13 @@ function ltRenderRead(it) {
   head.appendChild(nm);
   head.appendChild(dt);
   const body = document.createElement('div');
-  body.className = 'lpr-body';
+  body.className = 'lt-sheet-body';
   body.textContent = it.his || '（这封信是空的）';
   paper.appendChild(head);
   paper.appendChild(body);
   if (it.mine) {
     const mine = document.createElement('div');
-    mine.className = 'lpr-mine';
+    mine.className = 'lt-sheet-mine';
     const tag = document.createElement('b');
     tag.textContent = '你写的';
     mine.appendChild(tag);
@@ -3595,7 +3595,7 @@ function ltRenderRead(it) {
     paper.appendChild(mine);
   }
   const foot = document.createElement('div');
-  foot.className = 'lpr-foot';
+  foot.className = 'lt-sheet-foot';
   const bDel = document.createElement('button');
   bDel.className = 'warn';
   bDel.textContent = '撕掉';

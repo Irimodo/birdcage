@@ -1907,7 +1907,7 @@ html.in-online, html:has(body.in-online) { background: #FFFFFF !important; }
 .lt-who.on { color: #2f2519; background: var(--paper); border-color: var(--paper); }
 
 /* 信纸 */
-.lp {
+.lt-paper {
   position: relative; flex: 0 0 auto; min-height: 0;
   aspect-ratio: 1 / 1.5; max-height: 100%;
   display: flex; flex-direction: column;
@@ -1916,25 +1916,25 @@ html.in-online, html:has(body.in-online) { background: #FFFFFF !important; }
   box-shadow: 0 16px 44px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.55);
   color: #2f2519;
 }
-.lp::after {
+.lt-paper::after {
   content: ''; position: absolute; inset: 7px; pointer-events: none;
   border: 1px solid rgba(150,120,80,.32); border-radius: 2px;
 }
 /* 顶部折口：像从信封里抽出来的一角 */
-.lp-fold {
+.lt-paper-fold {
   position: absolute; top: 0; left: 0; right: 0; height: 40px; pointer-events: none;
   background: linear-gradient(180deg, rgba(196,172,132,.5), rgba(246,238,218,0));
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
-.lp-head {
+.lt-paper-head {
   position: relative; z-index: 1;
   padding: 22px 26px 0;
   display: flex; align-items: baseline; justify-content: space-between;
   font-size: 14px; letter-spacing: .18em; color: #6b5236;
 }
-.lp-date { font-size: 11px; letter-spacing: .1em; color: #8a7350; }
-.lp-inner { position: relative; flex: 1 1 auto; min-height: 0; margin: 12px 22px 0; overflow: hidden; }
-.lp-rules {
+.lt-paper-date { font-size: 11px; letter-spacing: .1em; color: #8a7350; }
+.lt-paper-inner { position: relative; flex: 1 1 auto; min-height: 0; margin: 12px 22px 0; overflow: hidden; }
+.lt-paper-rules {
   position: absolute; inset: 0; pointer-events: none;
   --lh: 34px;
   background: repeating-linear-gradient(to bottom,
@@ -1951,12 +1951,12 @@ html.in-online, html:has(body.in-online) { background: #FFFFFF !important; }
   user-select: text; -webkit-user-select: text;
 }
 #ltText::placeholder { color: rgba(107,82,54,.42); }
-.lp-foot {
+.lt-paper-foot {
   position: relative; z-index: 1; flex: 0 0 auto;
   padding: 4px 26px 20px;
   display: flex; align-items: flex-end; justify-content: space-between;
 }
-.lp-sign { font-size: 15px; letter-spacing: .22em; color: #5c452c; opacity: .82; }
+.lt-paper-sign { font-size: 15px; letter-spacing: .22em; color: #5c452c; opacity: .82; }
 .lt-seal {
   width: 46px; height: 46px; border-radius: 50%; border: 0; cursor: pointer;
   background: radial-gradient(circle at 34% 30%, #b04c3f, #7d2b23 72%);
@@ -1976,7 +1976,7 @@ html.in-online, html:has(body.in-online) { background: #FFFFFF !important; }
 /* 收件箱：每封是一张小信封 */
 .lt-box { }
 .lt-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 2px 2px 8px; }
-.env {
+.lt-env {
   position: relative; width: 100%; text-align: left; cursor: pointer;
   font-family: inherit; border: 0; border-radius: 3px;
   padding: 52px 16px 14px;
@@ -1984,58 +1984,58 @@ html.in-online, html:has(body.in-online) { background: #FFFFFF !important; }
   color: #33291d;
   box-shadow: 0 8px 20px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.5);
 }
-.env::before {
+.lt-env::before {
   content: ''; position: absolute; top: 0; left: 0; right: 0; height: 44px; pointer-events: none;
   background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><path d='M0 0 H100 L50 96 Z' fill='%23e6d5b4' stroke='%23a5895f' stroke-width='1' vector-effect='non-scaling-stroke'/></svg>") 0 0 / 100% 100% no-repeat;
 }
-.env::after {
+.lt-env::after {
   content: ''; position: absolute; top: 0; left: 0; right: 0; height: 44px; pointer-events: none;
   background: linear-gradient(180deg, rgba(120,92,56,.10), transparent 70%);
   clip-path: polygon(0 0, 50% 96%, 100% 0, 100% 100%, 0 100%);
 }
-.env-top { position: relative; z-index: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.env-from { font-size: 13px; letter-spacing: .16em; color: #5c452c; }
-.env-date { font-size: 11px; letter-spacing: .08em; color: #8a7350; }
-.env-prev {
+.lt-env-top { position: relative; z-index: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.lt-env-from { font-size: 13px; letter-spacing: .16em; color: #5c452c; }
+.lt-env-date { font-size: 11px; letter-spacing: .08em; color: #8a7350; }
+.lt-env-prev {
   position: relative; z-index: 1; margin-top: 9px;
   font-size: 12px; line-height: 1.65; color: #4a3c2c; opacity: .88;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
-.env.unread .env-dot {
+.lt-env.unread .lt-env-dot {
   position: absolute; z-index: 2; top: 9px; right: 10px;
   width: 7px; height: 7px; border-radius: 50%; background: #b4463c;
   box-shadow: 0 0 0 3px rgba(180,70,60,.16);
 }
-.env-flag {
+.lt-env-flag {
   position: absolute; z-index: 2; top: 8px; left: 10px;
   font-size: 10px; letter-spacing: .12em; color: #7c5a30;
 }
-.env-flag { display: none; }
+.lt-env-flag { display: none; }
 
 /* 读信 */
-.lpr { position: relative; flex: 0 0 auto; min-height: 0; aspect-ratio: 1 / 1.5; max-height: 100%;
+.lt-paperr { position: relative; flex: 0 0 auto; min-height: 0; aspect-ratio: 1 / 1.5; max-height: 100%;
   display: flex; flex-direction: column;
   background: linear-gradient(178deg, #f6eeda, #eadcc2); border-radius: 3px; color: #2f2519;
   box-shadow: 0 16px 44px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.55); }
-.lpr::after { content: ''; position: absolute; inset: 7px; pointer-events: none; border: 1px solid rgba(150,120,80,.32); }
-.lpr-head { position: relative; z-index: 1; display: flex; align-items: baseline; justify-content: space-between;
+.lt-paperr::after { content: ''; position: absolute; inset: 7px; pointer-events: none; border: 1px solid rgba(150,120,80,.32); }
+.lt-paperr-head { position: relative; z-index: 1; display: flex; align-items: baseline; justify-content: space-between;
   padding: 22px 26px 8px; font-size: 14px; letter-spacing: .18em; color: #6b5236; }
-.lpr-body {
+.lt-paperr-body {
   position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; overflow-y: auto;
   padding: 6px 26px 10px; font-size: 16px; line-height: 1.95; letter-spacing: .03em;
   white-space: pre-wrap; word-break: break-word; user-select: text; -webkit-user-select: text;
 }
-.lpr-mine { position: relative; z-index: 1; margin: 0 26px 10px; padding-top: 10px;
+.lt-paperr-mine { position: relative; z-index: 1; margin: 0 26px 10px; padding-top: 10px;
   border-top: 1px dashed rgba(150,120,80,.45); font-size: 12px; line-height: 1.7; color: #6b5236; opacity: .82;
   max-height: 92px; overflow-y: auto; white-space: pre-wrap; }
-.lpr-mine b { display: block; font-weight: 400; letter-spacing: .14em; font-size: 10px; opacity: .7; margin-bottom: 3px; }
-.lpr-foot { position: relative; z-index: 1; flex: 0 0 auto; display: flex; gap: 8px; justify-content: flex-end; padding: 8px 22px 16px; }
-.lpr-foot button {
+.lt-paperr-mine b { display: block; font-weight: 400; letter-spacing: .14em; font-size: 10px; opacity: .7; margin-bottom: 3px; }
+.lt-paperr-foot { position: relative; z-index: 1; flex: 0 0 auto; display: flex; gap: 8px; justify-content: flex-end; padding: 8px 22px 16px; }
+.lt-paperr-foot button {
   font: inherit; font-size: 12px; letter-spacing: .1em; cursor: pointer;
   background: none; color: #5c452c; border: 1px solid rgba(120,92,56,.45); border-radius: 2px; padding: 5px 12px;
 }
-.lpr-foot button:hover { background: rgba(120,92,56,.1); }
-.lpr-foot button.warn { color: #8a3a30; border-color: rgba(138,58,48,.45); }
+.lt-paperr-foot button:hover { background: rgba(120,92,56,.1); }
+.lt-paperr-foot button.warn { color: #8a3a30; border-color: rgba(138,58,48,.45); }
 
 /* 手机版：整套放大 */
 body.touch .lt-head { padding: calc(14px + var(--safe-top-local, 0px)) 14px 12px; gap: 10px; }
@@ -2045,22 +2045,22 @@ body.touch .lt-x { font-size: 20px; padding: 7px 14px; }
 body.touch .lt-body { padding: 12px 12px calc(14px + var(--safe-bottom-local, 0px)); }
 body.touch .lt-to-l { font-size: 18px; }
 body.touch .lt-who { font-size: 20px; padding: 9px 14px; }
-body.touch .lp-head { font-size: 21px; padding: 24px 24px 0; }
-body.touch .lp-date { font-size: 17px; }
-body.touch .lp-inner { margin: 14px 20px 0; }
-body.touch .lp-rules { --lh: 56px; }
+body.touch .lt-paper-head { font-size: 21px; padding: 24px 24px 0; }
+body.touch .lt-paper-date { font-size: 17px; }
+body.touch .lt-paper-inner { margin: 14px 20px 0; }
+body.touch .lt-paper-rules { --lh: 56px; }
 body.touch #ltText { font-size: 27px; line-height: 56px; }
-body.touch .lp-foot { padding: 6px 24px 20px; }
-body.touch .lp-sign { font-size: 23px; }
+body.touch .lt-paper-foot { padding: 6px 24px 20px; }
+body.touch .lt-paper-sign { font-size: 23px; }
 body.touch .lt-seal { width: 66px; height: 66px; font-size: 22px; }
 body.touch .lt-note { font-size: 17px; }
-body.touch .env { padding: 66px 18px 18px; }
-body.touch .env::before, body.touch .env::after { height: 56px; }
-body.touch .env-from { font-size: 21px; }
-body.touch .env-date { font-size: 17px; }
-body.touch .env-prev { font-size: 21px; }
-body.touch .env-flag { font-size: 15px; padding: 2px 7px; top: 10px; left: 12px; }
-body.touch .lpr-head { font-size: 21px; padding: 24px 24px 8px; }
-body.touch .lpr-body { font-size: 27px; line-height: 1.95; padding: 8px 24px 12px; }
-body.touch .lpr-mine { font-size: 20px; margin: 0 24px 12px; max-height: 132px; }
-body.touch .lpr-foot button { font-size: 20px; padding: 8px 16px; }
+body.touch .lt-env { padding: 66px 18px 18px; }
+body.touch .lt-env::before, body.touch .lt-env::after { height: 56px; }
+body.touch .lt-env-from { font-size: 21px; }
+body.touch .lt-env-date { font-size: 17px; }
+body.touch .lt-env-prev { font-size: 21px; }
+body.touch .lt-env-flag { font-size: 15px; padding: 2px 7px; top: 10px; left: 12px; }
+body.touch .lt-paperr-head { font-size: 21px; padding: 24px 24px 8px; }
+body.touch .lt-paperr-body { font-size: 27px; line-height: 1.95; padding: 8px 24px 12px; }
+body.touch .lt-paperr-mine { font-size: 20px; margin: 0 24px 12px; max-height: 132px; }
+body.touch .lt-paperr-foot button { font-size: 20px; padding: 8px 16px; }
