@@ -38,7 +38,7 @@ const DEFAULT_CONFIG = {
 const STATE_DEFAULT = {
   background: 'bg_010', bg_user: 'bg_010', bg_char: 'bg_010',
   expression: 'normal', dist: 'far', outfit: 'uniform',
-  cg: '', bgm: 'bgm_01', muted: false, guest: '', pov: 'user', apart: false,
+  cg: '', bgm: 'bgm_01', muted: false, guest: '', guestSilent: 0, pov: 'user', apart: false,
   dream: false, dream_timeline: '', dream_pre: null, dream_just: '', dream_form: '',
   flashback: false, flashback_timeline: '',
 };
@@ -302,6 +302,20 @@ async function ensureInit() {
     }
     if (readRaw(TOUCH_KEY, null) === null) writeRaw(TOUCH_KEY, []);
     if (readRaw(SCENE_KEY, null) === null) writeRaw(SCENE_KEY, {});
+    /* 启动自检：上一条回复里根本没提平井，状态却还留着他的立绘——那是旧版留下的脏状态，进来就收掉。
+       新版每轮都会自己判断，这里只负责把历史遗留的那一份清干净。 */
+    try {
+      const st0 = readRaw(STATE_KEY, {}) || {};
+      if (st0.guest) {
+        const h0 = readRaw(HIST_KEY, {}) || {};
+        const list0 = Array.isArray(h0.offline) ? h0.offline : [];
+        const last0 = list0.length ? String((list0[list0.length - 1] || {}).content || '') : '';
+        if (last0 && !/(平井|鏡太郎|镜太郎)/.test(last0)) {
+          st0.guest = ''; st0.guestFace = ''; st0.guestSilent = 0;
+          writeRaw(STATE_KEY, st0);
+        }
+      }
+    } catch (e) { /* 忽略：自检失败不影响启动 */ }
     return true;
   })();
   return FS.ready;
@@ -1416,6 +1430,8 @@ function guestLineRes() {
 /* 只有真的开口说话（`鏡太郎：「…」` 这种行首）才算出场。
    旁白里提到名字不算——「母亲昨天说过」不该把香穗留的立绘拉出来。 */
 /* 只靠身份称呼开口的人（男同学、店員、邻桌客人……）：他们不占配角立绘。 */
+/* 旁白里提到别的在场者（同学、路人、店员）：这一轮画面里的人不是配角。 */
+const NPC_MENTION_RE = /(男同学|女同学|男同學|女同學|同班同学|同学|同學|男生|女生|路人|店員|店员|邻桌|鄰桌|客人|店长|店長|老板|老闆|常客)/;
 const NPC_ONLY_SAY_RE = /(?:^|\n)\s*(?:男同学|女同学|男同學|女同學|同班同学|同級生|同级生|男生|女生|那个男生|那個男生|那个女生|那個女生|同学|同學|路人[^\n：:]{0,6}|店員|店员|店主|店长|店長|老板|老闆|邻桌[^\n：:]{0,4}|鄰桌[^\n：:]{0,4}|客人[0-9０-９一二三四五六七八九十]*|常客)\s*[：:]/;
 function replySpeaksGuest(reply) {
   const res = guestLineRes();
@@ -1987,7 +2003,8 @@ async function chat(body) {
     }
     else if (!('guest' in applied)
              && !/(平井|鏡太郎|镜太郎)/.test(String(reply))
-             && NPC_ONLY_SAY_RE.test(String(reply))) {
+             && (NPC_ONLY_SAY_RE.test(String(reply)) || NPC_MENTION_RE.test(String(reply))
+                 || /(只有我一个人|只剩下我|独自|一个人待着|空无一人)/.test(String(reply)))) {
       // 这一轮开口的全是没名字的同学/店员/路人，通篇也没提平井：画面里站着的是那个人，不是配角。
       // 之前这种情况会沿用上一轮的 guest，于是「根本没出场的鏡太郎」一直杵在旁边。
       applied.guest = '';
@@ -1995,6 +2012,17 @@ async function chat(body) {
     else if (!('guest' in applied)) {
       // 这轮没开口：只要不是换了地点，就让他继续站在旁边，别让立绘一闪一闪。
       if (applied.background && applied.background !== before.background) applied.guest = '';
+    }
+    /* 沉默衰减：他没开口、这一轮也没提到他，连着两轮就当他不在场。
+       之前只在换场景或他出声时才收，于是早已下线的人会一直杵在画面上。 */
+    if (!('guest' in applied)) {
+      if (before.guest) {
+        const n = (Number(before.guestSilent) || 0) + 1;
+        if (n >= 2) { applied.guest = ''; applied.guestSilent = 0; }
+        else applied.guestSilent = n;
+      }
+    } else {
+      applied.guestSilent = 0;
     }
   }
   /* 逻辑矛盾兜底：模型写了 apart=true，可同一段里他正抱着她、握着她的手——
