@@ -259,12 +259,6 @@ async function boot() {
   setTimeout(() => $('#splash').remove(), 700);
 
   const hasHistory = hist.length > 0;
-  try {
-    if (!localStorage.getItem('tobari_pat_hint')) {
-      localStorage.setItem('tobari_pat_hint', '1');
-      setTimeout(() => toast('点他的头、脸或衣角，他会有反应'), 6000);
-    }
-  } catch (e) { /* 隐私模式不给存就算了 */ }
   if (!hasHistory && !S.histOnline.length) {
     if ((S.cfg.api || {}).has_key) {
       opening();
@@ -2192,6 +2186,9 @@ function syncAppBox() {
 function updateLayoutTag() {
   const el = document.getElementById('layoutTag');
   if (!el) return;
+  /* 这行是排查用的，界面上不显示 */
+  el.textContent = '';
+  return;
   try {
     const b = appBoxSize();
     const vv = window.visualViewport || {};
@@ -3810,7 +3807,7 @@ function renderDiary() {
   if (!list.length) {
     const d = document.createElement('div');
     d.className = 'hempty';
-    d.textContent = '（还没有记下什么。她聊天里说到自己的喜好，他会自己记；也可以在上面直接写一条。）';
+    d.textContent = '';   // 空着就好，不写说明
     box.appendChild(d);
     return;
   }
@@ -4197,9 +4194,7 @@ function fillPanel() {
   $('#fBase').value = c.api.base_url || '';
   $('#fKey').value = '';
   $('#fKey').placeholder = c.api.has_key ? '已保存（留空则不修改）' : 'sk-...';
-  $('#keyHint').textContent = c.api.has_key
-    ? '已保存在这台设备的浏览器里。要换就重新粘贴，留空保留原来那把。'
-    : '只存在这台设备的浏览器里，不上传；换设备或清缓存要重新填。';
+  /* 不再往界面里塞说明文字：留空就不显示（CSS 对空元素隐藏） */
   $('#fModel').value = c.api.model || '';
   $('#fMaxTok').value = c.api.max_tokens || 1200;
   $('#fTemp').value = c.api.temperature == null ? 0.85 : c.api.temperature;

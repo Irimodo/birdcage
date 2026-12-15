@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="179">
+<html lang="zh-CN" data-build="181">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
 <link rel="icon" href="icon-192.png?v=22">
-<link rel="stylesheet" href="style.css?v=98">
+<link rel="stylesheet" href="style.css?v=99">
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
@@ -94,7 +94,7 @@
     <div class="log memlog" id="memLog"></div>
     <div class="memfoot">
       <button class="btn" id="btnSumNow">整理最近对话</button>
-      <div id="sumOut" class="hint">会把还没整理进记忆的最近对话再读一遍，补成几条。要花一次接口请求。</div>
+      <div id="sumOut" class="hint"></div>
       这些是每次对话都会带给他的长期记忆。改一条、删一条都只影响那一条。
     </div>
   </div>
@@ -117,8 +117,7 @@
         <input id="diaryInput" type="text" placeholder="比如：実雪喜欢吃甜的">
         <button class="btn" id="btnDiaryAdd">记下</button>
       </div>
-      <div class="hint">这里只放关于她的喜好和习惯。她聊天时自己说到的，他会顺手记下来；每一条都会在他说话前带给他。</div>
-      <button class="btn warn diary-clear" id="diaryClearAll">清空日记（只清这本，帳的记忆不动）</button>
+      <button class="btn warn diary-clear" id="diaryClearAll">清空日记</button>
     </div>
   </div>
 
@@ -154,7 +153,7 @@
             <button class="lt-seal" id="ltSend" title="封好，寄出去"><span>封</span></button>
           </div>
         </div>
-        <div class="lt-note" id="ltNote">封好寄出，回信会进「收件箱」。</div>
+        <div class="lt-note" id="ltNote"></div>
       </div>
 
       <!-- 收件箱 -->
@@ -180,7 +179,6 @@
         <div class="field">
           <label>选择预设</label>
           <select id="fPreset"></select>
-          <div class="hint">选中就把那套地址 / 密钥 / 模型填进下面，点「保存」才真正换过去。</div>
         </div>
         <div class="field">
           <label>预设名称</label>
@@ -197,12 +195,11 @@
         <div class="field">
           <label>接口地址 Base URL</label>
           <input type="text" id="fBase" placeholder="https://api.xxx.com/v1">
-          <div class="hint">OpenAI 兼容地址，填到 /v1 为止即可；程序自己补 /chat/completions。</div>
         </div>
         <div class="field">
           <label>API Key</label>
           <input type="password" id="fKey" placeholder="sk-...">
-          <div class="hint" id="keyHint">只存在这台设备的浏览器里，不上传；换设备或清缓存要重新填。</div>
+          <div class="hint" id="keyHint"></div>
         </div>
         <div class="field model-picker">
           <label>模型名 Model</label>
@@ -218,12 +215,10 @@
         <div class="field">
           <label>最大输出 tokens</label>
           <input type="number" id="fMaxTok" min="200" max="4000" step="100">
-          <div class="hint">带「思考」的模型会先花几百 token 想，正文容易被挤成空。这里调到 1200 以上更稳。</div>
         </div>
         <div class="field">
-          <label>温度 <span class="mini">temperature · 0～1.5</span></label>
+          <label>温度 </label>
           <input type="number" id="fTemp" min="0" max="1.5" step="0.05">
-          <div class="hint">越高他越自由发挥、越容易自说自话；越低越贴着刚才的口气。默认 0.85，觉得他说话飘就压到 0.7。</div>
         </div>
         <div class="field">
           <label>他说话的甜度</label>
@@ -232,7 +227,6 @@
             <option value="1">正常</option>
             <option value="2">更亲近一点</option>
           </select>
-          <div class="hint">温度管「飘不飘」，这一项管「肉不肉麻」。所有档位都已经禁掉「你是我的」这类宣言、一轮最多一句甜话；选克制再压到四五句一句，并且不列哄小孩式的称呼。</div>
         </div>
       </div>
 
@@ -256,10 +250,9 @@
           <button class="btn" id="btnDream" type="button">进到梦里</button>
           <button class="mini-btn" id="btnChildSprite" type="button">小时候立绘</button>
           <button class="mini-btn" id="btnAdultSprite" type="button">大人立绘</button>
-          <div class="hint" id="dreamOut">平时不用点：你说「我睡过去了……在梦里我……」就会自己进梦，说「我醒了」就回来。梦里的人不知道自己在做梦。</div>
+          <div class="hint" id="dreamOut"></div>
           <label>梦里他是什么样（可留空）</label>
           <input id="fDreamForm" type="text" placeholder="例：一条会说人话的黑狗 / 还是大人 / 小时候">
-          <div class="hint">梦境不讲逻辑：可以是小孩、大人、会说话的动物、影子、会开口的东西。写了就按这个演，画面里没有对应立绘时只走文字；不写就跟着你聊天里说的变。</div>
         </div>
       </div>
 
@@ -279,17 +272,14 @@
             <option value="far">远景（半身立绘）</option>
             <option value="near">近景（整屏特写）</option>
           </select>
-          <div class="hint">只是默认值。对话里他自己会按剧情凑近或退回远景；这里选「近景」时，表情预览用的就是近景那套图。</div>
         </div>
         <div class="field">
           <label>点他一下</label>
-          <div class="hint">直接在画面上点他的头（摸摸头）、脸、或衣角肩膀，他会当场有反应，也会记住刚才被碰过。</div>
         </div>
         <div class="field">
           <label>服装</label>
           <input type="text" value="学生制服（原包仅此一套）" disabled>
         </div>
-        <div class="hint">这里选的是<b>默认值</b>。对话中他会自己按剧情换背景、换表情、换歌，不用手动拨。</div>
       </div>
 
       <div class="group">
@@ -307,12 +297,11 @@
       <div class="group">
         <h4>发送</h4>
         <div class="field">
-          <label>连发等待 <span class="mini">秒</span></label>
+          <label>连发等待 <span class="mini">s</span></label>
           <input type="number" id="fDelay" min="0" max="60" step="1">
-          <div class="hint">你打一句、再打一句，等这么多秒没新消息，他才一起回。填 0 就是发一条回一条。默认 8。</div>
         </div>
         <div class="field">
-          <label>请求失败自动重试 <span class="mini">次</span></label>
+          <label>请求失败自动重试 <span class="mini">×</span></label>
           <select id="fRetry">
             <option value="0">不自动重试（失败就等你点）</option>
             <option value="1">1 次</option>
@@ -321,7 +310,6 @@
             <option value="4">4 次</option>
             <option value="5">5 次</option>
           </select>
-          <div class="hint">填 1：失败后自己再发一次，还失败才让你点「重试」。填 2：失败→自己重试→再失败→再重试一次，仍然失败才交给你。默认 0。</div>
         </div>
       </div>
 
@@ -337,7 +325,6 @@
             </div>
           </div>
           <input type="file" id="lookBgFile" accept="image/*" hidden>
-          <div class="hint">只在线上模式生效，只存在这台设备。会自动压低画质，避免存不下。</div>
         </div>
         <div class="field">
           <label>对方头像</label>
@@ -349,7 +336,6 @@
             </div>
           </div>
           <input type="file" id="lookAvaFile" accept="image/*" hidden>
-          <div class="hint">线上模式的顶栏和每条消息旁都会换成这张；不换就继续用他的表情立绘。</div>
         </div>
       </div>
 
@@ -361,9 +347,8 @@
             <button class="seg-btn" data-mode="pip">画中画保活</button>
             <button class="seg-btn" data-mode="off">关闭</button>
           </div>
-          <div class="hint" id="pipOut">二选一：音频最省电；画中画在锁屏、切很久时更稳，会留一个黑屏小窗。</div>
+          <div class="hint" id="pipOut"></div>
           <button class="mini-btn" id="btnStopAll">立刻停掉所有声音</button>
-          <div class="hint">把网页从后台划走以后，iOS 有时会把"还在播放"这件事挂在锁屏/控制中心上，网页已经没了却还显示播放条——这是系统的行为，网页自己拦不住。点上面这个按钮能先把它交还回去；还残留的话，在锁屏或控制中心的播放条上点一下暂停。</div>
         </div>
       </div>
 
@@ -372,8 +357,7 @@
         <div class="field">
           <button class="btn" id="btnNotify">开启回复通知</button>
           <button class="mini-btn" id="btnNotifyTest" hidden>测试通知</button>
-          <div class="hint" id="notifyOut">切到后台时，回复写好会提醒你；前台不会打扰。</div>
-          <div class="hint">iPhone 要先“添加到主屏幕”，再从桌面打开。完全杀掉 App 后不会响；切后台、页面还在时才会提醒。</div>
+          <div class="hint" id="notifyOut"></div>
         </div>
       </div>
 
@@ -382,16 +366,16 @@
         <div class="field">
           <label>台词播放</label>
           <select id="fAuto">
-            <option value="1">自动（一句接一句，说完自己翻）</option>
-            <option value="0">手动（点对话框 / 空格，翻下一句）</option>
+            <option value="1">自动</option>
+            <option value="0">手动</option>
           </select>
         </div>
         <div class="field">
-          <label>打字速度 <span class="mini" id="speedHint">30ms / 字（原包 chSpeed）</span></label>
+          <label>打字速度 <span class="mini" id="speedHint">30ms / 字</span></label>
           <input type="range" id="fSpeed" min="5" max="100" step="5">
         </div>
         <div class="field">
-          <label>正文字号 <span class="mini" id="fontHint">24px（原包 defaultFontSize）</span></label>
+          <label>正文字号 <span class="mini" id="fontHint">24px</span></label>
           <input type="range" id="fFont" min="16" max="32" step="1">
         </div>
       </div>
@@ -399,13 +383,11 @@
       <div class="group">
         <h4>备份</h4>
         <div class="field">
-          <button class="btn" id="btnExport">导出数据（JSON）</button>
-          <div class="hint">包含设置、记忆、历史、当前场景；不含 API Key。</div>
+          <button class="btn" id="btnExport">导出数据</button>
         </div>
         <div class="field">
-          <button class="btn" id="btnImport">导入数据（选择 JSON）</button>
+          <button class="btn" id="btnImport">导入数据</button>
           <input type="file" id="importFile" hidden accept=".json,application/json">
-          <div class="hint">会覆盖当前的设置、记忆、历史与场景；API Key 保留本机现在这把。</div>
         </div>
         <span class="mini" id="backupOut"></span>
       </div>
@@ -413,20 +395,18 @@
       <div class="group">
         <h4>记忆与上下文</h4>
         <div class="field">
-          <label>聊天上下文条数 <span class="mini">（每次发给模型的最近多少条对话）</span></label>
+          <label>聊天上下文条数 </label>
           <input type="number" id="fHist" min="2" max="40" step="2">
-          <div class="hint">越大他越记得刚才说过什么，但提示词更长、更慢。默认 12。</div>
         </div>
         <div class="field">
-          <label>记忆总结间隔 <span class="mini">（每多少轮自动总结一次）</span></label>
+          <label>记忆总结间隔 </label>
           <input type="number" id="fSummary" min="5" max="200" step="5">
-          <div class="hint">填 30 就是每聊 30 轮（一问一答才算一轮），自动写成一篇帐的日记式记忆。填 0 关闭自动总结。</div>
         </div>
         <div class="field">
-          <button class="btn" id="btnClearHist">删除上下文（只删对话流水，记忆保留）</button>
+          <button class="btn" id="btnClearHist">删除上下文</button>
         </div>
         <div class="field">
-          <button class="btn" id="btnClearMem">清空记忆（帳的记忆和对话流水，日记保留）</button>
+          <button class="btn" id="btnClearMem">清空记忆</button>
         </div>
         <span class="mini" id="memOut"></span>
       </div>
@@ -518,26 +498,26 @@
         <div class="cs-body">
           <div class="cs-sec">外观</div>
           <div class="cs-row">
-            <div class="cs-k">他的头像<i>聊天页左上角那张</i></div>
+            <div class="cs-k">他的头像</div>
             <div class="cs-step">
               <span class="cs-thumb" id="csAvaPrev"></span>
               <button class="cs-btn wide" id="csAvaPick">更换</button>
             </div>
           </div>
           <div class="cs-row">
-            <div class="cs-k">聊天壁纸<i>对话后面铺的那张图</i></div>
+            <div class="cs-k">聊天壁纸</div>
             <div class="cs-step">
               <span class="cs-thumb" id="csBgPrev"></span>
               <button class="cs-btn wide" id="csBgPick">更换</button>
             </div>
           </div>
           <div class="cs-row">
-            <div class="cs-k">备注名<i>聊天页和最上面显示的名字</i></div>
+            <div class="cs-k">备注名</div>
             <input class="cs-input" id="csName" maxlength="12" placeholder="雅楽代 帳" autocomplete="off">
           </div>
           <div class="cs-sec">聊天上下文</div>
           <div class="cs-row">
-            <div class="cs-k">上下文条数<i>每次带上的最近几条对话</i></div>
+            <div class="cs-k">上下文条数</div>
             <div class="cs-step">
               <button class="cs-btn" id="csHistDown">−</button>
               <b id="csHistNum">12</b>
@@ -545,7 +525,7 @@
             </div>
           </div>
           <div class="cs-row">
-            <div class="cs-k">长期记忆条数<i>0 表示这次不带记忆</i></div>
+            <div class="cs-k">长期记忆条数</div>
             <div class="cs-step">
               <button class="cs-btn" id="csMemDown">−</button>
               <b id="csMemNum">12</b>
@@ -553,10 +533,10 @@
             </div>
           </div>
           <div class="cs-sec">清理</div>
-          <button class="cs-item" id="csClearOnline"><b>清除聊天记录</b><i>只清线上这条线，记忆保留</i></button>
-          <button class="cs-item" id="csClearCtx"><b>删除上下文</b><i>线上线下聊过的流水都删，记忆保留</i></button>
-          <button class="cs-item warn" id="csClearMem"><b>清空记忆</b><i>只清帳的记忆和对话流水，日记保留</i></button>
-          <button class="cs-more" id="csMore">更多设置（接口 / 人设 / 素材）</button>
+          <button class="cs-item" id="csClearOnline"><b>清除聊天记录</b></button>
+          <button class="cs-item" id="csClearCtx"><b>删除上下文</b></button>
+          <button class="cs-item warn" id="csClearMem"><b>清空记忆</b></button>
+          <button class="cs-more" id="csMore">更多设置</button>
         </div>
       </div>
     </div>
@@ -607,7 +587,7 @@
       <input id="stkUrl" placeholder="贴图包链接（https://…/pack.json）" autocomplete="off">
       <button id="stkUrlGo">导入</button>
     </div>
-    <button class="stk-file" id="stkFileGo">从文件导入（.json）</button>
+    <button class="stk-file" id="stkFileGo">从文件导入</button>
     <input type="file" id="stkFile" accept=".json,application/json,text/plain" hidden>
     <div class="stk-packs" id="stkPacks"></div>
     <div class="stk-note">格式：<code>[{category, meaning, url}]</code>，url 可以是 data:image 或 http 链接。</div>
@@ -617,7 +597,7 @@
 <script src="pure-data.js?v=53"></script>
 <script src="stickers.js?v=1"></script>
 <script src="engine.js?v=112"></script>
-<script src="app.js?v=136"></script>
+<script src="app.js?v=138"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>

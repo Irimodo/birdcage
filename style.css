@@ -2064,3 +2064,5 @@ body.touch .lt-paperr-head { font-size: 21px; padding: 24px 24px 8px; }
 body.touch .lt-paperr-body { font-size: 27px; line-height: 1.95; padding: 8px 24px 12px; }
 body.touch .lt-paperr-mine { font-size: 20px; margin: 0 24px 12px; max-height: 132px; }
 body.touch .lt-paperr-foot button { font-size: 20px; padding: 8px 16px; }
+/* 空的提示位不占地方 */
+.hint:empty, .lt-note:empty, .line-hint:empty { display: none !important; }
