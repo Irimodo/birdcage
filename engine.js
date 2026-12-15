@@ -104,6 +104,12 @@ const CAST_RULE = `【在场人物硬规则（优先于配角的出场限制）�
 3. 路人是路人：邻桌客人、店员就用具体身份写，不要拿配角的名字去当路人。
 4. **谁开口，行首就写谁的名字。** 同学、店员、路人、邻桌客人说话，行首必须是那个人自己的名字（例：爱子：「……」），绝不能挂到「帳：」或「雅楽代 帳：」下面；只有帳本人开口才写他的台词。判断标准很简单：这句话要是说给帳听的、或者是关于他怎么样的话题（「雅楽代くん、……」「帳君」这种称呼），说的人就绝不可能是帳。
 5. 帳的台词里不会用第三人称称呼自己——「雅楽代くん」「帳君」只会出现在别人嘴里。`;
+const NPC_FOCUS_RULE = `【她在和别人说话时 · 你不抢戏】
+她这一轮是在和别的角色打交道（同学、店员、店主、路人、朋友、陌生人）——这段对话是她和那个人的，不是给你搭话的场合。
+- 允许的：一个很轻的存在感（站在旁边、抬眼看了一下、把杯子推过去），一段里最多一句，也可以一句都不写。
+- 不做的：不接那个人的话、不替她回答、不评论那个人、不替她做决定、不把话题拐回你们两个人身上。她跟别人寒暄、谈事、被搭话，都不需要你来收尾。
+- 什么时候他才开口：那个人直接对他说话，或者她被问住、回头看他、问他的意思，或者对方在挑衅他。这时台词给一到两行就收，别一口气接管整段。
+- 他本来不在这个场合（她在学校、在打工的店里、在路上和别人碰面），就完全不出现：不插话、不现身，也不要写「他不知什么时候站在旁边」。沉默比抢戏安全。`;
 const NARRATION_RULE = `【旁白写法 · 照原包的动作描写】
 视角：旁白里的「我」＝当前视角这个人（実雪视角时我＝実雪，帳＝他）。只写「我」看得见、听得见、碰得到的东西，和「我」当下的身体反应（心跳、呼吸、手心、耳朵发烫、喉咙发紧）。
 一行一件事：主语＋动作，必要时加一个神态或声音。短句，一到两个分句，不堆形容词。
@@ -1047,6 +1053,7 @@ function buildSystemBlocks(cfg, channel, pov) {
     (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)),
     readPersona('persona'), scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), toneRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
     manifestDigest(cfg), readStory(cfg), (FS.rules && FS.rules.format) || '', CAST_RULE,
+    channel === 'online' ? '' : NPC_FOCUS_RULE,
     channel === 'online' ? '' : NARRATION_RULE,
     channel === 'online' ? stickerBlocks() : '',
   ];
