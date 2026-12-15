@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="163">
+<html lang="zh-CN" data-build="165">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -391,6 +391,7 @@
       <button class="btn primary" id="btnSave">保存</button>
     </div>
     <div class="mini" id="buildTag" style="text-align:center;opacity:.6;margin:6px 0 2px"></div>
+    <div style="text-align:center;margin:0 0 4px"><button class="btn" id="btnCheckUpdate" style="font-size:12px;padding:5px 12px">检查更新</button></div>
 <div class="mini" id="layoutTag" style="text-align:center;opacity:.5;margin:0 0 4px;font-size:11px;line-height:1.5"></div>
   </div>
 
@@ -570,7 +571,7 @@
 <script src="pure-data.js?v=52"></script>
 <script src="stickers.js?v=1"></script>
 <script src="engine.js?v=99"></script>
-<script src="app.js?v=130"></script>
+<script src="app.js?v=132"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>
@@ -591,15 +592,21 @@
     var tag = document.getElementById('buildTag');
     if (tag) tag.textContent = '版本 build ' + cur;
     var u0 = new URL(location.href);
-    var tried = u0.searchParams.get('b') || '';
+    var KEY = 'tobari_try_build';
     fetch('index.html?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.text(); })
       .then(function (t) {
         var m = t.match(/data-build="(\d+)"/);
-        if (!m || m[1] === cur) return;
-        // 已经带着这个号重开过一次却还是旧的：说明缓存太牢，不再反复刷新
-        if (m[1] === tried) return;
+        if (!m) return;
+        if (m[1] === cur) { try { sessionStorage.removeItem(KEY); } catch (e) {} return; }
+        // 连刷三次还是旧的就停手，别把自己刷成死循环
+        var tried = 0;
+        try { tried = Number(sessionStorage.getItem(KEY) || 0); } catch (e) {}
+        if (tried >= 3) return;
+        try { sessionStorage.setItem(KEY, String(tried + 1)); } catch (e) {}
         u0.searchParams.set('b', m[1]);
+        // 再带一个随机参数，绕开 iOS 对 index.html 自己的磁盘缓存
+        u0.searchParams.set('r', String(Date.now()));
         location.replace(u0.toString());
       })
       .catch(function () {});

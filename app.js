@@ -310,14 +310,16 @@ function bgItem(id) { return (S.manifest.bg || []).find((x) => x.id === id); }
 function bgmItem(id) { return (S.manifest.bgm || []).find((x) => x.id === id); }
 function cgItem(id) { return (S.manifest.cg || []).find((x) => x.id === id); }
 
-function setBackground(id, instant) {
-  const it = bgItem(id);
-  if (!it) return;
+/* 换背景：先把图画好再换层。图挂了（404、文件名编码问题、缓存坏掉）就退回默认背景，
+   不会留下一整块黑。 */
+function paintBg(it, instant) {
   const layers = [$('#bg'), $('#bgNext')];
   const front = layers[S.bgIndex % 2];
   const back = layers[(S.bgIndex + 1) % 2];
-  back.style.backgroundImage = 'url("' + assetUrl(it.file) + '")';
-  ambient(assetUrl(it.file));
+  const url = assetUrl(it.file);
+  back.style.backgroundImage = 'url("' + url + '")';
+  ambient(url);
+  S.bgNow = it.id;
   if (instant) {
     front.style.transition = 'none';
     back.style.transition = 'none';
@@ -334,6 +336,31 @@ function setBackground(id, instant) {
   back.style.opacity = 1;
   front.style.opacity = 0;
   S.bgIndex++;
+}
+function bgFallback(instant) {
+  const ui = (S.cfg && S.cfg.ui) || {};
+  const bad = S.bgBroken || (S.bgBroken = {});
+  const cands = [bgItem(ui.background)].concat(S.manifest.bg || [])
+    .filter((x) => x && !bad[x.id]);
+  if (!cands.length) return;
+  const it = cands[0];
+  const img = new Image();
+  img.onload = () => paintBg(it, instant);
+  img.onerror = () => { bad[it.id] = 1; bgFallback(instant); };
+  img.src = assetUrl(it.file);
+}
+function setBackground(id, instant) {
+  const it = bgItem(id);
+  if (!it) { bgFallback(instant); return; }
+  // 已经是这张，而且画面上就是它：不用再换，免得每轮都闪一下
+  if (S.bgNow === it.id && !(S.bgBroken || {})[it.id]) return;
+  const img = new Image();
+  img.onload = () => paintBg(it, instant);
+  img.onerror = () => {
+    (S.bgBroken || (S.bgBroken = {}))[it.id] = 1;
+    bgFallback(instant);
+  };
+  img.src = assetUrl(it.file);
 }
 
 function spriteGroupForTimeline(timeline) {
@@ -2143,7 +2170,7 @@ function updateLayoutTag() {
       Math.round(vv.height || 0) + '/' + Math.round(vv.width || 0) + ' · 视口 ' +
       Math.round(window.innerHeight || 0) + ' · 屏 ' + Math.round(sc.height || 0) + '×' +
       Math.round(sc.width || 0) + ' · 独立 ' + standalone + ' · 底余 ' + gutter +
-      ' · 让位 ' + st + '/' + sb + ' · 状态 ' + stateTag();
+      ' · 让位 ' + st + '/' + sb + ' · 背景 ' + (S.bgNow || '无') + ' · 状态 ' + stateTag();
   } catch (e) { el.textContent = ''; }
 }
 /* 设置面板里那行状态：立绘不见了的时候，看这几项就知道是谁把它藏了 */
@@ -4045,6 +4072,33 @@ const notifyBtn = $('#btnNotify');
 if (notifyBtn) notifyBtn.onclick = toggleReplyNotify;
 const notifyTestBtn = $('#btnNotifyTest');
 if (notifyTestBtn) notifyTestBtn.onclick = testReplyNotify;
+
+/* 手动检查更新：用于「明明推了新版，打开还是旧版」被系统缓存卡住的情况。
+   先看一眼线上是哪个 build，再清掉 CacheStorage、换个带随机参数的地址硬重开。 */
+const btnCheckUpdate = $('#btnCheckUpdate');
+if (btnCheckUpdate) btnCheckUpdate.onclick = async () => {
+  btnCheckUpdate.disabled = true;
+  const old = btnCheckUpdate.textContent;
+  btnCheckUpdate.textContent = '检查中…';
+  let next = '';
+  try {
+    const r = await fetch('index.html?t=' + Date.now(), { cache: 'reload' });
+    const t = await r.text();
+    const m = t.match(/data-build="(\d+)"/);
+    next = m ? m[1] : '';
+  } catch (e) { /* 拉不到就照样重开，交给页面里的自动检查 */ }
+  try {
+    if (window.caches) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+  } catch (e) { /* ignore */ }
+  const u = new URL(location.href);
+  if (next) u.searchParams.set('b', next);
+  u.searchParams.set('r', String(Date.now()));
+  btnCheckUpdate.textContent = next ? '更新到 ' + next + '…' : '重新载入…';
+  location.replace(u.toString());
+};
 
 $('#btnSave').onclick = async () => {
   const tv = $('#fTemp').value.trim();
