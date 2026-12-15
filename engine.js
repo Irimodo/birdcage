@@ -703,6 +703,21 @@ function toneRules(cfg) {
   }
   return TONE_BASE;
 }
+/* 视角的最后一道自检：放在所有规则最末尾，模型写之前最后看到的就是这段。
+   「我」串到他身上是最常犯的错，所以用正误对照直接钉死。 */
+function povSelfCheck(pov) {
+  if (pov === 'char') {
+    return '【视角 · 动笔前最后确认】这一段里所有的「我」都是帳；実雪只写「她」，她的心理一句都不许写。';
+  }
+  return '【视角 · 动笔前最后确认｜最高优先】\n' +
+    '逐句问一遍：这句话里的「我」是谁？答案只能是実雪。\n' +
+    '❌ 错：「我伸手替她拂开额发」「我把她按回椅子上」「我看着她，喉咙发紧」——这些事是帳做的，主语必须换成「他」。\n' +
+    '✅ 对：「他伸手替她拂开额发。」「他把她按回椅子上。」要看她，就写「我看着他，喉咙发紧。」\n' +
+    '帳的「我」只能出现在「」里，也就是他开口说的那句话里；引号外面一个都不许有。\n' +
+    '帳的心理、动机、判断，一句都不写——你不在他脑子里，只能看见他的动作和表情。\n' +
+    '长期记忆里以「我」开头的条目是他写的日记，那是资料：读它的内容，不要跟着用他的「我」写旁白。\n' +
+    '整段读起来应该是：我看见／听见／碰到的东西 ＋ 我自己的反应和心声 ＋ 他说出口的话。';
+}
 function presenceRules(st) {
   if (st.apart) {
     return '【空间关系 · 分开｜硬规则】你们现在不在同一地点，彼此看不见对方；联系只靠电话、短信、回忆。\n' +
@@ -739,6 +754,7 @@ function povRules(pov) {
   }
   return '【当前视角 · 九重実雪（我）的第一人称｜硬规则，优先于角色人设里的视角说明】\n' +
     '旁白里的「我」＝実雪，帳是「他」。不要写「実雪：……」这种第三人称。\n' +
+    '帳的「我」只存在于两个地方：他开口说的台词（「」里面），和他写的字。引号外面、旁白里，一个「我」都不属于他。\n' +
     '这一视角只允许実雪的心理、感官和判断；帳的心理不可见——不要输出帳的括号心声，也不要用旁白直接解释他在想什么。他的情绪只能通过你看见的台词、表情、动作表现。\n' +
     '【「我」只能有一个】整段回复里的「我」永远是実雪。写帳一律用「他」；出现把帳写成「我」的句子（例如「我想把她留住」「我伸手替她擦掉眼泪」而这几句其实是帳做的），整段作废重写。\n' +
     '【帳的内心一句都不许有】不写「帳：（……）」，不写「帳心想」「他其实想」「他心里清楚」，也不要把他的心理夹进行白。你看不见他的心里，只能看见他说了什么、脸上什么表情、手怎么动；猜也只能落回这些。\n' +
@@ -1024,6 +1040,8 @@ function buildSystemBlocks(cfg, channel, pov) {
         '\n这是她主动碰了你。回应里可以自然地带一句反应（僵一下、嘴硬、或者干脆顺着她），不要每次都提，也不要写成大段感想；最多占一行。');
     }
   }
+  // 视角自检放在最末尾：写之前最后看到的一条就是「我」到底是谁
+  if (channel !== 'online') blocks.push(povSelfCheck(pov || st.pov));
   return blocks.filter((b) => b && String(b).trim());
 }
 function buildMessages(cfg, userText, extraSystem, channel, pov, images) {
@@ -1201,6 +1219,18 @@ function povFilter(text, pov) {
     .filter((x) => !/^(?:雅[樂乐楽]代\s*)?(?:帳|帐)\s*(?:\[[A-Za-z_]+\])?\s*[：:]?\s*[（(]/.test(x))  // 「帳：（…）」这种带名字的心声，删
     .filter((x) => !/^(?:帳|帐)[^「『（(:：]{0,6}(心想|心里想|内心)/.test(x));
   return lines.join('\n') || '他没有开口，只是看着我。';
+}
+/* 用户视角最容易串的一句：旁白里的「我」其实是帳（我伸手替她…）。
+   只改那些几乎不可能是実雪自己做的动作，宁可漏掉，也不要错改她自己的句子；
+   「」里的台词、（）里的心声一律不动。 */
+const HIS_FP_RE = /^我((?=[^。！？]{0,12}(?:她|実雪))(?:伸手|抬手|低头|俯身|弯下|别开眼|移开视线|勾起|扯出|皱起|叹气|把|替|搂|抱|吻|按|捏|握|抓|拉|扶|抵|贴))/;
+function povFirstPersonFix(text) {
+  return String(text || '').split('\n').map((ln) => {
+    const t = ln.trim();
+    if (!t || /^[「『（(]/.test(t)) return ln;
+    if (!HIS_FP_RE.test(t)) return ln;
+    return ln.replace(HIS_FP_RE, '他$1');
+  }).join('\n');
 }
 
 /* 梦中兜底：梦里的人不知道自己在做梦，「梦」这个字不该从任何人嘴里出来。
@@ -1861,6 +1891,7 @@ async function chat(body) {
   let reply = parsed.reply;
   if (isOnlineChannel(channel)) reply = onlineFilter(reply);
   else reply = povFilter(reply, pov);
+  if (!isOnlineChannel(channel) && pov === 'user') reply = povFirstPersonFix(reply);
   if (channel === 'online' || channel === 'online2') reply = chouPronounFix(reply);
   if (!reply) reply = '他没有开口，只是看着我。';
   if (channel === 'offline' && loadState().dream) reply = dreamFilter(reply);
