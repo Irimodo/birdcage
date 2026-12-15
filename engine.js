@@ -1415,6 +1415,8 @@ function guestLineRes() {
 }
 /* 只有真的开口说话（`鏡太郎：「…」` 这种行首）才算出场。
    旁白里提到名字不算——「母亲昨天说过」不该把香穗留的立绘拉出来。 */
+/* 只靠身份称呼开口的人（男同学、店員、邻桌客人……）：他们不占配角立绘。 */
+const NPC_ONLY_SAY_RE = /(?:^|\n)\s*(?:男同学|女同学|男同學|女同學|同班同学|同級生|同级生|男生|女生|那个男生|那個男生|那个女生|那個女生|同学|同學|路人[^\n：:]{0,6}|店員|店员|店主|店长|店長|老板|老闆|邻桌[^\n：:]{0,4}|鄰桌[^\n：:]{0,4}|客人[0-9０-９一二三四五六七八九十]*|常客)\s*[：:]/;
 function replySpeaksGuest(reply) {
   const res = guestLineRes();
   for (const raw of String(reply || '').split('\n')) {
@@ -1982,6 +1984,13 @@ async function chat(body) {
     else if (kagamiAction && !HOME_BG.has(before.background)
              && (before.guest === 'mother' || before.guest === 'father' || !before.guest)) {
       applied.guest = 'kagami';
+    }
+    else if (!('guest' in applied)
+             && !/(平井|鏡太郎|镜太郎)/.test(String(reply))
+             && NPC_ONLY_SAY_RE.test(String(reply))) {
+      // 这一轮开口的全是没名字的同学/店员/路人，通篇也没提平井：画面里站着的是那个人，不是配角。
+      // 之前这种情况会沿用上一轮的 guest，于是「根本没出场的鏡太郎」一直杵在旁边。
+      applied.guest = '';
     }
     else if (!('guest' in applied)) {
       // 这轮没开口：只要不是换了地点，就让他继续站在旁边，别让立绘一闪一闪。
