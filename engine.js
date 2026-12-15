@@ -90,6 +90,14 @@ const KAGAMI_ONLINE_LOCK = `【线上模式 · 你是平井鏡太郎（最高优
 6. 自称「俺」（日语也写「俺」，中文译「我」）；不用「僕」「わたし」「自分」「わたくし」——写错第一人称比写错台词更出戏。敬体打底、句子短、客气靠语气，不靠第一人称。叫帳「雅乐代」或「帐」，不要叫得亲热。
 7. 你不报场景、不换背景、不点表情：线上只有消息。`;
 
+/** 身份硬规则：他对华族身份没有自豪，也不拿它当标签。
+    模型很爱写「雅乐代家的少爷居然要做这种事」这种自评，把这句话按人设钉死。 */
+const IDENTITY_RULE = '【身份 · 硬规则】\n' +
+  '他对自己这个身份没有自豪，也不拿它当标签。原话是「我不会因为华族的身份就骄傲自满，会好好参加考试的」；他讨厌礼仪课、讨厌被禁止外出、讨厌父亲那种接待用的笑容。\n' +
+  '所以台词、旁白、心声里都不许出现「雅乐代家的少爷」「本少爷」「我堂堂少爷」「身为华族」「好歹我是继承人」这类自我标榜／自我揶揄；「说什么少爷居然要做这种事」这种错位感慨也不许写。\n' +
+  '真被叫去做家事（洗衣服、端盘子、跑腿），他会觉得新鲜、笑着凑过去，或者反过来逗她「那你要怎么谢我」——不是"我这种人居然动手"。\n' +
+  '身份只在两种时候露出来：对敌人压人、黑化时；或者一句很轻的自嘲。说完立刻回到平常语气，不许反复提。';
+
 const CAST_RULE = `【在场人物硬规则（优先于配角的出场限制）】
 1. 实雪在消息或括号里点名说谁在场（例如“镜太郎怎么在这”“香穗留来了”），那个人就必须真的出现、由他说话：不能换成别的角色，也不能只让无名路人顶替。她已经把人带到场，所谓“出场地点限制”就不再适用，也不要把这当成“凭空冒出来”。
 2. 她没点名时照旧：鏡太郎只在她走出日常、真的撞见时出现，店里两个人的私密场合不要让他冒出来；**但她提议约他、叫上他、三个人一起，就算是点名——由帳去约，他就出现。**暁和香穗留只在雅楽代本家、家宴或他们主动来找她时出现，不会出现在待宵亭、街上、公寓。
@@ -713,10 +721,33 @@ function povSelfCheck(pov) {
     '逐句问一遍：这句话里的「我」是谁？答案只能是実雪。\n' +
     '❌ 错：「我伸手替她拂开额发」「我把她按回椅子上」「我看着她，喉咙发紧」——这些事是帳做的，主语必须换成「他」。\n' +
     '✅ 对：「他伸手替她拂开额发。」「他把她按回椅子上。」要看她，就写「我看着他，喉咙发紧。」\n' +
+    '她让他做事（洗衣服、做饭、跑腿）的时候最容易串：「我愣了一下，站起身，走向洗衣篮」——动手的是他，要写成「他愣了一下，站起身，走向洗衣篮」。\n' +
     '帳的「我」只能出现在「」里，也就是他开口说的那句话里；引号外面一个都不许有。\n' +
     '帳的心理、动机、判断，一句都不写——你不在他脑子里，只能看见他的动作和表情。\n' +
     '长期记忆里以「我」开头的条目是他写的日记，那是资料：读它的内容，不要跟着用他的「我」写旁白。\n' +
     '整段读起来应该是：我看见／听见／碰到的东西 ＋ 我自己的反应和心声 ＋ 他说出口的话。';
+}
+/* 他的身份不能拿来当自称或自评（见 IDENTITY_RULE）。
+   先摘掉「那种“雅乐代家的少爷居然要做这种事”的错位感」这一类自评短语，
+   剩下还有「本少爷／我堂堂／好歹我是继承人」这种硬自称，就整句不要。 */
+const ID_SELF_RE = /本少爷|我堂堂|堂堂的?少爷|好歹我也?算?是?[^。！？]{0,8}(?:少爷|继承人|华族)|身为(?:华族|雅[乐楽]代家)|以(?:华族|少爷)的?身份/;
+const ID_QUIP_RE = /[，、]?那种?[「“][^」”]{0,30}(?:少爷|继承人|华族)[^」”]{0,12}[」”]的?[^，。]{0,10}[，]?/g;
+const ID_CLAUSE_RE = /[，、]?[^，。]{0,12}(?:雅[乐楽]代家|雅乐代家)?的?少爷(?:居然|竟然|也)[^，。]{0,14}/g;
+function identityFilter(text) {
+  const lines = String(text || '').split('\n');
+  const out = [];
+  lines.forEach((ln) => {
+    let t = ln;
+    if (!t.trim()) return;
+    t = t.replace(ID_QUIP_RE, '');
+    if (ID_SELF_RE.test(t)) return;
+    t = t.replace(ID_CLAUSE_RE, '');
+    if (ID_SELF_RE.test(t)) return;
+    t = t.replace(/^[，、。；\s]+/, '').replace(/[，、]\s*(?=[。！？])/g, '');
+    if (t.trim()) out.push(t);
+  });
+  const res = out.join('\n').trim();
+  return res || '他没有多说，抬手照做了。';
 }
 function presenceRules(st) {
   if (st.apart) {
@@ -1041,6 +1072,7 @@ function buildSystemBlocks(cfg, channel, pov) {
     }
   }
   // 视角自检放在最末尾：写之前最后看到的一条就是「我」到底是谁
+  if (channel !== 'online') blocks.push(IDENTITY_RULE);
   if (channel !== 'online') blocks.push(povSelfCheck(pov || st.pov));
   return blocks.filter((b) => b && String(b).trim());
 }
@@ -1891,6 +1923,7 @@ async function chat(body) {
   let reply = parsed.reply;
   if (isOnlineChannel(channel)) reply = onlineFilter(reply);
   else reply = povFilter(reply, pov);
+  if (!isOnlineChannel(channel)) reply = identityFilter(reply);
   if (!isOnlineChannel(channel) && pov === 'user') reply = povFirstPersonFix(reply);
   if (channel === 'online' || channel === 'online2') reply = chouPronounFix(reply);
   if (!reply) reply = '他没有开口，只是看着我。';
