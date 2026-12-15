@@ -2113,6 +2113,72 @@ async function judgePovScene(body) {
   };
 }
 
+/* ---------------- 写信 · 他回信 ---------------- */
+/* 这是纸上的信，不是聊天消息：不带旁白、不带格式控制行、不带日语对照。 */
+function letterRules(who) {
+  const name = who === 'kagami' ? '鏡太郎' : '帳';
+  const to = who === 'kagami' ? '九重さん' : '実雪';
+  return '【写信 · 硬规则｜这一轮只写一封信】\n' +
+    '她刚在纸上给你写了一封信，你要在同一张信纸的背面回信。\n' +
+    '· 只写这封信的正文：开头一句称呼（例如「' + to + 'へ」），中间三到五段，最后单独一行落款「' + name + '」。\n' +
+    '· 全篇 150–320 字。句子短、留白多，像真的用笔写在纸上；不要写成聊天记录，也不要一条条逐句回她。\n' +
+    '· 不写旁白、不写括号里的动作（不要「（他搁下笔）」）、不写【】标记、不写 markdown、不写 emoji、不写贴图名。\n' +
+    '· 全篇中文（人名、地名照旧，称呼和落款可以带日文写法）。不要日语原文加中文对照那种格式。\n' +
+    '· 语气是' + name + '的口吻（自称「我」），但比当面说话更收敛：可以笨一点、慢一点，不黏、不油、不堆甜话。\n' +
+    '· 可以提一句收到信的时候自己在做什么，可以问她一件具体的小事；不要总结她写了什么，不要列清单，不要许空愿。\n' +
+    '· 别出现「消息」「手机」「屏幕」这类字眼——这是纸，是笔，是信封。';
+}
+/* 模型偶尔会带上「好，我来写这封信：」这种开场，或者给正文包一层代码块，这里顺手清掉。 */
+function stripLetter(raw) {
+  let s = String(raw || '').replace(/\r/g, '');
+  s = s.replace(/^\s*```[a-zA-Z]*\s*\n/, '').replace(/\n?```\s*$/, '');
+  s = s.split(/\n\s*-{3,}\s*\n/)[0];
+  const out = [];
+  for (const ln0 of s.split('\n')) {
+    const ln = ln0.replace(/^\s*(?:帳|鏡太郎|镜太郎)\s*[:：]\s*/, '').trim();
+    if (!ln) { out.push(''); continue; }
+    if (/^[【\[]/.test(ln) && /[】\]]$/.test(ln)) continue;      // 【…】整行是元信息
+    if (/^(好的|当然|遵命|以下是|这是给你的回信|我来写)/.test(ln)) continue;
+    out.push(ln);
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1400);
+}
+async function letterReply(body) {
+  const cfg = loadConfig();
+  const who = body.who === 'kagami' ? 'kagami' : 'tobari';
+  const text = String(body.text || '').trim();
+  if (!text) return { ok: false, error: '信是空的' };
+  const about = loadMemory().filter((x) => x.kind === 'user')
+    .sort((a, b) => String(b.t || '').localeCompare(String(a.t || ''))).slice(0, 24)
+    .map((x) => '- ' + (x.tag ? '[' + x.tag + '] ' : '') + (x.text || '')).join('\n');
+  const mem = pickMemory(10).filter((x) => !x.dream && x.kind !== 'dream');
+  const memText = mem.length ? mem.map((x) => '- (' + (x.t || '') + ') ' + (x.text || '')).join('\n') : '暂无';
+  const st = loadState();
+  const blocks = [
+    who === 'kagami' ? readPersona('kagami') : readPersona('persona'),
+    who === 'kagami' ? ('【她是谁 · 你只到“知道大概”这一层】\n' + KAGAMI_KNOWS_SHE) : readPersona('user'),
+    about ? ('【关于実雪 · 她自己说过的（当常识记着，别念出来）】\n' + about) : '',
+    '【长期记忆 · 现实里发生过的】\n' + memText,
+    '【当前时间】' + nowText() + '（用户本地时间）' +
+      (who === 'kagami'
+        ? '\n【当前位置】' + bgLabel(st.background) + '。她在她那边，你看不到她。'
+        : '\n【当前场景】' + bgLabel(st.background) + '（' + st.background + '）'),
+    letterRules(who),
+  ].filter(Boolean);
+  const msgs = [
+    { role: 'system', content: blocks.join('\n\n') },
+    { role: 'user', content: '【実雪寄来的信】\n' + text },
+  ];
+  let raw;
+  try { raw = await callModel(cfg, msgs, 90000); }
+  catch (e) {
+    const m = e.message || String(e);
+    return { ok: false, error: m, need_key: /API 地址|API Key/.test(m) };
+  }
+  const letter = stripLetter(raw);
+  if (!letter) return { ok: false, error: '他这封没写出来，再寄一次试试' };
+  return { ok: true, who, letter };
+}
 /* ---------------- 路由 ---------------- */
 function parseBody(opt) {
   try { return opt && opt.body ? JSON.parse(opt.body) : {}; }
@@ -2141,6 +2207,7 @@ async function request(url, opt) {
   if (method === 'POST') {
     const body = parseBody(opt);
     if (path === '/api/chat') return chat(body);
+    if (path === '/api/letter') return letterReply(body);
     if (path === '/api/scene') return judgePovScene(body);
     if (path === '/api/state') {
       const old = loadState();

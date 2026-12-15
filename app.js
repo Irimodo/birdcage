@@ -32,6 +32,8 @@ const S = {
   queue: [],
   queueTimer: null,
   look: { bg: '', ava: '' },   // 线上聊天：自定义壁纸 / 对方头像（只存本机）
+  letterWho: 'tobari',   // 信：写给谁
+  letterView: 'write',   // 信：write / box / read
 };
 
 const FACE_ORDER = ['normal', 'smile', 'sulk', 'down', 'closed_smile', 'surprised', 'angry',
@@ -109,7 +111,7 @@ function fitStage() {
     stage.style.transformOrigin = 'top center';
     // 顶栏只有一行（.topbar），高度按舞台单位换算成真实像素；
     // 改 style.css 里 body.touch .topbar 的 height 时，这个数要一起改。
-    const topbarU = touch ? 66 : 46;
+    const topbarU = touch ? 60 : 46;
     const topbarH = Math.round(topbarU * s) + safeTop;
     const bottomH = (touch ? 72 : 56) + safeBottom;
     const avail = Math.max(200, h - topbarH - bottomH);
@@ -3461,7 +3463,237 @@ $('#btnReset').onclick = async () => {
   toast('已回到默认画面');
 };
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closePanel(); closeDrawer(); closeMemory(); closeDiary(); }
+  if (e.key === 'Escape') {
+    closePanel(); closeDrawer(); closeMemory(); closeDiary();
+    if ($('#letterStage') && !$('#letterStage').hidden) ltClose();
+  }
+});
+
+/* ---------------- 信：写信 / 收件箱 ---------------- */
+const LETTER_KEY = 'tobari_letters_v1';
+const WHO_FROM = { tobari: '帳 より', kagami: '鏡太郎 より' };
+const WHO_TO = { tobari: '帳 へ', kagami: '鏡太郎 へ' };
+const WHO_NAME = { tobari: '帳', kagami: '鏡太郎' };
+
+function lettersLoad() {
+  try {
+    const a = JSON.parse(localStorage.getItem(LETTER_KEY) || '[]');
+    return Array.isArray(a) ? a : [];
+  } catch (e) { return []; }
+}
+function lettersSave(list) {
+  try { localStorage.setItem(LETTER_KEY, JSON.stringify(list.slice(-80))); } catch (e) {}
+}
+function letterStamp(t) {
+  const d = new Date(t || Date.now());
+  return d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) +
+    '　' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+function ltWho() { return S.letterWho === 'kagami' ? 'kagami' : 'tobari'; }
+function ltShow(view) {
+  S.letterView = view;
+  ['write', 'box', 'read'].forEach((k) => {
+    const el = $('#lt' + k.charAt(0).toUpperCase() + k.slice(1));
+    if (el) el.hidden = k !== view;
+  });
+  $('#ltTabWrite').classList.toggle('on', view === 'write');
+  $('#ltTabBox').classList.toggle('on', view !== 'write');
+}
+function ltPaintWrite() {
+  const who = ltWho();
+  $('#ltToName').textContent = WHO_TO[who];
+  $('#ltDate').textContent = letterStamp(Date.now());
+  Array.prototype.forEach.call(document.querySelectorAll('.lt-who'), (b) => {
+    b.classList.toggle('on', b.getAttribute('data-who') === who);
+  });
+}
+function ltPaintBox() {
+  const box = $('#ltList');
+  if (!box) return;
+  const list = lettersLoad().slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  box.innerHTML = '';
+  const unread = list.filter((x) => !x.read).length;
+  const dot = $('#ltDot');
+  if (dot) dot.hidden = !unread;
+  const tab = $('#ltTabBox');
+  if (tab) tab.setAttribute('data-unread', unread ? String(unread) : '');
+  if (!list.length) {
+    const d = document.createElement('div');
+    d.className = 'hempty';
+    d.textContent = '（还没有信。先写一封，他会回。）';
+    box.appendChild(d);
+    return;
+  }
+  list.forEach((it) => box.appendChild(ltEnvEl(it)));
+}
+function ltEnvEl(it) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'env' + (it.read ? '' : ' unread');
+  const top = document.createElement('div');
+  top.className = 'env-top';
+  const from = document.createElement('span');
+  from.className = 'env-from';
+  from.textContent = WHO_FROM[it.who] || WHO_FROM.tobari;
+  const date = document.createElement('span');
+  date.className = 'env-date';
+  date.textContent = letterStamp(it.ts);
+  top.appendChild(from);
+  top.appendChild(date);
+  const prev = document.createElement('div');
+  prev.className = 'env-prev';
+  /* 预览只留正文：去掉开头的称呼行和结尾的落款 */
+  let lines = String(it.his || '').split('\n').map((x) => x.trim()).filter(Boolean);
+  if (lines.length > 2 && /へ$/.test(lines[0])) lines = lines.slice(1);
+  if (lines.length > 1) lines = lines.slice(0, -1);
+  prev.textContent = lines.join(' ').slice(0, 90);
+  b.appendChild(top);
+  b.appendChild(prev);
+  if (!it.read) {
+    const dot = document.createElement('i');
+    dot.className = 'env-dot';
+    b.appendChild(dot);
+  }
+  b.onclick = () => {
+    const l = lettersLoad();
+    const t = l.find((x) => x.id === it.id);
+    if (t) { t.read = true; lettersSave(l); }
+    it.read = true;
+    ltRenderRead(it);
+    ltShow('read');
+    ltPaintBox();
+  };
+  return b;
+}
+function ltRenderRead(it) {
+  const box = $('#ltRead');
+  if (!box) return;
+  box.innerHTML = '';
+  const paper = document.createElement('div');
+  paper.className = 'lpr';
+  const head = document.createElement('div');
+  head.className = 'lpr-head';
+  const nm = document.createElement('span');
+  nm.textContent = WHO_FROM[it.who] || WHO_FROM.tobari;
+  const dt = document.createElement('span');
+  dt.className = 'lp-date';
+  dt.textContent = letterStamp(it.ts);
+  head.appendChild(nm);
+  head.appendChild(dt);
+  const body = document.createElement('div');
+  body.className = 'lpr-body';
+  body.textContent = it.his || '（这封信是空的）';
+  paper.appendChild(head);
+  paper.appendChild(body);
+  if (it.mine) {
+    const mine = document.createElement('div');
+    mine.className = 'lpr-mine';
+    const tag = document.createElement('b');
+    tag.textContent = '你写的';
+    mine.appendChild(tag);
+    mine.appendChild(document.createTextNode(it.mine));
+    paper.appendChild(mine);
+  }
+  const foot = document.createElement('div');
+  foot.className = 'lpr-foot';
+  const bDel = document.createElement('button');
+  bDel.className = 'warn';
+  bDel.textContent = '撕掉';
+  bDel.onclick = () => {
+    if (!confirm('把这封信撕掉？')) return;
+    lettersSave(lettersLoad().filter((x) => x.id !== it.id));
+    ltPaintBox();
+    ltShow('box');
+  };
+  const bNew = document.createElement('button');
+  bNew.textContent = '再写一封';
+  bNew.onclick = () => {
+    S.letterWho = it.who;
+    ltPaintWrite();
+    ltShow('write');
+    const t = $('#ltText');
+    if (t) { t.value = ''; t.focus(); }
+  };
+  const bBack = document.createElement('button');
+  bBack.textContent = '收件箱';
+  bBack.onclick = () => { ltPaintBox(); ltShow('box'); };
+  foot.appendChild(bDel);
+  foot.appendChild(bNew);
+  foot.appendChild(bBack);
+  paper.appendChild(foot);
+  box.appendChild(paper);
+}
+function ltOpen() {
+  closePanel();
+  closeDrawer();
+  closeMemory();
+  closeDiary();
+  const st = $('#letterStage');
+  if (!st) return;
+  /* 线上那层是挂在 body 上、z-index 30 的，会盖住信；打开信的时候先把它藏起来 */
+  const on = $('#online');
+  if (on) on.style.visibility = 'hidden';
+  st.hidden = false;
+  ltPaintWrite();
+  ltPaintBox();
+  ltShow(lettersLoad().length ? 'box' : 'write');
+  syncScrim();
+}
+function ltClose() {
+  const st = $('#letterStage');
+  if (st) st.hidden = true;
+  const on = $('#online');
+  if (on) on.style.visibility = '';
+  syncScrim();
+}
+async function ltSend() {
+  const tEl = $('#ltText');
+  const text = String(tEl && tEl.value || '').trim();
+  if (!text) { toast('还没写呢'); return; }
+  const btn = $('#ltSend');
+  if (!btn || btn.disabled) return;
+  btn.disabled = true;
+  btn.classList.add('busy');
+  const note = $('#ltNote');
+  if (note) note.textContent = '封好了，在等他回信…';
+  const who = ltWho();
+  let res = null;
+  try {
+    res = await getJSON('/api/letter', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ who, text }),
+    });
+  } catch (e) {
+    res = { ok: false, error: e.message || String(e) };
+  }
+  btn.disabled = false;
+  btn.classList.remove('busy');
+  if (!res || !res.ok) {
+    const msg = res && res.need_key
+      ? '接口还没填（设置 → Base URL / Key / 模型名）'
+      : String((res && res.error) || '没寄出去').slice(0, 60);
+    toast(msg);
+    if (note) note.textContent = '这封没寄出去，字还留在纸上，等会儿再按一次封蜡。';
+    return;
+  }
+  const item = { id: 'L' + Date.now(), who, ts: Date.now(), mine: text, his: String(res.letter || ''), read: true };
+  const list = lettersLoad();
+  list.push(item);
+  lettersSave(list);
+  if (tEl) tEl.value = '';
+  if (note) note.textContent = '封好寄出，回信会进「收件箱」。';
+  ltRenderRead(item);
+  ltPaintBox();
+  ltShow('read');
+}
+if ($('#btnLetter')) $('#btnLetter').onclick = ltOpen;
+if ($('#ltClose')) $('#ltClose').onclick = ltClose;
+if ($('#ltTabWrite')) $('#ltTabWrite').onclick = () => { ltPaintWrite(); ltShow('write'); };
+if ($('#ltTabBox')) $('#ltTabBox').onclick = () => { ltPaintBox(); ltShow('box'); };
+if ($('#ltSend')) $('#ltSend').onclick = ltSend;
+Array.prototype.forEach.call(document.querySelectorAll('.lt-who'), (b) => {
+  b.onclick = () => { S.letterWho = b.getAttribute('data-who'); ltPaintWrite(); };
 });
 
 /* ---------------- 面板 / 抽屉 ---------------- */
@@ -3469,7 +3701,8 @@ function syncScrim() {
   const any = $('#panel').classList.contains('open')
     || $('#drawer').classList.contains('open')
     || $('#memDrawer').classList.contains('open')
-    || ($('#diaryDrawer') && $('#diaryDrawer').classList.contains('open'));
+    || ($('#diaryDrawer') && $('#diaryDrawer').classList.contains('open'))
+    || ($('#letterStage') && !$('#letterStage').hidden);
   $('#scrim').classList.toggle('on', any);
 }
 function openPanel() {
