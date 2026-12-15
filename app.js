@@ -107,7 +107,10 @@ function fitStage() {
     stage.style.marginTop = '0px';
     stage.style.top = '0px';
     stage.style.transformOrigin = 'top center';
-    const topbarH = (touch ? 62 : 46) + safeTop;
+    // 顶栏是两行（.topbar + .tabbar），高度按舞台单位换算成真实像素；
+    // 改 style.css 里 body.touch 那两行的高度时，这个数要一起改。
+    const topbarU = touch ? 186 : 78;
+    const topbarH = Math.round(topbarU * s) + safeTop;
     const bottomH = (touch ? 72 : 56) + safeBottom;
     const avail = Math.max(200, h - topbarH - bottomH);
     // 4:3 窗口：高度最多占「顶栏以下、输入行以上」的 94%，宽度可以超出屏幕、左右裁一点
@@ -3420,6 +3423,8 @@ $('#lineInput').addEventListener('keydown', (e) => {
 
 /* 重置：把画面拨回默认背景 / 表情 / 距离，避免卡在奇怪的状态 */
 $('#btnReset').onclick = async () => {
+  // 顶栏挨着「线上」，手指点偏就会打回默认画面，所以先问一句
+  if (!confirm('重置画面？表情、背景、距离会回到默认（记忆、日记和历史都不动）。')) return;
   const r = await getJSON('/api/reset', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
   });
