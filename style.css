@@ -391,17 +391,6 @@ body.touch .hrow { font-size: 26px; line-height: 1.7; }
   pointer-events: none;
 }
 .topbar > * { pointer-events: auto; }
-/* 第二行：历史／日记／记忆／设置。手机上四个平分宽度，高度按触控来定，
-   不会再出现「想点历史结果点到日记」 */
-.tabbar {
-  position: absolute; left: 0; right: 0;
-  top: calc(46px + var(--safe-top-local, 0px));
-  z-index: 11;
-  display: flex; align-items: center; gap: 8px;
-  padding: 0 16px;
-  pointer-events: none;
-}
-.tabbar > * { pointer-events: auto; }
 .title { font-size: 15px; letter-spacing: .35em; color: rgba(200,169,122,.85); }
 .spacer { flex: 1; }
 .tbtn {
@@ -968,47 +957,33 @@ body.touch .ds-cancel, body.touch .ds-del, body.touch .ds-more { font-size: 15px
 
 body.touch .topbar {
   /* 顶栏高度 = 按钮高度 + 上下留白；改这里要同步 body.touch .pov-flag 的 top */
-  height: calc(96px + var(--safe-top-local, 0px));
+  height: calc(66px + var(--safe-top-local, 0px));
   padding: var(--safe-top-local, 0px) 8px 0;
-  gap: 6px;
+  gap: 5px;
   overflow-x: auto;              /* 按钮多了一个也不会把「设置」挤出屏幕 */
   scrollbar-width: none;
 }
 body.touch .topbar::-webkit-scrollbar { display: none; }
 body.touch .title { font-size: 19px; letter-spacing: .2em; }
-/* 手机上顶栏按钮按「能一次点准」来定尺寸：
-   高度约 78 个舞台单位（在 402 宽的屏上≈38px），文字 26 单位左右。
-   之前只有 17 单位、约 17px 高，手指基本点不准。 */
+/* 顶栏按钮尺寸：56 个舞台单位高（402 宽的屏上≈28px）、84 单位宽（≈41px），
+   比原来 37×17 大一圈，手指点得准，又不至于把画面吃掉。 */
 body.touch .tbtn {
-  font-size: clamp(24px, 6.6vw, 30px);
+  font-size: clamp(20px, 5.6vw, 26px);
   line-height: 1.1;
-  padding: 16px 12px;
-  min-height: 82px;
-  min-width: 90px;
-  border-radius: 8px;
+  padding: 8px 10px;
+  min-height: 56px;
+  min-width: 84px;
+  border-radius: 7px;
   white-space: nowrap;
   flex: none;
   display: inline-flex; align-items: center; justify-content: center;
   touch-action: manipulation;
 }
-/* 「重置」会把画面打回默认，和「线上」之间多留一截，别挨着 */
-body.touch #btnReset { margin-left: 10px; }
-body.touch .tbtn.pov { min-width: 90px; }
+/* 「重置」会把画面打回默认，和「线上」之间多留一点，别挨着 */
+body.touch #btnReset { margin-left: 8px; }
+body.touch .tbtn.pov { min-width: 84px; }
 body.touch .tbtn.pov.on { border-width: 2px; }
-/* 第二行四个抽屉：平分整宽、86 单位高（约 42px），一行一个都点得准 */
-body.touch .tabbar {
-  top: calc(96px + var(--safe-top-local, 0px));
-  gap: 8px;
-  padding: 0 8px;
-}
-body.touch .tabbar .tbtn {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 86px;
-  font-size: clamp(26px, 7vw, 32px);
-  letter-spacing: .1em;
-}
-body.touch .pov-flag { top: calc(196px + var(--safe-top-local, 0px)); left: 10px; font-size: 20px; padding: 5px 10px; }
+body.touch .pov-flag { top: calc(74px + var(--safe-top-local, 0px)); left: 10px; font-size: 20px; padding: 5px 10px; }
 
 body.touch .dialog {
   left: 6px; right: 6px; bottom: calc(82px + var(--safe-bottom-local, 0px));

@@ -109,7 +109,7 @@ function fitStage() {
     stage.style.transformOrigin = 'top center';
     // 顶栏是两行（.topbar + .tabbar），高度按舞台单位换算成真实像素；
     // 改 style.css 里 body.touch 那两行的高度时，这个数要一起改。
-    const topbarU = touch ? 186 : 78;
+    const topbarU = touch ? 66 : 46;
     const topbarH = Math.round(topbarU * s) + safeTop;
     const bottomH = (touch ? 72 : 56) + safeBottom;
     const avail = Math.max(200, h - topbarH - bottomH);
