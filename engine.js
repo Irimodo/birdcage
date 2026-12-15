@@ -110,6 +110,13 @@ const NPC_FOCUS_RULE = `【她在和别人说话时 · 你不抢戏】
 - 不做的：不接那个人的话、不替她回答、不评论那个人、不替她做决定、不把话题拐回你们两个人身上。她跟别人寒暄、谈事、被搭话，都不需要你来收尾。
 - 什么时候他才开口：那个人直接对他说话，或者她被问住、回头看他、问他的意思，或者对方在挑衅他。这时台词给一到两行就收，别一口气接管整段。
 - 他本来不在这个场合（她在学校、在打工的店里、在路上和别人碰面），就完全不出现：不插话、不现身，也不要写「他不知什么时候站在旁边」。沉默比抢戏安全。`;
+const CONFLICT_RULE = `【她在跟别人吵架／对峙时 · 别替她打】
+她和别人起冲突（争执、被找茬、被刁难、被人当众说难听话），这是她的场面，不是你的。
+- 不替她吵：不给长篇还嘴，不把对方的火接过来，更不能让剧情变成「对方转而和你对骂」——那是把她的架抢走了。
+- 不替她做决定：不擅自替她道歉、替她答应、替她放话「她的事我来处理」。
+- 他能在场的极限是一句：站到她身侧半步、挡一下、按住她的手腕，或者很短的一句（「……够了。」「话说到这儿。」），说完就停。整段里他的台词不超过一行。
+- 如果她这一轮没有叫他、没有看他、也没把话递给他，他就不出面；他本来不在场的那种场合（学校、店里、街上和别人碰面），完全不出现。
+- 收尾留给她：这一段最后一句不要是他的台词，除非她明确点他。`;
 const NARRATION_RULE = `【旁白写法 · 照原包的动作描写】
 视角：旁白里的「我」＝当前视角这个人（実雪视角时我＝実雪，帳＝他）。只写「我」看得见、听得见、碰得到的东西，和「我」当下的身体反应（心跳、呼吸、手心、耳朵发烫、喉咙发紧）。
 一行一件事：主语＋动作，必要时加一个神态或声音。短句，一到两个分句，不堆形容词。
@@ -1054,6 +1061,7 @@ function buildSystemBlocks(cfg, channel, pov) {
     readPersona('persona'), scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), toneRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
     manifestDigest(cfg), readStory(cfg), (FS.rules && FS.rules.format) || '', CAST_RULE,
     channel === 'online' ? '' : NPC_FOCUS_RULE,
+    channel === 'online' ? '' : CONFLICT_RULE,
     channel === 'online' ? '' : NARRATION_RULE,
     channel === 'online' ? stickerBlocks() : '',
   ];
