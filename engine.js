@@ -13,6 +13,7 @@ const PERSONA_FILES = {
   assets: '素材清单.md',
   kagami: '鏡太郎线上人设.md',
   kyoko: '京子人设.md',
+  hirai: '平井线剧情.md',
 };
 
 /* 线上三个联系人：帳（online）、平井鏡太郎（online2）、京子（online3）。
@@ -929,6 +930,47 @@ function readPersona(key) {
   const f = PERSONA_FILES[key] || '';
   return (FS.personas && FS.personas[f]) || '';
 }
+/* ---------- 人设按在场角色注入：谁在场给谁的段，不在场的那几段不给（build 205） ----------
+   原先每一轮都把《角色人设》整份塞进 system：帳的正文 + 4b 平井 + 4c 暁 + 4d 香穗留 一起发，
+   模型手里同时握着四个人的口气，容易串味，也白占几千字请求体。
+   现在按 `## 4b. …（guest=kagami）` 这类标题里的 guest 标记切段：没有标记的（帳本人、称呼表、格式规则）常驻；
+   带标记的只在那个角色在场（或她这轮点了他的名、或人在校园）时才拼进去。 */
+const PERSONA_GUEST_RE = /guest\s*=\s*(kagami|father|mother|kyoko)/;
+const GUEST_CN = { kagami: '平井 鏡太郎', father: '雅樂代 暁', mother: '雅樂代 香穗留', kyoko: '京子' };
+function personaSections(raw) {
+  const text = String(raw || '');
+  if (!text) return [];
+  return text.split(/\n(?=##\s)/).map((body) => {
+    const m = body.match(/^##\s+([^\n]*)/);
+    const head = m ? m[1].trim() : '';
+    const g = head.match(PERSONA_GUEST_RE);
+    return { head: head, guest: g ? g[1] : '', body: body };
+  });
+}
+function presentGuests(st, query) {
+  const set = {};
+  const g = st && st.guest;
+  if (g && g !== 'none') set[g] = 1;
+  /* 她这轮提到他、约他、或在校园：设定先给上（出场与否仍由 kagami 那道闸决定） */
+  if (!set.kagami && kagamiGateAllowed(query, st)) set.kagami = 1;
+  return set;
+}
+function personaForPresent(raw, guests) {
+  const secs = personaSections(raw);
+  if (!secs.length || secs.length < 2) return raw;
+  return secs.filter((s) => !s.guest || guests[s.guest]).map((s) => s.body).join('\n').trim();
+}
+function presentLine(guests, channel) {
+  if (channel === 'online') return '';
+  const who = ['雅楽代 帳'];
+  ['kagami', 'father', 'mother', 'kyoko'].forEach((k) => { if (guests[k]) who.push(GUEST_CN[k]); });
+  const absent = ['kagami', 'father', 'mother', 'kyoko'].filter((k) => !guests[k]).map((k) => GUEST_CN[k]);
+  return '【本轮在场人物】' + who.join('、') + '。\n'
+    + (absent.length
+      ? '人设里只给了在场的人：' + absent.join('、') + ' 这一轮没给你设定，也不要替他们开口——不写他们的台词、不写他们的心理，不让他们顺路出现。她要叫谁、要见谁，先由她把话说出来或把人带到场，下一轮再让他说话。\n'
+      : '')
+    + '在场的人各有各的口气，不要把一个人的说法安到另一个人头上（帳散漫爱逗人；平井短句、冷淡、慌起来结巴；暁与香穗留只在雅楽代本家说话）。';
+}
 /* 剧情总纲按时间锚点分章注入：<!--@CHn--> 标记的章节，只在对应锚点才拼进提示词，
    免得把还没发生的事（绑架、枪伤、同居）提前塞给模型。 */
 const STORY_ALLOW = { '1': 'ABCE', '2': 'ABCD', '3': 'ABCD', '4': 'ABC', '5': 'ABC', '6': 'BC', '7': 'C' };
@@ -1191,12 +1233,16 @@ function buildSystemBlocks(cfg, channel, pov, query) {
       + '\n这些是过去的事。可以拿来当背景、当情绪的来源，但不要说成现在正在发生；也不要把它当成两个人刚刚一起做过的事。'
     : '';
   const crossText = crossChannelText(channel);
+  /* 谁在场，就只给他那一段：人设与在场声明一起进 system。 */
+  const guests = presentGuests(st, query);
+  const personaText = personaForPresent(readPersona('persona'), guests);
+  const whoLine = presentLine(guests, channel);
   const blocks = [
     LANGUAGE_LOCK,
     TURN_LOCK,
     (channel === 'online' ? ONLINE_LOCK : ''),
     (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)),
-    readPersona('persona'), (st.guest === 'kyoko' ? readPersona('kyoko') : ''), scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), toneRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
+    personaText, (guests.kagami ? readPersona('hirai') : ''), (guests.kyoko ? readPersona('kyoko') : ''), whoLine, scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), toneRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
     manifestDigest(cfg), storyForRequest(cfg, query), (FS.rules && FS.rules.format) || '', CAST_RULE,
     channel === 'online' ? '' : NPC_FOCUS_RULE,
     channel === 'online' ? '' : CONFLICT_RULE,
