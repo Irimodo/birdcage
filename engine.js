@@ -947,6 +947,63 @@ function readStory(cfg) {
   }
   return out.replace(/<!--@[^>]*-->/g, '').trim();
 }
+/* ---------- 请求瘦身：网关读不动太大的请求体时（400 failed to read request body）才启用 ----------
+   人设原文一个字都不删，只是「这次不全带上」：剧情总纲只挑和这一轮话题最相关的片段。
+   0=全量；1=总纲挑 6000 字片段；2=总纲 3000 字 + 历史封顶 2500 字；3=总纲 1200 字 + 历史封顶 1200 字。 */
+let COMPACT_LEVEL = 0;
+const COMPACT_STORY_BUDGET = [0, 6000, 3000, 1200];
+const COMPACT_HIST_CAP = [0, 0, 2500, 1200];
+function storyExcerpt(raw, query, budget) {
+  const text = String(raw || '');
+  if (!text || text.length <= budget) return text;
+  const lines = text.split('\n');
+  const outline = lines.filter((l) => /^#{2,4}\s/.test(l)).join('\n');
+  const q = String(query || '').replace(/\s+/g, '');
+  const grams = {};
+  for (let i = 0; i + 1 < q.length; i++) { const g = q.slice(i, i + 2); grams[g] = (grams[g] || 0) + 1; }
+  const chunks = [];
+  let cur = [], curLen = 0;
+  for (const ln of lines) {
+    cur.push(ln); curLen += ln.length + 1;
+    if (curLen >= 420) { chunks.push(cur.join('\n')); cur = []; curLen = 0; }
+  }
+  if (cur.length) chunks.push(cur.join('\n'));
+  const scored = [];
+  chunks.forEach((c, i) => {
+    const s2 = c.replace(/\s+/g, '');
+    let hit = 0;
+    for (let j = 0; j + 1 < s2.length; j++) {
+      const g = s2.slice(j, j + 2);
+      if (grams[g]) hit += 1 + Math.log(grams[g]);
+    }
+    if (hit > 0) scored.push({ i, sc: hit / Math.sqrt(1 + s2.length / 100) });
+  });
+  scored.sort((a, b) => b.sc - a.sc);
+  const pick = []; let used = (outline ? outline.length : 0) + 120;
+  for (const x of scored) {
+    const len = chunks[x.i].length;
+    if (used + len > budget) continue;
+    pick.push(x.i); used += len;
+    if (used >= budget * 0.96) break;
+  }
+  pick.sort((a, b) => a - b);
+  if (!pick.length) {
+    let acc = ''; for (const c of chunks) { if (acc.length + c.length > budget) break; acc += c + '\n'; }
+    return '【剧情总纲 · 节选（开头）】\n（这一轮请求太大，全篇带不下，只带了开头一段；其余仍在记忆里。）\n\n' + acc.trim();
+  }
+  const groups = [];
+  for (const i of pick) { const g = groups[groups.length - 1]; if (g && g[g.length - 1] === i - 1) g.push(i); else groups.push([i]); }
+  const body = groups.map((g) => g.map((i) => chunks[i]).join('\n')).join('\n\n┄┄┄┄\n\n');
+  return '【剧情总纲 · 按这一轮话题挑出的原文片段】\n（这一轮请求太大带不下全篇；下面是和当前话题最相关的原文片段，其余情节照旧记在心里，可以自然提及。）\n\n'
+    + (outline ? '章节一览：\n' + outline + '\n\n' : '') + body;
+}
+function storyForRequest(cfg, query) {
+  const raw = readStory(cfg);
+  const lv = Math.min(3, Math.max(0, COMPACT_LEVEL | 0));
+  if (!lv) return raw;
+  return storyExcerpt(raw, query, COMPACT_STORY_BUDGET[lv] || 6000);
+}
+
 /* 两条线互通：只当作「已经发生过的回忆」，压成几句内容摘要；
    不给聊天记录那种一行一条的格式，避免模型把另一条线当成正在发生的事。 */
 function speechOnly(t, role) {
@@ -1079,7 +1136,7 @@ function kyokoSystemBlocks(cfg) {
     stickerBlocks(),
   ].filter((b) => b && String(b).trim());
 }
-function buildSystemBlocks(cfg, channel, pov) {
+function buildSystemBlocks(cfg, channel, pov, query) {
   if (normChannel(channel) === 'online2') return kagamiSystemBlocks(cfg);
   if (normChannel(channel) === 'online3') return kyokoSystemBlocks(cfg);
   const st = loadState();
@@ -1128,7 +1185,7 @@ function buildSystemBlocks(cfg, channel, pov) {
     (channel === 'online' ? ONLINE_LOCK : ''),
     (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)),
     readPersona('persona'), (st.guest === 'kyoko' ? readPersona('kyoko') : ''), scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), toneRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
-    manifestDigest(cfg), readStory(cfg), (FS.rules && FS.rules.format) || '', CAST_RULE,
+    manifestDigest(cfg), storyForRequest(cfg, query), (FS.rules && FS.rules.format) || '', CAST_RULE,
     channel === 'online' ? '' : NPC_FOCUS_RULE,
     channel === 'online' ? '' : CONFLICT_RULE,
     channel === 'online' ? '' : APART_RULE,
@@ -1179,8 +1236,12 @@ function buildSystemBlocks(cfg, channel, pov) {
   if (channel !== 'online') blocks.push(povSelfCheck(pov || st.pov));
   return blocks.filter((b) => b && String(b).trim());
 }
-function buildMessages(cfg, userText, extraSystem, channel, pov, images) {
-  const blocks = buildSystemBlocks(cfg, channel, pov);
+function buildMessages(cfg, userText, extraSystem, channel, pov, images, level) {
+  COMPACT_LEVEL = Math.min(3, Math.max(0, Number(level) || 0));
+  // 挑剧情片段用的“这一轮在聊什么”：当前这句 + 最近几条历史
+  let qHist = '';
+  try { qHist = recentHistory(4, channel, relationStage(cfg)).map((m) => String(m.content || '')).join(' '); } catch (e) {}
+  const blocks = buildSystemBlocks(cfg, channel, pov, String(userText || '') + '\n' + qHist);
   if (extraSystem) blocks.unshift(extraSystem);
   const turns = Number((cfg.prompt || {}).history_turns || 12);
   const sysText = blocks.join('\n\n');
@@ -1199,7 +1260,9 @@ function buildMessages(cfg, userText, extraSystem, channel, pov, images) {
   }, []);
   while (hist.length && hist[hist.length - 1].role === 'user') hist.pop();
   const budget = Number((cfg.prompt || {}).max_chars || 60000);
-  const histCap = Math.max(6000, Math.min(16000, budget - String(sysText).length));
+  let histCap = Math.max(6000, Math.min(16000, budget - String(sysText).length));
+  const compactHist = COMPACT_HIST_CAP[COMPACT_LEVEL] || 0;
+  if (compactHist) histCap = Math.min(histCap, compactHist);
   const hlen = () => hist.reduce((n, m) => n + String(m.content || '').length, 0);
   // 按“一整轮”删，但最近 6 条（3 轮）无条件保留，保证至少记得刚才说了什么。
   while (hlen() > histCap && hist.length > 6) {
@@ -1272,7 +1335,8 @@ async function postJSON(url, payload, key, timeout) {
     if (!r.ok) {
       let msg = '接口返回 ' + r.status + '：' + text.slice(0, 500);
       if (/failed to read request body/i.test(text)) {
-        msg = '接口没把这条请求读进去（一般不是你的错：请求体太大，带了大图或对话太长时最常见。把这次的图片去掉、或开个新对话再试）。原始报错：' + text.slice(0, 180);
+        let kb = 0; try { kb = Math.round(jsonByteSize(payload) / 1024); } catch (e) {}
+        msg = '接口没把这条请求读进去（这次请求约 ' + kb + ' KB；一般是请求体超过了接口网关的上限，不是你操作错了）。原始报错：' + text.slice(0, 180);
       }
       throw new Error(msg);
     }
@@ -2119,16 +2183,37 @@ async function chat(body) {
   }
   const wasApartBefore = !!loadState().apart;
   let raw;
-  try {
-    raw = await callModel(cfg, buildMessages(dreamCfg, (dreamChanged === 'enter' ? dreamEnterText(text) : text), [dreamNote, extraSystem].filter(Boolean).join('\n\n'), channel, pov, images), 90000);
-  } catch (e) {
-    if (regenBackup) {
-      const h = loadHistory();
-      h[channel].splice(regenStart, 0, ...regenBackup);
-      writeRaw(HIST_KEY, h);
+  {
+    const chatText = (dreamChanged === 'enter' ? dreamEnterText(text) : text);
+    const extra = [dreamNote, extraSystem].filter(Boolean).join('\n\n');
+    const mkMsgs = (lv) => buildMessages(dreamCfg, chatText, extra, channel, pov, images, lv);
+    const isBodyFail = (er) => /failed to read request body|没把这条请求读进去/i.test(String((er && er.message) || er));
+    let lv = Math.min(3, Math.max(0, Number((cfg.prompt || {}).compact) || 0));
+    try {
+      try {
+        raw = await callModel(cfg, mkMsgs(lv), 90000);
+      } catch (e) {
+        if (!isBodyFail(e) || lv >= 3) throw e;
+        // 网关读不动请求体：逐级换「瘦身版」（不动原文，只是不全带）再试
+        let lastErr = e;
+        for (let next = Math.max(1, lv + 1); next <= 3; next++) {
+          try {
+            raw = await callModel(cfg, mkMsgs(next), 90000);
+            saveConfig({ prompt: { compact: next } });   // 记住这次能过的档位，下次直接用
+            break;
+          } catch (e2) { lastErr = e2; if (!isBodyFail(e2)) throw e2; }
+        }
+        if (raw == null) throw lastErr;
+      }
+    } catch (e) {
+      if (regenBackup) {
+        const h = loadHistory();
+        h[channel].splice(regenStart, 0, ...regenBackup);
+        writeRaw(HIST_KEY, h);
+      }
+      const msg = e.message || String(e);
+      return { ok: false, error: msg, need_key: /API 地址|API Key/.test(msg) };
     }
-    const msg = e.message || String(e);
-    return { ok: false, error: msg, need_key: /API 地址|API Key/.test(msg) };
   }
   const parsed = splitReply(raw);
   let reply = parsed.reply;
