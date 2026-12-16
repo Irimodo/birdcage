@@ -809,6 +809,7 @@ function presenceRules(st) {
       '禁止写她看不见的画面：他站在路边、抬头看手表、路灯照在他脸上、待宵亭的招牌就在身后、他无奈地勾起唇角。她在电话这头，这些全看不见；地点最多在台词里顺口带一句（「待宵亭の前、もう着いてる。」）。\n' +
       '「我」视角只写自己所在的地方发生的事；「帳」视角只写他在自己的地方发生的事。切换视角不会把两个人瞬移到一起。\n' +
       '【谁走了就把状态写出来】有人离场（他出门、两人一起出去、配角走出玄关、大门在身后合上），就在回复最后单独一行写 `@@STATE apart=true`；配角也走了再加一行 `@@STATE guest=none`。重逢、回到同一地点写 `@@STATE apart=false`。不要只在旁白里说分开、走掉，状态不写的话立绘会留在画面上。\n' +
+      '**反过来同样成立：这一轮他重新出现、两个人又站到一处（重逢、路上碰上、她去找他、他来接她），末尾必须写 `@@STATE apart=false`。**只写台词不写状态，画面上就只有字、没有人。\n' +
       '【他不能自己回来】他在自己的地方。除非这一轮她自己动身去找他、叫他过来、答应见面、或者走到他所在的地方，否则不要写他回来、出现在房间里、站在她面前、伸手碰她。重逢只能由她推动；她没动，这一整段里他一次都不出现也是对的。不要写“不知什么时候他又回来了”这种没来由的到场。';
   }
   return '【空间关系 · 同处】你们现在在同一地点，可以看见对方、听见对方说话；但仍要遵守当前视角的心理隔离。\n' +
@@ -2425,13 +2426,22 @@ async function chat(body) {
       if (applied.apart === true) applied.guest = '';
     }
   }
-  /* 反过来也一样：模型写了「他推门进来」「回到屋里」，却没写 @@STATE apart=false，
-     立绘就一直藏着，下一句台词只有字没有人。这里补一个回场信号，
-     前端收到 apart=false 才播「从左边走进来」的动画。 */
-  if (channel === 'offline' && !loadState().dream && loadState().apart) {
+  /* 反过来也一样：他说了话、人就在眼前，可状态还挂着 apart=true（告别后又碰面最常踩）——
+     立绘不回来，只剩一句台词挂在空画面上。这里按正文＋她这一轮自己写的话补一个回场信号。
+     只看“到人面前”的字眼；电话、短信、信这种远程渠道一律不算，避免他打电话时立绘冒出来。 */
+  if (channel === 'offline' && !loadState().dream && (loadState().apart || applied.apart === true)) {
     const body = String(reply);
-    const cameBack = /(推门(?:进来|而入|走进)|走进(?:屋里|屋子|房间|来)|回到(?:了)?(?:屋里|房间|我身边)|他回来了)/.test(body);
-    if (cameBack && !('apart' in applied)) applied.apart = false;
+    const her = String(text || '');
+    const remote = /(电话|手機|手机|消息|短信|听筒|话筒|邮件|写信|信纸|回信|挂断|拨通|打过去)/;
+    const meet = /(推门(?:进来|而入|走进)|走进(?:屋里|屋子|房间|来)|回到(?:了)?(?:屋里|房间|我身边)|他回来了|(?:碰|遇|见|撞)(?:到|上|着|了)(?:他|帳|镜太郎|平井)|(?:看见|看到|发现)(?:了)?(?:他|帳)|(?:他|帳)[^。！？]{0,14}(?:站在|等在|来到|走到|走过来|走近|跑来|赶来|出现在|迎面)|迎面|重逢|(?:又|再)(?:见面|碰上|遇到|见到))/;
+    const hisLine = /(^|\n)\s*(?:帳|雅楽代\s*帳|雅樂代\s*帳)\s*[\[：:]/m.test(body) || /「[^」]{2,}」/.test(body);
+    const inRecall = typeof RECALL_RE !== 'undefined' && (RECALL_RE.test(body) || RECALL_RE.test(her));
+    /* 正文里写到“人到面前”，或者她自己写了她碰到他、而他这一轮确实开了口 → 视为同处 */
+    const met = meet.test(body) || (hisLine && meet.test(her));
+    if (met && !remote.test(body) && !inRecall) {
+      applied.apart = false;
+      if (!applied.background) applied.bg_user = applied.bg_char = loadState().background;
+    }
   }
   if (channel === 'offline' && Object.keys(applied).length) saveState(applied);
   // 记忆只由每 30 轮的自动总结写入；忽略模型偶尔漏出的 @@MEMO，避免又变成一句话一条。
