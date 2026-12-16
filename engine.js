@@ -1088,6 +1088,7 @@ function buildSystemBlocks(cfg, channel, pov) {
     ? DREAM_RULE + (st.dream_timeline === 'E' ? '\n' + DREAM_CHILD_RULE : '') + (st.dream_form ? '\n' + dreamFormNote(st.dream_form) : '')
     : (st.flashback ? FLASH_RULE + (st.flashback_timeline === 'E' ? '\n' + FLASH_CHILD_RULE : '') : ''));
   if (channel !== 'online') blocks.push(GUEST_INVITE_RULE);
+  if (channel !== 'online') blocks.push(GUEST_GATE_RULE);
   if (channel === 'online') blocks.push((FS.rules && FS.rules.online) || '');  if (channel !== 'online') {
     const join = pendingJoin();
     if (join) {
@@ -1510,6 +1511,38 @@ const HOME_BG = new Set(['bg_001', 'bg_002', 'bg_003', 'bg_004', 'bg_005', 'bg_0
 const PARENT_ASK_RE = /(妈妈|母親|母亲|夫人|太太|香穗留|かほる|爸爸|父亲|父上|父亲大人|暁|本家|家宴|回家|雅[樂乐楽]代邸|府上|令堂|令尊|你父母|你家人)/;
 /* 台词行判定：行首是「名字」再接冒号，允许「雅樂代 香穗留」「雅樂代・香穗留」「香穗留」。 */
 const PARENT_LINE_RE = /^(?:(?:雅[樂乐楽]代)[\s・]*)?(?:香[穗穂]留|かほる|暁)(\s*(?:\[[^\]]*\])?\s*[：:])/;
+/* 平井鏡太郎只在“她叫了／他本来就在”时出场。
+   模型爱把他当方便的配角随手拉进来（正好路过、顺路、在楼下碰到），
+   这里做一道机械闸：没叫她也没提他时，整行凡带他名字的都删掉。 */
+const KAGAMI_RE = /(平井|鏡太郎|镜太郎)/;
+const KAGAMI_CALL_RE = /(叫他|叫上|约他|約他|让他来|让他也来|带上他|一起叫|三个人|三人|和镜太郎|和平井)/;
+const SCHOOL_BG_RE = /(学校|學校|教室|校门|校門|操场|操場|天台|社团|社團|图书室|圖書室|保健室|校舎|校舗)/;
+function kagamiGateAllowed(herText, st) {
+  const t = String(herText || '');
+  if (KAGAMI_RE.test(t) || KAGAMI_CALL_RE.test(t)) return true;
+  if (st && st.guest === 'kagami') return true;            // 已经在场，继续写他没毛病
+  if (st && SCHOOL_BG_RE.test(String(bgLabel(st.background) || ''))) return true;  // 学校里同学本来就多
+  return false;
+}
+/* 紧跟在他名字行后面、用“他”做主语的到场描写（「他朝这边走过来。」）：
+   名字行没了以后这句就没有主语，读起来像帳在走过来，一起删。 */
+const KAGAMI_NEAR_RE = /^[他祂]|^那个男生|^那人|^对方/;
+const ARRIVE_RE = /(走过来|走来|过来|走近|靠近|推门|出现|站在|站到|朝这边|看了过来|看了过来|打了招呼|招手)/;
+function dropKagamiLines(text) {
+  const lines = String(text || '').split('\n');
+  const kept = [];
+  let cut = 0, droppedPrev = false;
+  lines.forEach((ln) => {
+    const t = String(ln).trim();
+    if (KAGAMI_RE.test(t)) { cut += 1; droppedPrev = true; return; }
+    if (droppedPrev && KAGAMI_NEAR_RE.test(t) && ARRIVE_RE.test(t)) { cut += 1; return; }
+    droppedPrev = false;
+    kept.push(ln);
+  });
+  if (!cut) return text;
+  return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim() || '我低下头，没有立刻接话。';
+}
+
 function fixGuestNames(reply, st, text) {
   // 本家是父母自己的地盘：在这里他们天经地义该出场，任何「父母→镜太郎」纠错一律豁免，
   // 否则真母亲谈一句学校的事就会被误改。
@@ -1799,6 +1832,13 @@ const GUEST_INVITE_RULE = `【三个人一起｜硬规则，压过人设里“�
 7. 一轮里配角最多一个，而且必须是这一轮真的在场的那一个；拿不准就不写配角，只写帳。
 8. 提防有明确开关，别日常化：平井只是同学、朋友、三个人一起闹的时候，帳对他跟对别的同学没两样。只有当平井单独暗中接近實雪、有人可能伤害她、或者平井把话说到“要她／要让她变成我的东西”这一层，帳才冷下来——先查清事实，再当面划线（「不许再靠近實雪了」），話狠但不吼，事后还会反省“说得有点过分了”。不冷笑、不背后使绊、不在她面前贬低平井、不禁止她见平井。`;
 
+const GUEST_GATE_RULE = `【配角到场 · 硬规则】
+1. 平井鏡太郎不会自己出现。只有这几种情况可以写他到场：她这一句里叫了他／约了他／提了要三个人一起；或者上一轮已经约好、这一轮是照约来；或者你们本来就在同一个场合（学校教室、走廊、约好的聚会）。
+2. 以下理由一律不许用：正好路过、顺路、在走廊／楼梯间／店门口碰上、正好也在这家店、听见声音过来看看、来还东西、来找帳、被帳叫来（她没说要叫他之前）。
+3. 她没叫他、也没提他，这一轮就完全不出现平井：不写他到场、不写他在不远处看着、不写“远处传来他的声音”，也不要替帳主动“我去把镜太郎叫来”。整段只有帳和她。
+4. 想推进剧情也不能拿他当方便的配角。真要他出现，让他下一轮被她自己叫来。
+5. 他不在场时，帳也不主动聊他；她问起才说。`;
+
 const DREAM_RULE = `【梦境 · 硬规则，压过上面的时间锚点和场景设定】
 现在这一段发生在梦里，不是现实。
 1. 梦里的人不知道自己在做梦。帳绝对不能说“这是梦”“我在做梦”“你该醒了”“这一切不是真的”，也不能用旁白暗示“梦境”。他以为眼前全是真的，照常说话、照常有情绪、照常追问。
@@ -2016,6 +2056,8 @@ async function chat(body) {
   if (!reply) reply = '他没有开口，只是看着我。';
   if (channel === 'offline' && loadState().dream) reply = dreamFilter(reply);
   // 人物错位纠错：不在本家却冒出「雅楽代 香穗留／暁」说话，改回鏡太郎
+  /* 没叫她也没提他：把模型的“恰好路过”整行删掉，再谈立绘 */
+  if (channel === 'offline' && !loadState().dream && !kagamiGateAllowed(text, loadState())) reply = dropKagamiLines(reply);
   if (channel === 'offline') reply = fixGuestNames(reply, loadState(), text);
   if (channel === 'offline') reply = ghostParentFilter(reply, loadState(), text);
   // 线上她叫他来、他答应了：写个待衔接标记，切回线下时人已经到场。
@@ -2054,6 +2096,9 @@ async function chat(body) {
   if (channel === 'offline' && Object.keys(FS.manifest.guests || {}).length) {
     const spoke = replySpeaksGuest(reply);
     const before = loadState();
+    /* 同一道闸：模型自己在状态里塞 guest=kagami 也算“没叫就来”，一律不认 */
+    const gateOpen = kagamiGateAllowed(text, before);
+    if (!gateOpen && applied.guest === 'kagami') delete applied.guest;
     /* 旁白里平井在做动作：即使没有「名字：」台词行，在场的也是镜太郎。
        之前只认台词行，模型写“平井拿起玻璃杯抿了口水”这种旁白时，guest 就卡在错位的 mother。
        第二条件用他的固定称呼（九重さん／実雪さん）兜底——他自称是「俺」，跟帳一样，认不出人。 */
@@ -2064,7 +2109,7 @@ async function chat(body) {
       // 旁白说他走了/出门/脚步声消失：guest 立绘退场，别留在画面上。
       applied.guest = '';
     }
-    else if (kagamiAction && !HOME_BG.has(before.background)
+    else if (gateOpen && kagamiAction && !HOME_BG.has(before.background)
              && (before.guest === 'mother' || before.guest === 'father' || !before.guest)) {
       applied.guest = 'kagami';
     }
