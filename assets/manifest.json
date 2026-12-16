@@ -6,8 +6,8 @@
   "source_exe": "deitsuanogame_zh.exe",
   "built_at": "2026-11-25 16:22:59",
   "note": "原包为全年龄恋爱向作品，未发现 18+ 素材；「裏」相关图未纳入。 表情标注按实看图重命名（键名不变）。",
-  "rev": 25,
-  "visual": "近景（816×624 全屏特写）／半身（全身裁到胯）两档，由角色自己判断何时凑近"
+  "rev": 26,
+  "visual": "近景（816×624 全屏特写）／半身（全身裁到胯）两档，由角色自己判断何时凑近；配角京子用半身（头到腰，与帳同构图）"
  },
  "sprite": {
   "full": {
@@ -2320,20 +2320,20 @@
    ],
    "full": {
     "calm": {
-     "file": "sprite/kyoko/calm.png.webp",
+     "file": "sprite/kyoko/far.png.webp",
      "size": [
-      1254,
-      1881
+      1000,
+      1500
      ],
-     "label": "冷静·浅笑"
+     "label": "冷静·浅笑（远景）"
     }
    },
    "bust": {
     "calm": {
-     "file": "sprite/kyoko_bust/calm.png.webp",
+     "file": "sprite/kyoko/bust.png.webp",
      "size": [
-      570,
-      660
+      960,
+      1020
      ],
      "label": "冷静·浅笑"
     }
