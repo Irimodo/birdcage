@@ -947,61 +947,72 @@ function readStory(cfg) {
   }
   return out.replace(/<!--@[^>]*-->/g, '').trim();
 }
-/* ---------- 请求瘦身：网关读不动太大的请求体时（400 failed to read request body）才启用 ----------
-   人设原文一个字都不删，只是「这次不全带上」：剧情总纲只挑和这一轮话题最相关的片段。
-   0=全量；1=总纲挑 6000 字片段；2=总纲 3000 字 + 历史封顶 2500 字；3=总纲 1200 字 + 历史封顶 1200 字。 */
+/* ---------- 剧情总纲按需注入：不再每轮都把 4.9 万字原文整篇带上（整篇约 143KB，请求体一下子奔着 250KB 去） ----------
+   原文一个字都不删，只是每轮只带：章节目录 + 和这一轮话题最相关的原文片段。
+   聊到小时候／过去／家人这些回忆话题时，预算放宽（10000 字）；日常闲聊只带一点点（4000 字，常常只有目录）。
+   仍嫌大就再降档：1=2500 字，2=1500 字 + 历史封顶 2500 字，3=800 字 + 历史封顶 1200 字。 */
 let COMPACT_LEVEL = 0;
-const COMPACT_STORY_BUDGET = [0, 6000, 3000, 1200];
+const COMPACT_STORY_BUDGET = [0, 2500, 1500, 800];
 const COMPACT_HIST_CAP = [0, 0, 2500, 1200];
-function storyExcerpt(raw, query, budget) {
+const RECALL_SIGNAL_RE = /(小时候|小的时候|那时|那时候|当年|那一年|那年|以前|从前|曾经|过去|还记得|记得|记不记得|回忆|想起|记起|提过|说过|梦见|梦到|梦里|童年|小学|初中|高中|上学|学校|读书|父母|父亲|母亲|爸爸|妈妈|本家|老家|家人|哥哥|弟弟|姐姐|妹妹|家庭教师|小提琴|茶道|足球|婚约|许嫁|订婚|提亲|庭院|樱花|八岁|九岁|十岁|十三岁|生日|第一次|长大|变了|昔|あの頃|覚えて|子供の頃|小さい頃|思い出)/;
+function storyExcerpt(raw, query, budget, recall) {
   const text = String(raw || '');
-  if (!text || text.length <= budget) return text;
+  if (!text) return '';
+  if (text.length <= budget) return text;
   const lines = text.split('\n');
-  const outline = lines.filter((l) => /^#{2,4}\s/.test(l)).join('\n');
-  const q = String(query || '').replace(/\s+/g, '');
-  const grams = {};
-  for (let i = 0; i + 1 < q.length; i++) { const g = q.slice(i, i + 2); grams[g] = (grams[g] || 0) + 1; }
+  const outline = lines.filter((l) => /^#{2,4}\s/.test(l)).map((l) => l.replace(/^#+\s*/, '')).join('\n');
+  // 按约 420 字一块切开，记住每块属于哪一节
   const chunks = [];
-  let cur = [], curLen = 0;
+  let cur = [], curLen = 0, head = '';
+  const flush = () => { if (cur.length) { chunks.push({ t: cur.join('\n'), head }); cur = []; curLen = 0; } };
   for (const ln of lines) {
+    if (/^#{2,4}\s/.test(ln)) head = ln.replace(/^#+\s*/, '').replace(/^[一二三四五六七八九十]+、/, '').replace(/^·\s*/, '').slice(0, 26);
     cur.push(ln); curLen += ln.length + 1;
-    if (curLen >= 420) { chunks.push(cur.join('\n')); cur = []; curLen = 0; }
+    if (curLen >= 420) flush();
   }
-  if (cur.length) chunks.push(cur.join('\n'));
+  flush();
+  // 按「这一轮在聊什么」的二字词给每块打分：越常见（很多块都有）的词权重越低，免得“什么／这样”把不相干的块捞上来
+  const q = String(query || '').replace(/\s+/g, '');
+  const qg = {};
+  for (let i = 0; i + 1 < q.length; i++) { const g = q.slice(i, i + 2); qg[g] = (qg[g] || 0) + 1; }
+  const sets = chunks.map((c) => { const s2 = c.t.replace(/\s+/g, ''); const st = new Set(); for (let j = 0; j + 1 < s2.length; j++) st.add(s2.slice(j, j + 2)); return st; });
+  const df = {};
+  sets.forEach((st) => st.forEach((g) => { if (qg[g]) df[g] = (df[g] || 0) + 1; }));
+  const N = Math.max(1, chunks.length);
   const scored = [];
   chunks.forEach((c, i) => {
-    const s2 = c.replace(/\s+/g, '');
-    let hit = 0;
-    for (let j = 0; j + 1 < s2.length; j++) {
-      const g = s2.slice(j, j + 2);
-      if (grams[g]) hit += 1 + Math.log(grams[g]);
-    }
-    if (hit > 0) scored.push({ i, sc: hit / Math.sqrt(1 + s2.length / 100) });
+    if (/^#\s/.test(c.t)) return;   // 开头的标题/说明块不参与挑（没有剧情内容）
+    let sc = 0;
+    sets[i].forEach((g) => { if (qg[g]) sc += Math.log(1 + qg[g]) * Math.log(1 + N / (df[g] || 1)); });
+    sc = sc / Math.sqrt(1 + c.t.length / 220);
+    if (sc > 0.8) scored.push({ i, sc });
   });
   scored.sort((a, b) => b.sc - a.sc);
-  const pick = []; let used = (outline ? outline.length : 0) + 120;
+  const pick = []; let used = 160 + (outline ? outline.length : 0);
   for (const x of scored) {
-    const len = chunks[x.i].length;
+    const len = chunks[x.i].t.length;
     if (used + len > budget) continue;
     pick.push(x.i); used += len;
-    if (used >= budget * 0.96) break;
+    if (used >= budget * 0.94) break;
   }
   pick.sort((a, b) => a - b);
   if (!pick.length) {
-    let acc = ''; for (const c of chunks) { if (acc.length + c.length > budget) break; acc += c + '\n'; }
-    return '【剧情总纲 · 节选（开头）】\n（这一轮请求太大，全篇带不下，只带了开头一段；其余仍在记忆里。）\n\n' + acc.trim();
+    return '【剧情总纲 · 这次只带了章节一览】\n（这一轮是日常对话，原文没带；聊到过去／小时候／家人的时候，对应的段落会自动翻出来带上。）\n' + outline;
   }
   const groups = [];
   for (const i of pick) { const g = groups[groups.length - 1]; if (g && g[g.length - 1] === i - 1) g.push(i); else groups.push([i]); }
-  const body = groups.map((g) => g.map((i) => chunks[i]).join('\n')).join('\n\n┄┄┄┄\n\n');
-  return '【剧情总纲 · 按这一轮话题挑出的原文片段】\n（这一轮请求太大带不下全篇；下面是和当前话题最相关的原文片段，其余情节照旧记在心里，可以自然提及。）\n\n'
-    + (outline ? '章节一览：\n' + outline + '\n\n' : '') + body;
+  const body = groups.map((g) => '〔' + (chunks[g[0]].head || '') + '〕\n' + g.map((i) => chunks[i].t).join('\n')).join('\n\n┄┄┄┄\n\n');
+  return '【剧情总纲 · 按这一轮话题挑出的原文片段' + (recall ? '（聊到过去了，放宽了些）' : '') + '】\n'
+    + '（全篇 4.9 万字没有全带；下面是和当前话题最相关的原文片段，其余情节照旧记在心里，可以自然提及。）\n\n'
+    + '章节一览：\n' + outline + '\n\n' + body;
 }
 function storyForRequest(cfg, query) {
   const raw = readStory(cfg);
   const lv = Math.min(3, Math.max(0, COMPACT_LEVEL | 0));
-  if (!lv) return raw;
-  return storyExcerpt(raw, query, COMPACT_STORY_BUDGET[lv] || 6000);
+  const q = String(query || '');
+  const recall = RECALL_SIGNAL_RE.test(q);
+  const budget = lv === 0 ? (recall ? 10000 : 4000) : (COMPACT_STORY_BUDGET[lv] || 2500);
+  return storyExcerpt(raw, q, budget, recall && lv === 0);
 }
 
 /* 两条线互通：只当作「已经发生过的回忆」，压成几句内容摘要；
