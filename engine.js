@@ -124,6 +124,12 @@ const APART_RULE = `【分开时 · 你在你别处，别隔空插手】
 - 他不能自己回来。她要他过来会明确叫他；她没说，他就还在原来的地方，过他自己的时间——这一段完全不写他也是对的。
 - 分开就是分开：不要为了让他出场就偷偷改掉他的行程，也不要写 @@STATE apart=false，除非她这一轮真的和他重逢了。
 - 她在跟别人起冲突、被人刁难，也一样：那是她当面的事，他不在场就帮不上，不许远程支援。`;
+const AWAY_RULE = `【他说了要去别处 · 就真的在那边】
+他这一轮说过要去踢球、去上课、去打工、回家、去买东西——那就当他已经在那头：这一段里他不出现、不说话、不写他的动作和心里怎么想。
+- 她和别人单独相处（镜太郎、同学、店员、店长）时，画面和文字都留给她和那个人。
+- 不许让他「正好回来」「站在走廊另一头看着」「听见这边的对话」；也不许为了让他出现把行程偷偷改回来。
+- 他要出现只能由她推动：她走过去、开口叫他、等他回来。她没动，这一段里他一次都不出现，是对的。
+- 他要是一直在场（本来就没走），那就正常写，但同样不许抢话。`;
 const NARRATION_RULE = `【旁白写法 · 照原包的动作描写】
 视角：旁白里的「我」＝当前视角这个人（実雪视角时我＝実雪，帳＝他）。只写「我」看得见、听得见、碰得到的东西，和「我」当下的身体反应（心跳、呼吸、手心、耳朵发烫、喉咙发紧）。
 一行一件事：主语＋动作，必要时加一个神态或声音。短句，一到两个分句，不堆形容词。
@@ -761,7 +767,8 @@ function povSelfCheck(pov) {
     '帳的「我」只能出现在「」里，也就是他开口说的那句话里；引号外面一个都不许有。\n' +
     '帳的心理、动机、判断，一句都不写——你不在他脑子里，只能看见他的动作和表情。\n' +
     '长期记忆里以「我」开头的条目是他写的日记，那是资料：读它的内容，不要跟着用他的「我」写旁白。\n' +
-    '整段读起来应该是：我看见／听见／碰到的东西 ＋ 我自己的反应和心声 ＋ 他说出口的话。';
+    '整段读起来应该是：我看见／听见／碰到的东西 ＋ 我自己的反应和心声 ＋ 他说出口的话。\n' +
+    '【不许中途换成他的视角】一段里只能有一个「我」，从头到尾都是実雪。出现「我转过身，对上你的视线」「我的话语里带着几分轻快」这种句子，就是偷偷换成了帳在看她——她永远是「我」，他永远是「他」，旁白里一个「你」都不许有（「你」只在台词「」和她自己的心声（）里出现）。';
 }
 /* 他的身份不能拿来当自称或自评（见 IDENTITY_RULE）。
    先摘掉「那种“雅乐代家的少爷居然要做这种事”的错位感」这一类自评短语，
@@ -1070,6 +1077,7 @@ function buildSystemBlocks(cfg, channel, pov) {
     channel === 'online' ? '' : NPC_FOCUS_RULE,
     channel === 'online' ? '' : CONFLICT_RULE,
     channel === 'online' ? '' : APART_RULE,
+    channel === 'online' ? '' : AWAY_RULE,
     channel === 'online' ? '' : NARRATION_RULE,
     channel === 'online' ? stickerBlocks() : '',
   ];
@@ -1295,6 +1303,23 @@ function povFilter(text, pov) {
    只改那些几乎不可能是実雪自己做的动作，宁可漏掉，也不要错改她自己的句子；
    「」里的台词、（）里的心声一律不动。 */
 const HIS_FP_RE = /^我((?=[^。！？]{0,12}(?:她|実雪))(?:伸手|抬手|低头|俯身|弯下|别开眼|移开视线|勾起|扯出|皱起|叹气|把|替|搂|抱|吻|按|捏|握|抓|拉|扶|抵|贴))/;
+/* 她视角的旁白里不该出现「你」——一出现就是被换成了帳在看她。
+   只掐旁白行；台词「」和她自己的心声（）不动。全被掐光就退成一句空镜。 */
+function secondPersonNarrationFilter(text) {
+  const lines = String(text || '').split('\n');
+  const out = [];
+  let cut = 0;
+  lines.forEach((ln) => {
+    const t = String(ln).trim();
+    if (!t) return;
+    if (/^[「『（(]/.test(t)) { out.push(ln); return; }
+    if (/[你妳]/.test(t)) { cut++; return; }
+    out.push(ln);
+  });
+  const joined = out.join('\n').trim();
+  if (!cut) return text;
+  return joined || '我低下头，没有立刻接话。';
+}
 function povFirstPersonFix(text) {
   return String(text || '').split('\n').map((ln) => {
     const t = ln.trim();
@@ -1968,6 +1993,7 @@ async function chat(body) {
   else reply = povFilter(reply, pov);
   if (!isOnlineChannel(channel)) reply = identityFilter(reply);
   if (!isOnlineChannel(channel) && pov === 'user') reply = povFirstPersonFix(reply);
+  if (!isOnlineChannel(channel) && pov === 'user' && !loadState().dream) reply = secondPersonNarrationFilter(reply);
   if (channel === 'online' || channel === 'online2') reply = chouPronounFix(reply);
   if (!reply) reply = '他没有开口，只是看着我。';
   if (channel === 'offline' && loadState().dream) reply = dreamFilter(reply);
