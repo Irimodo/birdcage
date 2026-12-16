@@ -23,7 +23,8 @@ const S = {
   histOffline: [],
   histOnline: [],
   histKagami: [],       // 线上第二个联系人：平井 鏡太郎
-  chatWith: 'chou',     // 当前在跟谁聊：chou / kagami
+  histKyoko: [],        // 线上第三个联系人：京子
+  chatWith: 'chou',     // 当前在跟谁聊：chou / kagami / kyoko
   chatView: 'list',     // 线上先出「消息」列表，点进某个人才是聊天页
   clTab: 'in',          // 消息列表：收件箱 / 陌生消息
   histView: 'offline',
@@ -222,10 +223,10 @@ async function boot() {
     });
     window.addEventListener('pageshow', () => setTimeout(() => healSprite(false), 160));
   }
-  const [cfgRes, manRes, stRes, hisRes, hisOn, hisK] = await Promise.all([
+  const [cfgRes, manRes, stRes, hisRes, hisOn, hisK, hisKy] = await Promise.all([
     getJSON('/api/config'), getJSON('/api/manifest'), getJSON('/api/state'),
     getJSON('/api/history?channel=offline'), getJSON('/api/history?channel=online'),
-    getJSON('/api/history?channel=online2'),
+    getJSON('/api/history?channel=online2'), getJSON('/api/history?channel=online3'),
   ]);
   S.cfg = cfgRes.config;
   S.manifest = manRes.manifest;
@@ -243,6 +244,7 @@ async function boot() {
   S.histOffline = hist;
   S.histOnline = hisOn.history || [];     // 帳那条线（另一条线，不互相复制）
   S.histKagami = hisK.history || [];      // 鏡太郎那条线
+  S.histKyoko = (hisKy && hisKy.history) || [];   // 京子那条线
   renderHistory(hist, $('#histLog'), 'offline');
   renderOnlineHistory(S.histOnline);
   renderChatList();
@@ -1737,7 +1739,7 @@ async function sendChat(payload) {
     if (payload.regen !== true) {
       // 贴图：正文留空，只在 extra 里记 stk，气泡靠它画图；history 里存成 @@STICKER=名字
       // 这一行，重进聊天页从后端拿回历史时也还认得出来。
-      pushHist(channel, 'user', payload.sticker ? '@@STICKER=' + payload.sticker.name : (payload.text || '（发来一个文件）'),
+      pushHist(channel, 'user', payload.sticker ? '@@STICKER=' + (payload.sticker.id || '') + '::' + payload.sticker.name : (payload.text || '（发来一个文件）'),
         Object.assign({ pov: payload.pov || currentPov() }, (S.state && S.state.dream) ? { dream: true } : {},
           payload.sticker ? { stk: payload.sticker } : {}));
       // 发出去之前她改过这一句：现在记录里有了，补上改动
@@ -1983,6 +1985,10 @@ function paintAvaEl(el, id) {
   if (custom) {
     el.style.backgroundSize = 'cover';
     el.style.backgroundPosition = 'center';
+  } else if (id === 'kyoko') {
+    /* 她那张半身是 960×1020（头到腰），脸在正中偏上 */
+    el.style.backgroundSize = '330%';
+    el.style.backgroundPosition = '50% 1%';
   } else {
     /* 半身立绘的脸在偏上位置：放大三倍左右，把头顶对到框顶，脸才不会缩成一颗豆 */
     el.style.backgroundSize = id === 'kagami' ? '320%' : '310%';
@@ -1994,6 +2000,7 @@ function paintAvaEl(el, id) {
 const CHAT_CONTACTS = [
   { id: 'chou', ch: 'online', name: '雅楽代 帳', sub: 'オンライン' },
   { id: 'kagami', ch: 'online2', name: '平井 鏡太郎', sub: 'オンライン' },
+  { id: 'kyoko', ch: 'online3', name: '京子', sub: 'オンライン' },
 ];
 function contactById(id) {
   return CHAT_CONTACTS.filter((c) => c.id === id)[0] || CHAT_CONTACTS[0];
@@ -2002,17 +2009,19 @@ function curContact() { return contactById(S.chatWith); }
 function chOfContact(id) { return contactById(id).ch; }
 function histOf(ch) {
   if (ch === 'online2') return S.histKagami || (S.histKagami = []);
+  if (ch === 'online3') return S.histKyoko || (S.histKyoko = []);
   if (ch === 'online') return S.histOnline || (S.histOnline = []);
   return S.histOffline || (S.histOffline = []);
 }
 function setHistOf(ch, arr) {
   const v = Array.isArray(arr) ? arr : [];
   if (ch === 'online2') S.histKagami = v;
+  else if (ch === 'online3') S.histKyoko = v;
   else if (ch === 'online') S.histOnline = v;
   else S.histOffline = v;
 }
 function curChannel() { return S.mode === 'online' ? chOfContact(S.chatWith) : 'offline'; }
-function isOnlineCh(ch) { return ch === 'online' || ch === 'online2'; }
+function isOnlineCh(ch) { return ch === 'online' || ch === 'online2' || ch === 'online3'; }
 function kagamiBustUrl(face) {
   const g = (S.manifest && S.manifest.guests && S.manifest.guests.kagami) || {};
   const bust = g.bust || {};
@@ -2030,6 +2039,11 @@ function lookAva(id) {
   if (a) return a;
   if (id === 'chou' && S.look && S.look.ava) return S.look.ava;      // 老存档
   if (id === 'kagami') return kagamiBustUrl('calm');
+  if (id === 'kyoko') {
+    const g = (S.manifest && S.manifest.guests && S.manifest.guests.kyoko) || {};
+    const it = (g.bust || {}).calm || null;
+    return it ? assetUrl(it.file) : '';
+  }
   return bustUrl((S.state && S.state.expression) || 'normal');
 }
 function escHtml(s) {
@@ -2063,7 +2077,7 @@ function previewOf(ch) {
     }
     const line = spoken.length ? spoken[spoken.length - 1] : (all.pop() || '');
     if (/^（她发了一张图片/.test(line)) return '[图片]';
-    return line.replace(/（她发了一张图片[^）]*）/g, '[图片]')
+    return String(line).replace(LINE_SPEAKER_RE, '').replace(/（她发了一张图片[^）]*）/g, '[图片]')
       .replace(/[」』]（/g, '（').replace(/^[「『]+/, '').replace(/[」』]+$/, '').slice(0, 42);
   }
   return '';
@@ -2407,7 +2421,7 @@ function showLastLine(hist) {
 /* 切模式时把那条线自己的记录摆出来：线下的话不会出现在线上，反之亦然 */
 async function loadChannel(m) {
   try {
-    const ch = m === 'online2' ? 'online2' : (m === 'online' ? 'online' : 'offline');
+    const ch = (m === 'online2' || m === 'online3' || m === 'online') ? m : 'offline';
     document.body.classList.toggle('in-online', ch !== 'offline');
     document.documentElement.classList.toggle('in-online', ch !== 'offline');
     const r = await getJSON('/api/history?channel=' + ch);
@@ -2446,6 +2460,7 @@ function setMode(m) {
     renderChatList();
     loadChannel('online');
     loadChannel('online2');
+    loadChannel('online3');
   } else {
     // 她在消息里叫他来、他答应过：切回面对面时人已到场，立刻解除分开状态。
     let join = null;
@@ -2492,6 +2507,8 @@ function pad2(n) { return String(n).padStart(2, '0'); }
 
 function addBubble(who, text, kind, meta, imageUrl, stkId) {
   const body = $('#lineBody');
+  const empty = body.querySelector('.chat-empty');
+  if (empty) empty.remove();
   const row = document.createElement('div');
   row.className = 'brow ' + who;
   if (meta && Number.isInteger(meta.hi)) {
@@ -2519,14 +2536,34 @@ function addBubble(who, text, kind, meta, imageUrl, stkId) {
     im.src = imageUrl;
     b.appendChild(im);
     b.classList.add('has-img');
+  } else if (stkId === '!') {
+    // 知道这里有一张贴图，但图取不到了（包被删 / 旧记录没 id）：画占位，别留空气泡
+    b.classList.add('has-stk', 'stk-fail');
+    const tip = document.createElement('span');
+    tip.className = 'stk-fail-tip';
+    tip.textContent = '貼圖';
+    b.appendChild(tip);
   } else if (stkId) {
     // 贴图气泡：只有图，没有白底也没有尖角（LINE 的贴图就是这样飘在墙上）
     const im = document.createElement('img');
     im.className = 'bubble-stk';
     im.alt = '';
+    const fail = () => {
+      // 图取不到时别留一个空气泡，给个能看懂的方块，至少知道「这里有一张贴图」
+      b.classList.add('stk-fail');
+      im.remove();
+      if (!b.querySelector('.stk-fail-tip')) {
+        const tip = document.createElement('span');
+        tip.className = 'stk-fail-tip';
+        tip.textContent = '貼圖';
+        b.appendChild(tip);
+      }
+    };
+    im.onerror = fail;
     const cached = (window.Stk && Stk.urls && Stk.urls[stkId]) || '';
     if (cached) im.src = cached;
-    else if (window.Stk) Stk.srcOf(stkId).then((u) => { if (u) im.src = u; });
+    else if (window.Stk) Stk.srcOf(stkId).then((u) => { if (u) im.src = u; else fail(); }).catch(fail);
+    else fail();
     b.appendChild(im);
     b.classList.add('has-stk');
   } else {
@@ -2952,18 +2989,41 @@ function typingBubble(on) {
 }
 
 /* 线上是聊天软件：动作/心声一律不出现，书名号也去掉 */
+const LINE_SPEAKER_RE = /^\s*(?:雅楽代\s*帳|雅樂代\s*帳|帳|平井\s*鏡太郎|平井\s*镜太郎|鏡太郎|镜太郎|京子|九重\s*実雪|実雪|爱子|愛子|暁|老爹|店长|店長)\s*[：:]\s*/;
 function onlineText(ln) {
-  if (/^[（(]/.test(ln)) return '';
-  return String(ln).replace(/^[「『]+/, '').replace(/[」』]+$/, '').trim();
+  let t = String(ln || '');
+  if (/^[（(]/.test(t)) return '';
+  t = t.replace(LINE_SPEAKER_RE, '');
+  t = t.replace(/^[「『]+/, '').replace(/[」』]+$/, '').trim();
+  // 名字后面跟着整句括号旁白（京子：（笑）…）也去掉
+  return t.replace(/^[（(][^）)]{0,12}[）)]\s*/, '').trim();
 }
 
 /* 贴图在历史/回复里是一行控制行：@@STICKER=無聊 */
 function stkNameOf(ln) {
   const m = String(ln || '').match(/^\s*@@STICKER\s*[=:：]\s*(.+?)\s*$/);
+  if (!m) return '';
+  // 新写法 @@STICKER=<id>::<名字>，旧记录只有名字
+  const raw = m[1];
+  const i = raw.indexOf('::');
+  return i >= 0 ? raw.slice(i + 2) : raw;
+}
+/* 历史里那一行贴图带的 id（新记录才有），没有就返回空 */
+function stkIdInLine(ln) {
+  const m = String(ln || '').match(/^\s*@@STICKER\s*[=:：]\s*([^\s:：]+)::/);
   return m ? m[1] : '';
 }
 function stkIdByName(name) {
   return (window.Stk && name) ? Stk.pick(name) : '';
+}
+/* 一行贴图 → 能画的贴图 id：优先行内 id，其次按名字找 */
+function stkResolveId(ln, m) {
+  const inline = stkIdInLine(ln) || ((m && m.stk && m.stk.id) || '');
+  if (inline && window.Stk) {
+    const has = (Stk.metas || []).some((x) => x.id === inline);
+    if (has) return inline;
+  }
+  return stkIdByName(stkNameOf(ln));
 }
 
 async function playOnlineReply(reply) {
@@ -2974,10 +3034,9 @@ async function playOnlineReply(reply) {
   const notices = [];
   for (const ln of lines) {
     const stkName = stkNameOf(ln);
-    if (stkName) {
-      const sid = stkIdByName(stkName);
-      if (!sid) continue;          // 名字对不上就当没发，别在聊天里留一行怪东西
-      addBubble('him', '', 'say', { hi: (histOf(curChannel()) || []).length - 1, raw: ln, kind: 'line', t: Date.now() }, null, sid);
+    if (stkName || stkIdInLine(ln)) {
+      const sid = stkResolveId(ln);
+      addBubble('him', '', 'say', { hi: (histOf(curChannel()) || []).length - 1, raw: ln, kind: 'line', t: Date.now() }, null, sid || '!');
       shown += 1;
       notices.push({ t: '（发来一张贴图）', tag: 'birdcage-bubble-' + turn + '-' + shown });
       await new Promise((r) => setTimeout(r, 420));
@@ -3007,7 +3066,7 @@ function renderOnlineHistory(hist) {
     // 空聊天页给一句轻提示，不然只有一屏蓝底，看不出能做什么
     const tip = document.createElement('div');
     tip.className = 'chat-empty';
-    tip.textContent = '还没有消息。发一句，他会回你。';
+    tip.textContent = '还没有消息。发一句，' + (S.chatWith === 'chou' ? '他会回你。' : '她会回你。');
     body.appendChild(tip);
     body.scrollTop = 0;
     return;
@@ -3015,9 +3074,10 @@ function renderOnlineHistory(hist) {
   hist.forEach((m, i) => {
     if (m.role === 'user') {
       const sName = (m.stk && m.stk.name) || stkNameOf(m.content);
-      if (sName) {
-        const sid = (m.stk && m.stk.id) || stkIdByName(sName);
-        if (sid) addBubble('me', '', '', { hi: i, kind: 'record', t: m.t }, null, sid);
+      const sInId = stkIdInLine(m.content) || (m.stk && m.stk.id) || '';
+      if (sName || sInId) {
+        const sid = stkResolveId(m.content, m);
+        addBubble('me', '', '', { hi: i, kind: 'record', t: m.t }, null, sid || '!');
         return;
       }
       const imgs = Array.isArray(m.img) ? m.img.filter(Boolean) : [];
@@ -3033,9 +3093,9 @@ function renderOnlineHistory(hist) {
       String(m.content).split('\n').map((s) => s.trim()).filter(Boolean)
         .forEach((ln) => {
           const sName = stkNameOf(ln);
-          if (sName) {
-            const sid = stkIdByName(sName);
-            if (sid) addBubble('him', '', 'say', { hi: i, raw: ln, kind: 'line', t: m.t }, null, sid);
+          if (sName || stkIdInLine(ln)) {
+            const sid = stkResolveId(ln);
+            addBubble('him', '', 'say', { hi: i, raw: ln, kind: 'line', t: m.t }, null, sid || '!');
             return;
           }
           const t = onlineText(ln);
@@ -3173,6 +3233,7 @@ if ($('#csClearCtx')) $('#csClearCtx').onclick = async () => {
     if (!r.ok) { toast(r.error || '删除失败'); return; }
     S.histOnline = [];
     S.histKagami = [];
+    S.histKyoko = [];
     S.histOffline = [];
     S.retry = null;
     renderOnlineHistory([]);
@@ -3192,6 +3253,7 @@ if ($('#csClearMem')) $('#csClearMem').onclick = async () => {
     if (r && r.ok === false) { toast(r.error || '清空失败'); return; }
     S.histOnline = [];
     S.histKagami = [];
+    S.histKyoko = [];
     S.histOffline = [];
     S.retry = null;
     renderOnlineHistory([]);
@@ -3284,14 +3346,18 @@ document.addEventListener('click', (e) => {
 });
 
 /* ---------------- 贴图：发送 / 导入 / 删除 ---------------- */
-function sendSticker(id) {
+async function sendSticker(id) {
   if (!window.Stk) return;
   const m = Stk.meta(id);
-  if (!m) return;
+  if (!m) { toast('这张贴图找不到了，重新导入一次贴图包'); return; }
   closeStkPop();
   if (S.busy) { toast('等他回完这一句再发贴图'); return; }
+  // 先把图取出来（IndexedDB → objectURL），取不到就直接画占位，
+  // 不然气泡会是空的，看着像「发出去了但没显示」。
+  let src = (Stk.urls && Stk.urls[m.id]) || '';
+  if (!src) { try { src = await Stk.srcOf(m.id) || ''; } catch (e) { src = ''; } }
   // 先把自己这条画出来（贴图不走 enqueue 的合并队列，直接发）
-  addBubble('me', '', '', { t: Date.now() }, null, m.id);
+  addBubble('me', '', '', { t: Date.now() }, null, src ? m.id : '!');
   sendChat({ text: '', channel: curChannel(), sticker: { id: m.id, name: m.meaning } });
 }
 function stkSheetPaint() {

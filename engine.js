@@ -15,10 +15,11 @@ const PERSONA_FILES = {
   kyoko: '京子人设.md',
 };
 
-/* 线上现在是两个联系人：帳（online）和 平井鏡太郎（online2）。
+/* 线上三个联系人：帳（online）、平井鏡太郎（online2）、京子（online3）。
    线下只有一条线，聊天记录也分开存，互不污染。 */
 function normChannel(v) {
-  return v === 'online' ? 'online' : (v === 'online2' ? 'online2' : 'offline');
+  if (v === 'online' || v === 'online2' || v === 'online3') return v;
+  return 'offline';
 }
 function isOnlineChannel(ch) { return normChannel(ch) !== 'offline'; }
 
@@ -539,6 +540,7 @@ function importPayload(data) {
       offline: Array.isArray(data.history.offline) ? data.history.offline : [],
       online: Array.isArray(data.history.online) ? data.history.online : [],
       online2: Array.isArray(data.history.online2) ? data.history.online2 : [],
+      online3: Array.isArray(data.history.online3) ? data.history.online3 : [],
     });
   }
   if (data.summary && typeof data.summary === 'object') writeRaw(SUMMARY_KEY, data.summary);
@@ -550,13 +552,14 @@ function importPayload(data) {
 
 /* ---------------- 历史 ---------------- */
 function loadHistory() {
-  const empty = { offline: [], online: [], online2: [] };
+  const empty = { offline: [], online: [], online2: [], online3: [] };
   const h = readRaw(HIST_KEY, empty);
   if (!h || typeof h !== 'object') return empty;
   return {
     offline: Array.isArray(h.offline) ? h.offline : [],
     online: Array.isArray(h.online) ? h.online : [],
     online2: Array.isArray(h.online2) ? h.online2 : [],
+    online3: Array.isArray(h.online3) ? h.online3 : [],
   };
 }
 function appendChat(role, text, extra, channel) {
@@ -668,7 +671,7 @@ function recentHistory(turns, channel, stage = 'A') {
   const n = Math.max(2, Number(turns) || 12);
   return lines.slice(-n);
 }
-function clearHistory() { writeRaw(HIST_KEY, { offline: [], online: [], online2: [] }); }
+function clearHistory() { writeRaw(HIST_KEY, { offline: [], online: [], online2: [], online3: [] }); }
 
 /* ---------------- 拍一拍 / 场景 ---------------- */
 function addTouch(kind) {
@@ -952,8 +955,8 @@ function speechOnly(t, role) {
   return s.replace(/[\s\u3000]+/g, ' ').trim();
 }
 function crossChannelText(channel) {
-  // 鏡太郎那条线跟帳的语气、记忆都不同：不把帳这边说过的话灌给他，否则他会“知道”自己不该知道的事。
-  if (normChannel(channel) === 'online2') return '';
+  // 鏡太郎、京子那两条线跟帳的语气、记忆都不同：不把帳这边说过的话灌给他们，否则他们会“知道”自己不该知道的事。
+  if (normChannel(channel) === 'online2' || normChannel(channel) === 'online3') return '';
   const other = channel === 'online' ? 'offline' : 'online';
   const h = loadHistory();
   const arr = (h[other] || []).filter((x) => x && x.text && (x.role === 'user' || x.role === 'assistant'));
@@ -1028,8 +1031,49 @@ function kagamiSystemBlocks(cfg) {
     stickerBlocks(),
   ].filter((b) => b && String(b).trim());
 }
+/* ---------------- 京子 · 线上（online3） ----------------
+   她这条线只给她自己知道的：店里那段、她自己怎么活下来的。
+   雅楽代家的事、実雪小时候的事，她一概不知道，问就是「那种事我没问过」。 */
+const KYOKO_ONLINE_LOCK = `【线上模式 · 你是京子（最高优先，压过人设里所有“在店里招呼客人”的写法）】
+这一条线是実雪和你私下的手机聊天。对面是九重実雪本人，不是帳——不要扮演帳，也不要替他说话，更不要替雅楽代家传话。
+1. 只写你发出去的消息：日文在前，紧跟（中文意思），一条一行，短句。一次最多 4 条，多数时候 1～2 条就够。
+2. 绝对不写动作、神态、心理、旁白，不写全角括号里的心声，不写「」把话包起来，不写 @@STATE / @@MEMO 等控制行。
+3. 她不在你身边：你看不到她，碰不到她，不要写“抬眼”“递给你”“把杯子推过去”。
+4. 你打字慢、字少、不爱用手机：常用短句、偶尔只回一个「嗯」「知道了」。不追问她为什么不回，也不发一长串。
+5. 你叫九重実雪「樱小姐」（店里花名）。你对客人一律职业性地周到，对她比别的客人松一点，但不会忽然变得热络。
+6. 你知道的只到「店里那点事」：她来打工、她做事认真、她有时候一个人坐着发呆。她的家世、雅楽代家内情、她小时候的事，你没问过也不打听——被问就直说「那种事我没问过，也不该我问」。
+7. 提到「老爹」（待宵亭的老板）语气会硬下来，一两句就收住，不抱怨长篇。
+8. 你不报场景、不换背景、不点表情：线上只有消息。`;
+/* 京子那条线单独拼：不带帳的人设、不带剧情总纲（里面有她不该知道的未来）。 */
+function kyokoSystemBlocks(cfg) {
+  const tl = (String((cfg && cfg.timeline) || 'A').toUpperCase().slice(0, 1)) || 'A';
+  const stage = tl === 'C'
+    ? '【关系阶段】実雪已经辞掉待宵亭的工、住进雅楽代家。她偶尔还会给你发消息；你没多问，只回过一句「过得好就行」。'
+    : '【关系阶段】実雪还在待宵亭打工，你和她算熟了：她是店里最安静的那个，你是店里最受欢迎的那个。你没主动给过谁联系方式，给她是例外。';
+  return [
+    LANGUAGE_LOCK,
+    KYOKO_ONLINE_LOCK,
+    readPersona('kyoko'),
+    kagamiOfflineDigest(),
+    '【她 · 你只知道这些】\n' +
+      '- 九重実雪，十八九岁。在待宵亭用「樱」这个花名做事，手脚干净，不偷懒，也不太跟人闲话。\n' +
+      '- 她现在靠自己那份工活着。家里的事她没细说过，你也没问。\n' +
+      '- 雅楽代の旦那（帳）天天往店里跑，追着她。你看着，不评价。\n' +
+      '- 你不知道、也不该知道的：她小时候的事、雅楽代家的内情、他们两个人私下怎么过。她讲你就听着，别装早知道，也别替谁出主意。',
+    '【你记得的她的近况】\n' + (function () {
+      const mem = pickMemory(8).filter((x) => !x.dream && x.kind !== 'dream');
+      return mem.length ? mem.map((x) => '- (' + (x.t || '') + ') ' + (x.text || '')).join('\n') : '暂无';
+    })(),
+    '【当前时间】' + nowText() + '（用户本地时间）\n' +
+      '【当前情况】你们不在同一个地方。她那边是她的房间或街上，你这头是店里后巷或自己那间小屋；你看不见她，也听不见她说话。',
+    stage,
+    '【格式 · 回复前最后确认】每条「日语原文，（中文意思）」；一行一条，最多 4 条；不写动作、旁白、心声，不写控制行（唯一例外是贴图那行 @@STICKER=名字）；写完就停。',
+    stickerBlocks(),
+  ].filter((b) => b && String(b).trim());
+}
 function buildSystemBlocks(cfg, channel, pov) {
   if (normChannel(channel) === 'online2') return kagamiSystemBlocks(cfg);
+  if (normChannel(channel) === 'online3') return kyokoSystemBlocks(cfg);
   const st = loadState();
   const bg = bgLabel(st.background);
   const userBg = bgItem(st.bg_user) ? st.bg_user : st.background;
@@ -1944,7 +1988,7 @@ async function chat(body) {
   let dreamChanged = '';
   let flashChanged = '';
   let flashChild = false;
-  if (!attachNote && pov === 'user' && channel !== 'online2') {
+  if (!attachNote && pov === 'user' && !isOnlineChannel(channel)) {
     const want = dreamWanted(text);
     const st0 = loadState();
     const inDream = !!st0.dream;
@@ -2093,8 +2137,8 @@ async function chat(body) {
   if (stickerName && /^他没有开口，只是看着我。$/.test(reply)) reply = '';
   if (stickerName) reply = (reply ? reply + '\n' : '') + '@@STICKER=' + stickerName;
   const applied = sanitizeStatePatch(parsed.statePatch);
-  // 鏡太郎那条线不在任何场景里：不许他改动线下画面、立绘、分开状态
-  if (channel === 'online2') Object.keys(applied).forEach((k) => delete applied[k]);
+  // 鏡太郎、京子那两条线不在任何场景里：不许他们改动线下画面、立绘、分开状态
+  if (normChannel(channel) === 'online2' || normChannel(channel) === 'online3') Object.keys(applied).forEach((k) => delete applied[k]);
   if (channel === 'offline' && Object.keys(FS.manifest.guests || {}).length) {
     const spoke = replySpeaksGuest(reply);
     const before = loadState();
@@ -2191,8 +2235,8 @@ async function chat(body) {
   if (channel === 'offline' && Object.keys(applied).length) saveState(applied);
   // 记忆只由每 30 轮的自动总结写入；忽略模型偶尔漏出的 @@MEMO，避免又变成一句话一条。
   // addMemory(parsed.memos);
-  const inDream = channel !== 'online2' && !!loadState().dream;
-  const inFlash = channel !== 'online2' && !inDream && !!loadState().flashback;
+  const inDream = !isOnlineChannel(channel) && !!loadState().dream;
+  const inFlash = !isOnlineChannel(channel) && !inDream && !!loadState().flashback;
   const flashMark = inFlash ? { flash: true } : {};
   appendChat('user', histText,
     Object.assign(
@@ -2203,7 +2247,7 @@ async function chat(body) {
   appendChat('assistant', reply,
     Object.assign({ pov }, inDream ? { dream: true } : (inFlash ? { flash: true } : {}), Object.keys(applied).length ? { state: applied } : null), channel);
   if (channel === 'offline') { clearTouches(); clearScene(); clearJoin(); }
-  if (channel !== 'online2') tickSummary(cfg, channel);
+  if (!isOnlineChannel(channel)) tickSummary(cfg, channel);
   return { ok: true, reply, state: applied, memo: parsed.memos.length, dream: loadState().dream, dream_timeline: loadState().dream_timeline || '', dream_form: loadState().dream_form || '', dream_changed: dreamChanged,
     flashback: !!loadState().flashback, flash_changed: flashChanged, flash_child: flashChild, sticker: stickerName, model: (cfg.api || {}).model || '' };
 }
@@ -2464,7 +2508,7 @@ async function request(url, opt) {
     }
     if (path === '/api/memory/summarize') {
       const cfg = loadConfig();
-      const channel = body.channel === 'online' ? 'online' : 'offline';
+      const channel = normChannel(body.channel) === 'offline' ? 'offline' : normChannel(body.channel);
       setSummaryCursor(channel, 0);       // 从整段重新整理，把以前漏掉的补回来
       setSummaryCounter(0);
       const added = await summarizeRecent(cfg, 80, channel);
@@ -2492,7 +2536,7 @@ async function request(url, opt) {
       // keep_diary：只清帳的记忆，日记（kind=user）原样留着
       const keepDiary = body.keep_diary === true || body.keep_diary === 'true' || body.scope === 'memory';
       if (keepDiary) clearMemoryKeepDiary(); else clearMemory();
-      writeRaw(HIST_KEY, { offline: [], online: [], online2: [] });
+      writeRaw(HIST_KEY, { offline: [], online: [], online2: [], online3: [] });
       writeRaw(SUMMARY_KEY, { n: 0, t: stamp(false) });
       return { ok: true, memory: keepDiary ? loadMemory() : [] };
     }
