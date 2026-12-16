@@ -1913,15 +1913,28 @@ $('#btnAttach').title = '续写（不用打字，点一下让他继续）';
 $('#btnAttach').onclick = () => continueStory();
 async function handlePickedFile(f) {
   if (f.size > 26 * 1024 * 1024) { toast('文件太大（上限 26MB）：' + f.name); return; }
-  const b64 = await new Promise((res) => {
-    const fr = new FileReader();
-    fr.onload = () => res(String(fr.result));
-    fr.readAsDataURL(f);
-  });
+  const looksImg = /^image\//.test(f.type || '') || /\.(jpe?g|png|gif|webp|bmp)$/i.test(f.name || '');
+  let b64 = '';
+  let sendSize = f.size;
+  if (looksImg) {
+    // 手机截图动不动好几 MB，base64 一膨胀整条请求体就大到接口读不进去（400 failed to read request body）。
+    // 发之前先缩到长边 1280、JPEG 0.82，一般只剩一两百 KB，截图里的字也还看得清。
+    try {
+      b64 = await readImageFile(f, 1280, 0.82);
+      sendSize = Math.round(b64.length * 0.75);
+    } catch (e) { b64 = ''; }
+  }
+  if (!b64) {
+    b64 = await new Promise((res) => {
+      const fr = new FileReader();
+      fr.onload = () => res(String(fr.result));
+      fr.readAsDataURL(f);
+    });
+  }
   const r = await getJSON('/api/upload', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: f.name, data: b64, size: f.size }),
+    body: JSON.stringify({ name: f.name, data: b64, size: sendSize }),
   });
   if (r.ok) {
     // 另存一张压过的缩略图跟着历史走，重开页面时气泡里还能看到图（原图太大，存不进 localStorage）

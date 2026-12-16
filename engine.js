@@ -1269,13 +1269,39 @@ async function postJSON(url, payload, key, timeout) {
       signal: ctrl.signal,
     });
     const text = await r.text();
-    if (!r.ok) throw new Error('接口返回 ' + r.status + '：' + text.slice(0, 500));
+    if (!r.ok) {
+      let msg = '接口返回 ' + r.status + '：' + text.slice(0, 500);
+      if (/failed to read request body/i.test(text)) {
+        msg = '接口没把这条请求读进去（一般不是你的错：请求体太大，带了大图或对话太长时最常见。把这次的图片去掉、或开个新对话再试）。原始报错：' + text.slice(0, 180);
+      }
+      throw new Error(msg);
+    }
     try { return JSON.parse(text); } catch (e) { throw new Error('接口返回不是 JSON：' + text.slice(0, 200)); }
   } catch (e) {
     if (e && e.name === 'AbortError') throw new Error('请求超时（90 秒）');
     if (e && /Failed to fetch|NetworkError|Load failed/i.test(e.message || '')) throw new Error('连不上接口（检查 Base URL / 网络 / 浏览器 CORS）');
     throw e;
   } finally { clearTimeout(timer); }
+}
+/* 请求体体积守卫：网关读不动太大的 body 时会直接回 400 failed to read request body（请求没进业务层，所以后台也查不到记录）。
+   超了先把最旧的历史一条条丢掉；还超就明说，别再白发一次。 */
+const REQ_BODY_LIMIT = 1024 * 1024; // 1 MB
+function jsonByteSize(obj) {
+  const s = JSON.stringify(obj);
+  try { return new TextEncoder().encode(s).length; } catch (e) { return s.length; }
+}
+function shrinkPayloadToFit(payload, limit) {
+  let bytes = jsonByteSize(payload);
+  const ms = payload.messages || [];
+  while (bytes > limit) {
+    // 第 1 条是 system 人设；从第 2 条起、到后面系统尾巴之前的都是历史，只删这一段的头
+    const tailAt = ms.findIndex((m, i) => i > 0 && m && m.role === 'system');
+    const end = tailAt < 0 ? ms.length - 1 : tailAt;
+    if (end <= 2) break;
+    ms.splice(1, 1);
+    bytes = jsonByteSize(payload);
+  }
+  return bytes;
 }
 async function callModel(cfg, messages, timeout, temperature) {
   const api = cfg.api || {};
@@ -1289,6 +1315,11 @@ async function callModel(cfg, messages, timeout, temperature) {
     temperature: Number(temperature == null ? (api.temperature == null ? 0.85 : api.temperature) : temperature),
     max_tokens: Number(api.max_tokens || 1200),
   };
+  let bytes = jsonByteSize(payload);
+  if (bytes > REQ_BODY_LIMIT) bytes = shrinkPayloadToFit(payload, REQ_BODY_LIMIT);
+  if (bytes > REQ_BODY_LIMIT) {
+    throw new Error('这条消息太大了（约 ' + (bytes / 1048576).toFixed(1) + ' MB），接口读不进去。多半是这次带的图片太大：把图片去掉或换张小图再试。');
+  }
   const body = await postJSON(endpointUrl(base, '/chat/completions'), payload, key, timeout);
   const choices = body.choices || [];
   if (!choices.length) throw new Error('接口没有返回内容');
