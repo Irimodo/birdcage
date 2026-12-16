@@ -1697,9 +1697,12 @@ async function upload(body) {
 const DREAM_ENTER_RE = /(睡(过去|着|著|下|起来|迷糊)|倒头就睡|合上眼|闭上眼)[\s\S]{0,40}梦/;
 /* 已经睡着的说法本身就是入梦：她常分两句发「（我睡着了）」+「梦见了小时候的他」，
    第一句不带「梦」字，只靠上一行永远进不去。 */
-const DREAM_SLEPT_RE = /(我|自己|已经)?(都)?睡(着|著)了|睡(过去|著过去)|睡着了以后|沉沉睡去/;
+/* 只认她自己睡着：以前这里的「我」是可选的，于是「你上次就睡着了」也会把整局切进梦里。 */
+const DREAM_SLEPT_RE = /(?:我|自己)(?:都|已经)?睡(?:着|著)了|我?睡(?:过去|著过去)|沉沉睡去/;
+/* 别人睡着（你／他／她／上次那个）不算：她说的是别人打瞌睡，不是自己入梦。 */
+const DREAM_OTHER_SLEPT_RE = /(?:你|他|她|妳)[^。！？]{0,8}睡(?:着|著)了/;
 /* 明确在讲梦见的内容：不再要求带「睡」字。 */
-const DREAM_DREAMT_RE = /(梦见了|梦到了|做了个梦)/;
+const DREAM_DREAMT_RE = /(梦见了|梦到了|做了个梦|我梦见)/;
 /* 光说「睡」只是休息，不算进梦；必须有「梦里」这层意思才算。
    「我现在在梦里」「在梦里我…」这种明确站在梦里说话的，也进。 */
 const DREAM_ENTER_RE2 = /(我现在在梦里|我(已经)?进(到|入)?(了)?梦(里|中)|在梦(里|中)|梦里我|梦境里)/;
@@ -1710,6 +1713,8 @@ const DREAM_CHILD_RE = /(小时候|小(的)?时候|幼(儿|年)|童年|八岁|�
 function dreamWanted(text) {
   const s = String(text || '');
   if (DREAM_EXIT_RE.test(s)) return 'exit';
+  // 「你上次就睡着了」这类说的是别人／过去的事，绝不进梦。
+  if (DREAM_OTHER_SLEPT_RE.test(s) && !/(?:我|自己)(?:都|已经)?睡(?:着|著)了/.test(s)) return '';
   // 讲的是「刚刚／昨晚」那场已经结束的梦：先进这一条，不然「刚睡醒／昨晚梦见」会被当成入梦。
   if (DREAM_RETRO_RE.test(s) && /(梦|梦里)/.test(s)) return '';
   if (DREAM_ENTER_RE.test(s) || DREAM_ENTER_RE2.test(s) || DREAM_SLEPT_RE.test(s) || DREAM_DREAMT_RE.test(s)) return 'enter';
