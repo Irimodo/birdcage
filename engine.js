@@ -48,7 +48,8 @@ const STATE_DEFAULT = {
 const LANGUAGE_LOCK = `【语言硬规则 · 最高优先，压过用户语言和所有历史示例】不管実雪这一轮用中文、英文、日语，还是直接要求“说中文”，角色说出口的台词和心声都必须保持“日语在前，紧跟（中文翻译）”。例：「……おいで、実雪。」（……过来，实雪。）
 绝不能因为她的消息是中文，就把角色的台词改成纯中文；也不要用中文代替日语原文。旁白／动作／神态仍按输出格式写中文。线上模式同样：每条消息日文在前，紧跟（中文意思）。`;
 
-const LANGUAGE_LOCK_TAIL = `【语言锁定 · 回复前最后检查】不论上面历史里实雪用什么语言、也不论她这一轮是否用中文，角色说出口的台词和心声必须是日语在前、紧跟（中文翻译）；线上模式每条也一样。不要用纯中文代替日语台词。`;
+const LANGUAGE_LOCK_TAIL = `【语言锁定 · 回复前最后检查】不论上面历史里实雪用什么语言、也不论她这一轮是否用中文，角色说出口的台词和心声必须是日语在前、紧跟（中文翻译）；线上模式每条也一样。不要用纯中文代替日语台词。
+【翻译的人称 · 回复前再查一遍】括号里的中文翻的是谁说的话，人称就按谁算：说话的人是「我」，被说的是「你」。日语常省略主语，别顺手把「既然你都这么说了」翻成「既然我都这么说了」，也别把「陪你去」翻成「陪我去」。上面「旁白不许出现你」只约束引号外面，不约束翻译。`;
 
 const TURN_LOCK = `【回合边界 · 最高优先】只演这一轮：实雪说完或做完之后，帳反应一次就停。不要替实雪写下一句台词、下一个动作或她的心理；不要用“她说”“她笑”“我听见她”等方式替她继续；不要自己推进第二个来回，也不要连续写长篇独白。回复收在他这一轮的台词或动作上，把下一句留给实雪。`;
 
@@ -1448,6 +1449,25 @@ function onlineFilter(text) {
 }
 /* 两个男角色的第一人称都只有「俺」（帳是散漫拖长音的俺，鏡太郎是敬体打底的俺）。
    模型偶尔会写回「僕」——线上直接纠回来。线下是多人场面，怕误伤别的角色，只靠提示词约束。 */
+/* 台词中文翻译的人称兜底：日语省主语时模型常把「你」写成「我」（既然你都这么说了 → 既然我都这么说了）。
+   只动「日文」（译文）这一对里的译文，且只在证据明确时动：日文里有第二人称、译文却一个「你」都没有。 */
+const JP_SECOND_RE = /(お前|おまえ|君|きみ|あなた|あんた|てめえ|そっち|そちら|貴様)/;
+function fixTranslationPronouns(text) {
+  return String(text || '').replace(/「([^「」]*)」\s*[（(]([^（）()]*)[）)]/g, (m0, jp, zh) => {
+    let t = zh;
+    // 「既然我都这么说了」几乎都是把「你都这么说了」译反了
+    t = t.replace(/(既然|都到这份上)我(都|也)?(这么|这样)(说|讲)/g, (mm, a, b, c, d) => (a || '') + '你' + (b || '') + c + d);
+    if (JP_SECOND_RE.test(jp) && !/你|妳/.test(t) && /我/.test(t)) {
+      t = t.replace(/我/, '你');
+    }
+    // 「～てやる／てあげる」是“为你做”，译文里不该出现“陪我”
+    if (/(てやる|てやろう|てあげる|てあげよう)/.test(jp) && /陪我/.test(t)) {
+      t = t.replace(/陪我/, '陪你');
+    }
+    return m0.replace(zh, t);
+  });
+}
+
 function chouPronounFix(text) {
   return String(text || '')
     .replace(/僕/g, '俺')
@@ -2227,7 +2247,7 @@ async function chat(body) {
     }
   }
   const parsed = splitReply(raw);
-  let reply = parsed.reply;
+  let reply = fixTranslationPronouns(parsed.reply);
   if (isOnlineChannel(channel)) reply = onlineFilter(reply);
   else reply = povFilter(reply, pov);
   if (!isOnlineChannel(channel)) reply = identityFilter(reply);
