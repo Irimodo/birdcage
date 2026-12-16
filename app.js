@@ -432,6 +432,13 @@ function showCg(id) {
    出场从右侧滑进来，退场朝右侧滑出去，换表情就不重播入场。 */
 let guestTimer = 0;
 let guestFadeTimer = 0;
+function syncGuestSolo() {
+  const el = document.getElementById('sprite2');
+  if (!el) return;
+  const g = S.state && S.state.guest;
+  el.classList.toggle('solo', !!g && !spriteShouldShow());
+}
+
 function setGuest(id, faceKey, instant) {
   const el = $('#sprite2');
   const img = $('#sprite2img');
@@ -483,6 +490,7 @@ function setGuest(id, faceKey, instant) {
     }
     bust.classList.add('shift');
     bust.classList.remove('away');
+    syncGuestSolo();
     return { id: id, src: item.file, label: (item.label || ''), name: g.name || id };
   }
   if (img) {
@@ -495,6 +503,7 @@ function setGuest(id, faceKey, instant) {
   // 有配角在画面里时不能再切整屏近景，否则会把他盖掉
   $('#near').classList.remove('show');
   bust.classList.remove('away');
+  syncGuestSolo();
   return { id: id, src: item.file, label: (item.label || ''), name: g.name || id };
 }
 
@@ -544,6 +553,7 @@ function syncSpritePresence(apart, instant) {
   const want = !apart;
   if (want === spritePresence) {
     if (!want && !el.classList.contains('gone')) el.classList.add('gone');
+    syncGuestSolo();
     return;
   }
   spritePresence = want;
@@ -557,6 +567,7 @@ function syncSpritePresence(apart, instant) {
     spritePlay('leave-l');
     spriteGoneTimer = setTimeout(() => el.classList.add('gone'), 340);
   }
+  syncGuestSolo();
 }
 
 /* 立绘“人间蒸发”看门狗：该在的时候不在了，就当场修回来。

@@ -98,14 +98,19 @@ html, body {
   justify-content: center;
   opacity: 0;
   translate: 34% 0;
-  transition: opacity .26s ease-in, translate .3s cubic-bezier(.5,0,.75,0);
+  transition: opacity .26s ease-in, translate .3s cubic-bezier(.5,0,.75,0), width .3s ease;
   pointer-events: none;
   z-index: 3;
+}
+/* 帳不在场（分开／帳视角）时配角走到画面正中，一个人占中间 */
+.guest-sprite.solo {
+  right: 0;
+  width: 100%;
 }
 .guest-sprite.show {
   opacity: 1;
   translate: 0 0;
-  transition: opacity .4s ease-out, translate .48s cubic-bezier(.2,.85,.25,1);
+  transition: opacity .4s ease-out, translate .48s cubic-bezier(.2,.85,.25,1), width .3s ease;
 }
 /* 转身就走：先滑出再清图（JS 负责延时移除 src） */
 .guest-sprite.leaving {
@@ -2066,3 +2071,10 @@ body.touch .lt-paperr-mine { font-size: 20px; margin: 0 24px 12px; max-height: 1
 body.touch .lt-paperr-foot button { font-size: 20px; padding: 8px 16px; }
 /* 空的提示位不占地方 */
 .hint:empty, .lt-note:empty, .line-hint:empty { display: none !important; }
+
+/* 帳不在场时配角居中：竖屏（portrait）那套固定宽度也要让开 */
+body.portrait .guest-sprite.solo {
+  left: 0;
+  right: auto;
+  width: 100%;
+}
