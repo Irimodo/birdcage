@@ -12,6 +12,7 @@ const PERSONA_FILES = {
   user: '我的档案.md',
   assets: '素材清单.md',
   kagami: '鏡太郎线上人设.md',
+  kyoko: '京子人设.md',
 };
 
 /* 线上现在是两个联系人：帳（online）和 平井鏡太郎（online2）。
@@ -1074,7 +1075,7 @@ function buildSystemBlocks(cfg, channel, pov) {
     TURN_LOCK,
     (channel === 'online' ? ONLINE_LOCK : ''),
     (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)),
-    readPersona('persona'), scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), toneRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
+    readPersona('persona'), (st.guest === 'kyoko' ? readPersona('kyoko') : ''), scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), toneRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
     manifestDigest(cfg), readStory(cfg), (FS.rules && FS.rules.format) || '', CAST_RULE,
     channel === 'online' ? '' : NPC_FOCUS_RULE,
     channel === 'online' ? '' : CONFLICT_RULE,
@@ -1481,6 +1482,7 @@ const GUEST_PEOPLE = {
   kagami: /(?:平井\s*)?(?:鏡太郎|镜太郎)/,
   father: /(?:雅[樂乐楽]代\s*)?暁/,
   mother: /(?:雅[樂乐楽]代\s*)?(?:香[穗穂]留|かほる)/,
+  kyoko: /(?:京子|きょうこ)/,
 };
 function guestLineRes() {
   const out = {};
