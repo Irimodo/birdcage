@@ -929,11 +929,13 @@ function readStory(cfg) {
   const raw = readPersona('story');
   if (!raw || raw.indexOf('<!--@') < 0) return raw;
   const tl = (String((cfg && cfg.timeline) || 'A').toUpperCase().slice(0, 1)) || 'A';
-  const segs = raw.split(/<!--@(CH\d|APPENDIX)-->/);
+  const segs = raw.split(/<!--@(CH\d|AGE13|APPENDIX)-->/);
   let out = segs[0] || '';
   for (let i = 1; i < segs.length; i += 2) {
     const key = segs[i], body = segs[i + 1] || '';
     if (key === 'APPENDIX') { out += body; continue; }
+    /* 十三岁那段记忆：E（九到十岁）时还没发生，不能给模型，否则他会「记得」不该记得的事 */
+    if (key === 'AGE13') { if (tl !== 'E') out += body; continue; }
     const allow = STORY_ALLOW[key.slice(2)] || 'ABCDE';
     if (allow.indexOf(tl) >= 0) out += body;
   }
