@@ -1487,8 +1487,13 @@ function hitZone(e, el, kind) {
   return 'arm';
 }
 
+/* 点他 = 记一个动作，不立刻叫他回复。
+   她可以接着把话说完，再按「回复」让他一次回应；一个人点他两下也不会白烧一次请求。 */
 async function pat(zone) {
   if (currentPov() === 'char' || S.busy || S.typing || S.waitFn || !zone) return;
+  const now = Date.now();
+  if (now - patLastAt < 1200 && patLastZone === zone) return;
+  patLastAt = now; patLastZone = zone;
   const act = '我' + TOUCH_ACT[zone];
   const bust = $('#sprite');
   bust.classList.remove('pat');
@@ -1500,65 +1505,17 @@ async function pat(zone) {
   const el = sayEl();
   el.className = 'say me';
   el.textContent = act;
-  pushHist('offline', 'user', act);
+  el.dataset.mine = '1';
+  delete el.dataset.hi;
 
-  S.busy = true;
-  btnSend.disabled = true;
-  btnSend.textContent = '…';
-  const ls = $('#lineSend');
-  if (ls) { ls.disabled = true; ls.textContent = '…'; }
-  try {
-    const res = await getJSON('/api/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        text: act,
-        channel: 'offline',
-        extra_system:
-          '【她刚刚只是做了动作，没有说话】\n' +
-          '她刚才的动作是：' + TOUCH_ACT[zone] + '。这是身体接触，不是一条文字消息。不要复述她这句话，' +
-          '直接以帳的身份回应：可以有台词、心声或动作，也可以只有一句；句数看他想说多少。',
-      }),
-    });
-    if (!res.ok) {
-      const raw = res.error || '出错了';
-      toast(raw + '（再点他一下试试）');
-      setSpeaker('');
-      await typeText('（……刚才那一下，他没有接上。）', 'inner');
-      return;
-    }
-    if (res.state) await applyState(res.state, false);
-    pushHist('offline', 'assistant', res.reply || '', { pov: currentPov() });
-    showReplyNotification(res.reply || '');
-    await playReply(res.reply || '');
-  } catch (e) {
-    toast('请求失败：' + e.message);
-    setSpeaker('');
-    await typeText('（……刚才那一下，他没有接上。）', 'inner');
-  } finally {
-    S.busy = false;
-    S.pendingText = '';
-    btnSend.disabled = false;
-    btnSend.textContent = '发送';
-    updateRetryBtn();
-  }
+  // 只排队，不发请求：等她自己按「回复」再一起交给他
+  S.queue.push({ text: act, notes: [], pov: currentPov(), touch: zone });
+  queueLabel();
 }
+let patLastAt = 0, patLastZone = '';
 
-/* 双击才算“拍一拍”：单击、误触直接忽略 */
-let patTapAt = 0, patTapZone = '', patTapTimer = null;
-function tapPat(zone) {
-  if (!zone) return;
-  const now = Date.now();
-  if (now - patTapAt <= 420 && patTapZone === zone) {
-    patTapAt = 0; patTapZone = '';
-    if (patTapTimer) { clearTimeout(patTapTimer); patTapTimer = null; }
-    pat(zone);
-    return;
-  }
-  patTapAt = now; patTapZone = zone;
-  if (patTapTimer) clearTimeout(patTapTimer);
-  patTapTimer = setTimeout(() => { patTapAt = 0; patTapZone = ''; patTapTimer = null; }, 420);
-}
+/* 单击就是“拍一拍／摸一下”：只记录动作，不呼叫模型 */
+function tapPat(zone) { if (zone) pat(zone); }
 $('#sprite').addEventListener('click', (e) => tapPat(hitZone(e, $('#sprite'), 'bust')));
 $('#near').addEventListener('click', (e) => { if ($('#near').classList.contains('show')) tapPat(hitZone(e, $('#near'), 'near')); });
 
@@ -1855,7 +1812,11 @@ async function flushQueue() {
   const items = S.queue.slice();
   S.queue = [];
   queueLabel();
-  const text = items.map((x) => x.text).filter(Boolean).join('\n');
+  /* 点他记下的那几下：直接写进这一条消息里（「我摸了摸帐的头」），
+     不另走身体接触的注入——否则模型同一件事会收到两遍。 */
+  const actText = items.filter((x) => x.touch).map((x) => x.text).filter(Boolean).join('\n');
+  const sayText = items.filter((x) => !x.touch).map((x) => x.text).filter(Boolean).join('\n');
+  const text = [actText, sayText].filter(Boolean).join('\n');
   // 保持数组：图片 note 是对象，join 字符串会变成 [object Object]，模型就收不到图。
   const notes = items.reduce((a, x) => a.concat(x.notes), []);
   await sendChat({ text, notes, channel: curChannel() });

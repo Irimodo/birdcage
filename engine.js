@@ -1315,7 +1315,18 @@ function secondPersonNarrationFilter(text) {
     const t = String(ln).trim();
     if (!t) return;
     if (/^[「『（(]/.test(t)) { out.push(ln); return; }
-    if (/[你妳]/.test(t)) { cut++; return; }
+    /* 引号里是台词、（）里是心声，都不动；只有引号外的旁白要改成第一人称。
+       以前整行含「你」就删，连「帳：「……你……」」这种台词都会被吃掉，改成替换。 */
+    if (/[「『]/.test(t)) {
+      const parts = t.split(/(「[^」]*」|『[^』]*』)/);
+      const kept = parts.map((p) => {
+        if (!p || /^[「『]/.test(p)) return p;
+        return p.replace(/[你妳]/g, () => { cut++; return '我'; });
+      }).join('').trim();
+      if (kept) out.push(kept);
+      return;
+    }
+    if (/[你妳]/.test(t)) { cut++; out.push(ln.replace(/[你妳]/g, '我')); return; }
     out.push(ln);
   });
   const joined = out.join('\n').trim();
