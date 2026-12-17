@@ -1005,8 +1005,8 @@ const GUEST_CN = { kagami: '平井 鏡太郎', father: '雅樂代 暁', mother: 
 function personaSections(raw) {
   const text = String(raw || '');
   if (!text) return [];
-  return text.split(/\n(?=##\s)/).map((body) => {
-    const m = body.match(/^##\s+([^\n]*)/);
+  return text.split(/\n(?=#{2,3}\s)/).map((body) => {
+    const m = body.match(/^#{2,3}\s+([^\n]*)/);
     const head = m ? m[1].trim() : '';
     const g = head.match(PERSONA_GUEST_RE);
     return { head: head, guest: g ? g[1] : '', body: body };
@@ -1020,10 +1020,33 @@ function presentGuests(st, query) {
   if (!set.kagami && kagamiGateAllowed(query, st)) set.kagami = 1;
   return set;
 }
-function personaForPresent(raw, guests) {
+/* 人设章节按需注入：标题里可以带这三种标签，命中才拼进提示词。
+   <!--@only:E,C-->   只在某些时间锚点带
+   <!--@when:婚礼|结婚|平井-->   她这一轮或场景里提到这些词才带
+   <!--@if:kagami-->  这个人在场才带（等价于标题里写 guest=kagami） */
+function sectionAllowed(head, ctx) {
+  const only = head.match(/<!--\s*@only:([A-Z,]+)\s*-->/);
+  if (only) {
+    const tl = String((ctx && ctx.tl) || '').toUpperCase();
+    if (only[1].split(',').indexOf(tl) < 0) return false;
+  }
+  const when = head.match(/<!--\s*@when:([^>]+?)\s*-->/);
+  if (when) {
+    const hay = String((ctx && ctx.query) || '') + ' ' + String(((ctx && ctx.st && ctx.st.background) || ''));
+    let hit = false;
+    when[1].split('|').forEach((w) => { if (w && hay.indexOf(w) >= 0) hit = true; });
+    if (!hit) return false;
+  }
+  const iff = head.match(/<!--\s*@if:([a-z]+)\s*-->/);
+  if (iff && !(ctx && ctx.guests && ctx.guests[iff[1]])) return false;
+  return true;
+}
+function personaForPresent(raw, guests, ctx) {
   const secs = personaSections(raw);
   if (!secs.length || secs.length < 2) return raw;
-  return secs.filter((s) => !s.guest || guests[s.guest]).map((s) => s.body).join('\n').trim();
+  const c = Object.assign({ guests: guests }, ctx || {});
+  return secs.filter((s) => (!s.guest || guests[s.guest]) && sectionAllowed(s.head, c))
+    .map((s) => s.body).join('\n').trim();
 }
 function presentLine(guests, channel) {
   if (channel === 'online') return '';
@@ -1310,7 +1333,7 @@ function buildSystemBlocks(cfg, channel, pov, query) {
   const crossText = crossChannelText(channel);
   /* 谁在场，就只给他那一段：人设与在场声明一起进 system。 */
   const guests = presentGuests(st, query);
-  const personaText = personaForPresent(readPersona('persona'), guests);
+  const personaText = personaForPresent(readPersona('persona'), guests, { tl: (String((cfg && cfg.timeline) || 'A').toUpperCase().slice(0, 1)), query: String(query || '') });
   const whoLine = presentLine(guests, channel);
   const blocks = [
     langLock(cfg),
