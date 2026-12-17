@@ -177,7 +177,7 @@ const NARRATION_RULE = `【旁白写法 · 只照原包，不许自己发挥】
 原包（『デヰツァの幕切れ』）的旁白是很朴素的第一人称独白：短句、只写看见的和身上的感觉，一句一句往下走，不形容、不总结、不抒情。照这个写，别写成小说腔。
 一、句子规格（硬）
 - 一行一件事：主语＋动作，必要时补一句判断或身体反应。
-- 单行 8～28 字，一段 1～3 行，整轮旁白最多 5 行。
+- 单行尽量短（不要长句），一般不超过 32 字；一段 1～3 句，整轮旁白 3～8 行。宁可短，但每条之间要接得上，不要写成一句一条的电报。
 - 只用句号和逗号；不用分号、不用连串省略号、不用感叹号渲染情绪。
 - 「──」只放两个位置：开头交代时间或背景（「──这是差不多十年前的事了。」），或句首补一句自我说明（「──是从什么时候开始的呢？」）。
 二、原包实际会写的五种句子（照这五种写）
@@ -1642,7 +1642,7 @@ function plainNarration(text) {
   }).join('\n');
 }
 function dedupNarration(text) {
-  return String(text || '').replace(/(因为|所以|但是|不过|然后|而且|只是|虽然|于是)([^，。！？、「」（）()]{0,6})?\1/g,
+  return String(text || '').replace(/(因为|所以|但是|不过|然后|而且|只是|虽然|于是)([^，。！？、「」（）()]{0,2}?)\1/g,
     (m, a, b) => a + (b || ''));
 }
 function secondPersonNarrationFilter(text) {
@@ -1681,10 +1681,12 @@ function povFirstPersonFix(text) {
     const mm = t.match(/^我(看着|望着|盯着|瞥见|看见|注视着|打量着)([^。！？]{2,}?的)(眉头|眉|眼睛|眼角|嘴角|脸|侧脸|手|手指|手背|耳朵|头发|肩|后背|脚步|步子)/);
     if (mm && !/(自己|我|他|她)/.test(mm[2])) {
       const desc = mm[2].replace(/的$/, '');
-      const rest = t.slice(mm[0].length);
+      let rest = t.slice(mm[0].length);
+      /* 后半句原本跟在前半句后面，翻转后主语换了人，必须断句，否则读成一句前言不搭后语的话。 */
+      rest = rest.replace(/^[，,、]/, '。');
       let out = '他' + mm[1] + '我的' + mm[3];
       if (desc.length >= 4) out += '，' + desc;
-      return out + rest;
+      return out + (rest ? '。' === rest.charAt(0) ? rest : '。' + rest : '。');
     }
     /* 退一步：只换成「他」，不改别的。 */
     if (HIS_PERCEPT_RE.test(t)) return ln.replace(/^\s*我/, '他');
@@ -1933,7 +1935,9 @@ function stripEchoedInput(reply, text) {
     const q = core.match(/^[「『]([\s\S]*)[」』]$/);
     if (q) core = q[1];
     const n = normEcho(core);
-    const echo = !!n && mine.some((m) => n === m || (m.length >= 6 && n.indexOf(m) >= 0 && n.length <= m.length + 8));
+    /* 覆盖率的判断：整行里有六成以上是她的原句才算复述。
+       以前只要“包含”就删，他顺手引她半句也会被砍掉，接话就断了。 */
+    const echo = !!n && mine.some((m) => n === m || (m.length >= 6 && n.indexOf(m) >= 0 && m.length >= n.length * 0.6));
     if (echo) { cut++; return; }
     out.push(ln);
   });
