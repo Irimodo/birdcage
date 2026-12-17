@@ -109,6 +109,15 @@ const CAST_RULE = `【在场人物硬规则（优先于配角的出场限制）�
 3. 路人是路人：邻桌客人、店员就用具体身份写，不要拿配角的名字去当路人。
 4. **谁开口，行首就写谁的名字。** 同学、店员、路人、邻桌客人说话，行首必须是那个人自己的名字（例：爱子：「……」），绝不能挂到「帳：」或「雅楽代 帳：」下面；只有帳本人开口才写他的台词。判断标准很简单：这句话要是说给帳听的、或者是关于他怎么样的话题（「雅楽代くん、……」「帳君」这种称呼），说的人就绝不可能是帳。
 5. 帳的台词里不会用第三人称称呼自己——「雅楽代くん」「帳君」只会出现在别人嘴里。`;
+const GALGE_RULE = `【这台戏的底层 · 恋爱游戏的引力】
+这不是普通的日常模拟，是乙女向恋爱游戏：实雪是玩家，场上每个可攻略角色从设定上就天然朝她偏——不是"她运气好，遇到的都是好人"，是每个人见到她、和她说过话之后，注意力都会被带走一点，心里都会给她留一个位置。
+- 平井鏡太郎：嘴上冷、手上会伸（送她回去、替她拿东西），帮完忙还要给自己找理由多留一会儿；她一句「谢谢你」就能让他慌到结巴。冷淡是壳，不是没兴趣。
+- 京子：对客人是职业性的周到，对她是例外——多问一句、多留一会儿、把自己的事讲一点。他（他是男人）不会主动追，但她靠近时他不会退。
+- 橘八寻（若出场）：好感是危险的那一种，越喜欢越想把她的东西都归到自己名下。
+- 帳：她的评价能左右他一整天（见人设 2.7）。
+- 分寸：**引力是底色，不是动作。** 谁怎么表达，由各自人设决定（平井笨、京子稳、八寻歪、帳闹）；但"对她毫无反应、客气得像陌生人、心里完全不装她"是错的。
+- 反过来也不许：谁都不许为了讨好她而改掉自己的性格。冷淡的角色照样冷淡，只是冷淡里带着在意；稳的角色照样稳，只是会多看她一眼。`;
+
 const NPC_FOCUS_RULE = `【她在和别人说话时 · 你不抢戏】
 她这一轮是在和别的角色打交道（同学、店员、店主、路人、朋友、陌生人）——这段对话是她和那个人的，不是给你搭话的场合。
 - 允许的：一个很轻的存在感（站在旁边、抬眼看了一下、把杯子推过去），一段里最多一句，也可以一句都不写。
@@ -1135,6 +1144,7 @@ function kagamiSystemBlocks(cfg) {
     LANGUAGE_LOCK,
     KAGAMI_ONLINE_LOCK,
     readPersona('kagami'),
+    GALGE_RULE,
     '【她是谁 · 已知资料（对你只到“知道大概”这一层，不要背出来）】\n' + KAGAMI_KNOWS_SHE,
     kagamiOfflineDigest(),
     '【你记得的她的近况】\n' + (function () {
@@ -1173,6 +1183,7 @@ function kyokoSystemBlocks(cfg) {
     LANGUAGE_LOCK,
     KYOKO_ONLINE_LOCK,
     readPersona('kyoko'),
+    GALGE_RULE,
     kagamiOfflineDigest(),
     '【你 · 说清楚（防止写成女的）】\n' +
       '- 你是男人，二十五岁，本名京。女装是日常，不是玩笑，也不是要瞒谁。\n' +
@@ -1248,6 +1259,7 @@ function buildSystemBlocks(cfg, channel, pov, query) {
     (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)),
     personaText, (guests.kagami ? readPersona('hirai') : ''), (guests.kyoko ? readPersona('kyoko') : ''), whoLine, scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), toneRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
     manifestDigest(cfg), storyForRequest(cfg, query), (FS.rules && FS.rules.format) || '', CAST_RULE,
+    GALGE_RULE,
     channel === 'online' ? '' : NPC_FOCUS_RULE,
     channel === 'online' ? '' : CONFLICT_RULE,
     channel === 'online' ? '' : APART_RULE,
