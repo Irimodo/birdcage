@@ -887,7 +887,7 @@ function povRules(pov) {
     '【「我」只能有一个】整段回复里的「我」永远是実雪。写帳一律用「他」；出现把帳写成「我」的句子（例如「我想把她留住」「我伸手替她擦掉眼泪」而这几句其实是帳做的），整段作废重写。\n' +
     '【帳的内心一句都不许有】不写「帳：（……）」，不写「帳心想」「他其实想」「他心里清楚」，也不要把他的心理夹进行白。你看不见他的心里，只能看见他说了什么、脸上什么表情、手怎么动；猜也只能落回这些。\n' +
     '【括号心声只属于実雪】全角括号里的心声是実雪自己的；帳没有括号心声，他也不在心里替你说话。\n' +
-    '用户发来的文字是実雪的动作／台词；不要在回复里替実雪补心理，也不要复述她刚说的话。\n' +
+    '用户发来的文字是実雪的动作／台词；不要在回复里替実雪补心理，也不要复述她刚说的话。**她这一轮说的每一句、做的每个动作，都不能原样搬回来**：不许写成旁白「我从书包里摸出一封信」，也不许塞进帳的嘴里「帳：「这是隔壁班铃木同学给你的。」」——那已经是她做过、说过的事，他只对这件事作出反应。\n' +
     '【他的东西不许省略主语】帳的身体部位、表情、动作必须写「他／他的」：「他皱着眉」「他的手指停了一下」。\n' +
     '不许写成「我看着因担忧皱起的眉头」这种谁都能当主语的句子——那样读起来像在看自己的脸。\n' +
     '同处时画面里可以看见帳的立绘；如果空间关系是分开，则看不到他。';
@@ -1889,6 +1889,33 @@ function dropTobariLines(text) {
   return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim() || '我看着他，没有马上接话。';
 }
 
+/* 她刚说的话、刚做的动作，被模型原样搬回回复里（有时还塞进帳的嘴里）——
+   “我从书包里摸出一封信”是她的动作，“这是隔壁班铃木同学给你的”是她说的，不该由他重复一遍。
+   只删和这一轮输入几乎一样的行，宁可漏删，不误删他自己的话。 */
+function normEcho(s) {
+  return String(s || '').replace(/[\s，。！？、,.!?…—\-ー「」『』（）()“”"'']/g, '');
+}
+function stripEchoedInput(reply, text) {
+  const mine = String(text || '').split(/[\n。！？!?]+/).map(normEcho).filter((x) => x.length >= 5);
+  if (!mine.length) return reply;
+  const lines = String(reply || '').split('\n');
+  const out = [];
+  let cut = 0;
+  lines.forEach((ln) => {
+    const t = String(ln).trim();
+    if (!t) return;
+    let core = t.replace(/^[^：:「」]{1,14}[：:]/, '');
+    const q = core.match(/^[「『]([\s\S]*)[」』]$/);
+    if (q) core = q[1];
+    const n = normEcho(core);
+    const echo = !!n && mine.some((m) => n === m || (m.length >= 6 && n.indexOf(m) >= 0 && n.length <= m.length + 8));
+    if (echo) { cut++; return; }
+    out.push(ln);
+  });
+  const joined = out.join('\n').trim();
+  return cut ? joined : reply;
+}
+
 function fixGuestNames(reply, st, text) {
   // 本家是父母自己的地盘：在这里他们天经地义该出场，任何「父母→镜太郎」纠错一律豁免，
   // 否则真母亲谈一句学校的事就会被误改。
@@ -2425,6 +2452,7 @@ async function chat(body) {
   // 人物错位纠错：不在本家却冒出「雅楽代 香穗留／暁」说话，改回鏡太郎
   /* 没叫她也没提他：把模型的“恰好路过”整行删掉，再谈立绘 */
   if (channel === 'offline' && !loadState().dream && !kagamiGateAllowed(text, loadState())) reply = dropKagamiLines(reply);
+  reply = stripEchoedInput(reply, text);
   if (channel === 'offline') reply = fixGuestNames(reply, loadState(), text);
   if (channel === 'offline') reply = ghostParentFilter(reply, loadState(), text);
   // 线上她叫他来、他答应了：写个待衔接标记，切回线下时人已经到场。
