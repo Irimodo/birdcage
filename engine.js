@@ -863,7 +863,10 @@ function povRules(pov) {
       '旁白里的「我」＝帳，実雪是「她」。不要写「帳：……」这种第三人称。\n' +
       '这一视角只允许帳的心理、感官和判断；実雪的心理不可见——不要输出她的括号心声，也不要用旁白替她解释她在想什么。她的情绪只能通过你看见的台词、表情、动作表现。\n' +
       '用户发来的文字是帳视角下的旁白／动作，不是実雪的台词；把它当作正在发生的事，不要当作用户在说话，也不要复述它。\n' +
-      '画面里可以看见帳的立绘；但旁白里的我仍然是帳，不要写「我看着自己的脸」或描述自己的立绘。';
+      '画面里可以看见帳的立绘；但旁白里的我仍然是帳，不要写「我看着自己的脸」或描述自己的立绘。\n' +
+      '【她的东西不许省略主语】凡是実雪的身体部位、表情、动作、说的话，必须写上「她／她的／実雪」，一个都不能省。\n' +
+      '反例：「我看着因为担忧而皱起的眉头」——读者分不清那是谁的脸。正例：「我看着她的眉头因担忧皱起」「她的耳朵红了」。\n' +
+      '同一句里既有我又有她时，动作归谁必须靠主语分清：我做的事用我，她做的事用她。宁可多写一个「她」，也不要让一句话里两个人都能当主语。';
   }
   return '【当前视角 · 九重実雪（我）的第一人称｜硬规则，优先于角色人设里的视角说明】\n' +
     '旁白里的「我」＝実雪，帳是「他」。不要写「実雪：……」这种第三人称。\n' +
@@ -873,6 +876,8 @@ function povRules(pov) {
     '【帳的内心一句都不许有】不写「帳：（……）」，不写「帳心想」「他其实想」「他心里清楚」，也不要把他的心理夹进行白。你看不见他的心里，只能看见他说了什么、脸上什么表情、手怎么动；猜也只能落回这些。\n' +
     '【括号心声只属于実雪】全角括号里的心声是実雪自己的；帳没有括号心声，他也不在心里替你说话。\n' +
     '用户发来的文字是実雪的动作／台词；不要在回复里替実雪补心理，也不要复述她刚说的话。\n' +
+    '【他的东西不许省略主语】帳的身体部位、表情、动作必须写「他／他的」：「他皱着眉」「他的手指停了一下」。\n' +
+    '不许写成「我看着因担忧皱起的眉头」这种谁都能当主语的句子——那样读起来像在看自己的脸。\n' +
     '同处时画面里可以看见帳的立绘；如果空间关系是分开，则看不到他。';
 }
 /* 关于実雪的自动记录：不额外多发一次请求，就让主模型在正常回复里顺手带一行指令。 */
@@ -1596,6 +1601,12 @@ function povFilter(text, pov) {
 const HIS_FP_RE = /^我((?=[^。！？]{0,12}(?:她|実雪))(?:伸手|抬手|低头|俯身|弯下|别开眼|移开视线|勾起|扯出|皱起|叹气|把|替|搂|抱|吻|按|捏|握|抓|拉|扶|抵|贴))/;
 /* 她视角的旁白里不该出现「你」——一出现就是被换成了帳在看她。
    只掐旁白行；台词「」和她自己的心声（）不动。全被掐光就退成一句空镜。 */
+/* 句子里的口吃式重复：「我看着因为我因为担忧…」这种，念起来像卡带。
+   只收窄到连接词＋短宾语再重复一次的情况，不动正常的叠词。 */
+function dedupNarration(text) {
+  return String(text || '').replace(/(因为|所以|但是|不过|然后|而且|只是|虽然|于是)([^，。！？、「」（）()]{0,6})?\1/g,
+    (m, a, b) => a + (b || ''));
+}
 function secondPersonNarrationFilter(text) {
   const lines = String(text || '').split('\n');
   const out = [];
@@ -2378,7 +2389,7 @@ async function chat(body) {
   const parsed = splitReply(raw);
   let reply = langMode(cfg) === 'zh' ? parsed.reply : fixTranslationPronouns(parsed.reply);
   if (isOnlineChannel(channel)) reply = onlineFilter(reply);
-  else reply = povFilter(reply, pov);
+  else reply = dedupNarration(povFilter(reply, pov));
   if (!isOnlineChannel(channel)) reply = identityFilter(reply);
   if (!isOnlineChannel(channel) && pov === 'user') reply = povFirstPersonFix(reply);
   if (!isOnlineChannel(channel) && pov === 'user' && !loadState().dream) reply = secondPersonNarrationFilter(reply);
