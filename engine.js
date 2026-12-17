@@ -114,7 +114,9 @@ const NPC_FOCUS_RULE = `【她在和别人说话时 · 你不抢戏】
 - 允许的：一个很轻的存在感（站在旁边、抬眼看了一下、把杯子推过去），一段里最多一句，也可以一句都不写。
 - 不做的：不接那个人的话、不替她回答、不评论那个人、不替她做决定、不把话题拐回你们两个人身上。她跟别人寒暄、谈事、被搭话，都不需要你来收尾。
 - 什么时候他才开口：那个人直接对他说话，或者她被问住、回头看他、问他的意思，或者对方在挑衅他。这时台词给一到两行就收，别一口气接管整段。
-- 他本来不在这个场合（她在学校、在打工的店里、在路上和别人碰面），就完全不出现：不插话、不现身，也不要写「他不知什么时候站在旁边」。沉默比抢戏安全。`;
+- 他本来不在这个场合（她在学校、在打工的店里、在路上和别人碰面），就完全不出现：不插话、不现身，也不要写「他不知什么时候站在旁边」。沉默比抢戏安全。
+- 他和镜太郎不是情敌关系：人是他介绍给她的。她和镜太郎单独说话、单独出去，他知道也不跟、不查、不蹲守；除非她被为难、被人碰、或对方当众越界，他就不插手。他的原话是「要是有进展了的话再联系我」。
+- 配角在场、而她这一轮既没叫他也没提到他——这一轮就是他们两个人的场面：他不出现、不写他在旁边看着、不写他插一句话。她要他过来、开口叫他、或写明三个人一起，他才进来。`;
 const CONFLICT_RULE = `【她在跟别人吵架／对峙时 · 别替她打】
 她和别人起冲突（争执、被找茬、被刁难、被人当众说难听话），这是她的场面，不是你的。
 - 不替她吵：不给长篇还嘴，不把对方的火接过来，更不能让剧情变成「对方转而和你对骂」——那是把她的架抢走了。
@@ -1783,6 +1785,27 @@ function dropKagamiLines(text) {
   return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim() || '我低下头，没有立刻接话。';
 }
 
+/* 她单独和别人在一起时，帳默认不在场（原包：平井线、八寻线里他不在就是不在）。
+   配角在场、她这一轮没叫他、也没写三个人 → 他的台词删掉，状态按分开处理，立绘让给配角。 */
+function herCallsTobari(t) {
+  return /(帳|帐|雅樂代|雅乐代)/.test(String(t || ''));
+}
+function dropTobariLines(text) {
+  const lines = String(text || '').split('\n');
+  const kept = [];
+  let cut = 0;
+  lines.forEach((ln) => {
+    const s = String(ln).trim();
+    if (!s) { kept.push(ln); return; }
+    const named = /^(?:雅[樂乐楽]代\s*)?(?:帳|帐)\s*(?:\[[^\]]*\])?\s*[：:]/.test(s);
+    const bare = /^「[^」]*」\s*(?:（[^）]*）)?$/.test(s);
+    if (named || bare) { cut += 1; return; }
+    kept.push(ln);
+  });
+  if (!cut) return null;
+  return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim() || '我看着他，没有马上接话。';
+}
+
 function fixGuestNames(reply, st, text) {
   // 本家是父母自己的地盘：在这里他们天经地义该出场，任何「父母→镜太郎」纠错一律豁免，
   // 否则真母亲谈一句学校的事就会被误改。
@@ -2450,10 +2473,24 @@ async function chat(body) {
     const hisLine = /(^|\n)\s*(?:帳|雅楽代\s*帳|雅樂代\s*帳)\s*[\[：:]/m.test(body) || /「[^」]{2,}」/.test(body);
     const inRecall = typeof RECALL_RE !== 'undefined' && (RECALL_RE.test(body) || RECALL_RE.test(her));
     /* 正文里写到“人到面前”，或者她自己写了她碰到他、而他这一轮确实开了口 → 视为同处 */
-    const met = meet.test(body) || (hisLine && meet.test(her));
+    const met = meet.test(body) || (hisLine && meet.test(her)) || (hisLine && herCallsTobari(her));
     if (met && !remote.test(body) && !inRecall) {
       applied.apart = false;
       if (!applied.background) applied.bg_user = applied.bg_char = loadState().background;
+    }
+  }
+  /* 她单独和平井／京子在一起时，帳不插手：他的台词删掉，状态按分开处理。 */
+  if (channel === 'offline' && !loadState().dream) {
+    const stNow = Object.assign({}, loadState(), applied);
+    const her = String(text || '');
+    const trio = /(三个人|三人|我们三|叫他一起|叫上他|他也来|他也去|一起去找他)/.test(her);
+    if (stNow.guest && !stNow.apart && !herCallsTobari(her) && !trio) {
+      const cut = dropTobariLines(reply);
+      if (cut) {
+        reply = cut;
+        applied.apart = true;
+        if (!applied.background) applied.bg_user = applied.bg_char = stNow.background;
+      }
     }
   }
   if (channel === 'offline' && Object.keys(applied).length) saveState(applied);
