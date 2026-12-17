@@ -1378,7 +1378,7 @@ function buildMessages(cfg, userText, extraSystem, channel, pov, images, level) 
   try { qHist = recentHistory(4, channel, relationStage(cfg)).map((m) => String(m.content || '')).join(' '); } catch (e) {}
   const blocks = buildSystemBlocks(cfg, channel, pov, String(userText || '') + '\n' + qHist);
   if (extraSystem) blocks.unshift(extraSystem);
-  const turns = Number((cfg.prompt || {}).history_turns || 12);
+  const turns = Number((cfg.prompt || {}).history_turns || 16);
   const sysText = blocks.join('\n\n');
   // 只裁剪历史，系统提示词一律完整保留：以前预算把 system 也算进去，
   // 人设+总纲已经占满上限，历史被删到 0 条，看起来就像失忆、复读上一轮。
@@ -1395,12 +1395,12 @@ function buildMessages(cfg, userText, extraSystem, channel, pov, images, level) 
   }, []);
   while (hist.length && hist[hist.length - 1].role === 'user') hist.pop();
   const budget = Number((cfg.prompt || {}).max_chars || 60000);
-  let histCap = Math.max(6000, Math.min(16000, budget - String(sysText).length));
+  let histCap = Math.max(8000, Math.min(18000, budget - String(sysText).length));
   const compactHist = COMPACT_HIST_CAP[COMPACT_LEVEL] || 0;
   if (compactHist) histCap = Math.min(histCap, compactHist);
   const hlen = () => hist.reduce((n, m) => n + String(m.content || '').length, 0);
   // 按“一整轮”删，但最近 6 条（3 轮）无条件保留，保证至少记得刚才说了什么。
-  while (hlen() > histCap && hist.length > 6) {
+  while (hlen() > histCap && hist.length > 8) {
     if (hist[0].role === 'user' && hist[1] && hist[1].role === 'assistant') hist = hist.slice(2);
     else hist = hist.slice(1);
   }
@@ -1426,6 +1426,24 @@ function buildMessages(cfg, userText, extraSystem, channel, pov, images, level) 
         .concat(imgList.map((d) => ({ type: 'image_url', image_url: { url: d } }))) }
     : { role: 'user', content: userText };
   msgs.push(userMsg);
+  /* 他“不读上下文”，多数时候不是没给，而是给了却被大段规则挤到后面：
+     人设＋总纲四万多字，历史被压到一万字以内，最近两轮反而离得最远。
+     这里把刚才两轮再抄一遍，贴着这一条放，模型很难当没看见。 */
+  try {
+    const tail = recentHistory(4, channel, relationStage(cfg)).slice(-4);
+    if (tail.length) {
+      const shorten = (s, n) => {
+        const t = String(s || '').replace(/\s+/g, ' ').trim();
+        return t.length > n ? t.slice(0, n) + '…' : t;
+      };
+      const rows = tail.map((m) => (m.role === 'user' ? '她：' : '他：') + shorten(m.content, 110));
+      msgs.splice(msgs.length - 1, 0, {
+        role: 'system',
+        content: '【刚才发生的 · 必须接着写】\n' + rows.join('\n') +
+          '\n以上是刚刚真实发生过的两轮。这一轮要接在它后面：她刚提过的人名、地点、东西、要求都算数，不要当成没发生，也不要重新问她已经说过的事。',
+      });
+    }
+  } catch (e) {}
   // 紧贴当前 user 放一条最新消息锚点：历史只当背景，别把更早的 user 当成待回答的问题。
   msgs.splice(msgs.length - 1, 0, {
     role: 'system',
