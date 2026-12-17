@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="217">
+<html lang="zh-CN" data-build="218">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -219,6 +219,13 @@
         <div class="field">
           <label>温度 </label>
           <input type="number" id="fTemp" min="0" max="1.5" step="0.05">
+        </div>
+        <div class="field">
+          <label>语言</label>
+          <select id="fLang">
+            <option value="bi">中日双语（日文在前，跟中文翻译）</option>
+            <option value="zh">中文（只回复中文）</option>
+          </select>
         </div>
         <div class="field">
           <label>他说话的甜度</label>
@@ -595,8 +602,8 @@
 </div>
 <script src="pure-data.js?v=73"></script>
 <script src="stickers.js?v=1"></script>
-<script src="engine.js?v=133"></script>
-<script src="app.js?v=145"></script>
+<script src="engine.js?v=134"></script>
+<script src="app.js?v=146"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>

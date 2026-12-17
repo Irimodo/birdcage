@@ -34,7 +34,7 @@ const DEFAULT_CONFIG = {
   },
   timeline: 'A',
   timeline_custom: '',
-  prompt: { max_chars: 90000, history_turns: 12, memory_top_n: 12, summary_every: 30 },
+  prompt: { max_chars: 90000, history_turns: 12, memory_top_n: 12, summary_every: 30, lang: 'bi' },
   features: { web_search: false, attachments: true },
 };
 
@@ -52,6 +52,21 @@ const LANGUAGE_LOCK = `【语言硬规则 · 最高优先，压过用户语言�
 const LANGUAGE_LOCK_TAIL = `【语言锁定 · 回复前最后检查】不论上面历史里实雪用什么语言、也不论她这一轮是否用中文，角色说出口的台词和心声必须是日语在前、紧跟（中文翻译）；线上模式每条也一样。不要用纯中文代替日语台词。
 【翻译的人称 · 回复前再查一遍】括号里的中文翻的是谁说的话，人称就按谁算：说话的人是「我」，被说的是「你」。日语常省略主语，别顺手把「既然你都这么说了」翻成「既然我都这么说了」，也别把「陪你去」翻成「陪我去」。上面「旁白不许出现你」只约束引号外面，不约束翻译。
 【平井鏡太郎的台词最容易错这一处】他句子里省略主语的多（「そこまで言うなら」「少しだけ付き合ってやる」），翻的时候第一人称只能是他本人：对方说的、对方做的，一律写「你」——「既然你都这么说了」「我就稍微陪你走走吧」。看到「～てやる／～てあげる」，那是“他替她做”，译文只能是「陪你／替你／帮你」，写成「陪我／替我」就是错的。否定形「～てやらない／～てやらん」（「付き合ってやらないこともない」）同样是“为她做”，译「也不是不能陪你（走走）」，不要译成「也不是不能陪我」。这里的「付き合う」是“陪一段／奉陪”，不是“交往”，别译成「和我交往」。翻完逐句看一遍：括号里每个「我」，问一句“这个动作是谁做的”，不是他做的就改成「你」。「お前／君／あなた」永远指对面那个人＝「你」；同一句里出现的「実雪さん／九重さん」是他在提她的名字，指的是同一个人，也是「你」——「実雪さんでもお前を運べるだろう」＝「就连（闪了腰的）实雪小姐也能把你挪动／推过去」，不是「搬动我」。反过来也要看清：「俺も行く」＝我也要去，「俺を置いて」＝把我丢下——他自己当主语的句子，别改成「你」。`;
+
+const LANG_ZH_LOCK = `【语言 · 只用中文｜最高优先，压过上面所有“日文原文＋中文译文”的格式要求】
+实雪在设置里把语言选成了「中文」，所以这一条覆盖前面每一句关于日文的说法：
+1. 台词、心声、旁白、线上消息，一律只写中文。一个日文字符都不要出现——不许平假名、片假名，也不要把日语原句照抄进来。
+2. 台词照样用「」包起来，名牌照旧（帳／平井 鏡太郎／京子）。不要写成「日文」（译文）这种两段式，也不要同一句意思写两遍。
+3. 名字与专有名词保留原味：「実雪」「樱」「鏡太郎」「帳」「待宵亭」「雅楽代」照写，不要换成中文名、不要意译。
+4. 历史里那些“日文（中文）”的旧写法只是旧格式，不要模仿，也不需要补上日文。
+5. 语气、称呼、结巴、省略主语这些说话习惯照旧，只换语言，不换人。`;
+function langMode(cfg) { return String(((cfg || {}).prompt || {}).lang || 'bi') === 'zh' ? 'zh' : 'bi'; }
+function langLock(cfg) { return langMode(cfg) === 'zh' ? '' : LANGUAGE_LOCK; }
+function langTail(cfg) {
+  return langMode(cfg) === 'zh'
+    ? '【语言锁定 · 回复前最后检查】这一轮只用中文：不要出现任何日文字符，不要写（译文）括号，也不要重复同一句意思。上面历史里的“日文（中文）”只是旧格式，不要跟。'
+    : LANGUAGE_LOCK_TAIL;
+}
 
 const TURN_LOCK = `【回合边界 · 最高优先】只演这一轮：实雪说完或做完之后，帳反应一次就停。不要替实雪写下一句台词、下一个动作或她的心理；不要用“她说”“她笑”“我听见她”等方式替她继续；不要自己推进第二个来回，也不要连续写长篇独白。回复收在他这一轮的台词或动作上，把下一句留给实雪。`;
 
@@ -1150,7 +1165,7 @@ function kagamiSystemBlocks(cfg) {
     ? '【关系阶段】你们都还是孩子（九到十岁），第一次见面那天大人替你们定下了婚约。你还不太懂那是什么；你叫她「九重小姐」，客气得像在念礼仪课。'
     : '【关系阶段】実雪还在待宵亭打工，帳每天往店里跑。你已经和他们和解：帳叫我「镜太郎」，我叫他「帐」；她叫我「镜太郎君」，我叫她「実雪小姐」。';
   return [
-    LANGUAGE_LOCK,
+    langLock(cfg),
     KAGAMI_ONLINE_LOCK,
     readPersona('kagami'),
     GALGE_RULE,
@@ -1165,6 +1180,7 @@ function kagamiSystemBlocks(cfg) {
     stage,
     '【格式 · 回复前最后确认】每条「日语原文，（中文意思）」；一行一条，最多 5 条；不写动作、旁白、心声，不写控制行（唯一例外是贴图那行 @@STICKER=名字）；写完就停，等她回。',
     stickerBlocks(),
+    langMode(cfg) === 'zh' ? LANG_ZH_LOCK : '',
   ].filter((b) => b && String(b).trim());
 }
 /* ---------------- 京子 · 线上（online3） ----------------
@@ -1191,7 +1207,7 @@ function kyokoSystemBlocks(cfg) {
     ? '【关系阶段】这个时间点上你们还不认识：她还没来待宵亭，你也还没见过她。这条线本不适合这个锚点，真要写就只当陌生人式的客气，一两句就收。'
     : '【关系阶段】実雪还在待宵亭打工，你和她算熟了：她是店里最安静的那个，你是店里最受欢迎的那个。你没主动给过谁联系方式，给她是例外。';
   return [
-    LANGUAGE_LOCK,
+    langLock(cfg),
     KYOKO_ONLINE_LOCK,
     readPersona('kyoko'),
     GALGE_RULE,
@@ -1214,6 +1230,7 @@ function kyokoSystemBlocks(cfg) {
     stage,
     '【格式 · 回复前最后确认】每条「日语原文，（中文意思）」；一行一条，最多 4 条；不写动作、旁白、心声，不写控制行（唯一例外是贴图那行 @@STICKER=名字）；写完就停。',
     stickerBlocks(),
+    langMode(cfg) === 'zh' ? LANG_ZH_LOCK : '',
   ].filter((b) => b && String(b).trim());
 }
 function buildSystemBlocks(cfg, channel, pov, query) {
@@ -1264,7 +1281,7 @@ function buildSystemBlocks(cfg, channel, pov, query) {
   const personaText = personaForPresent(readPersona('persona'), guests);
   const whoLine = presentLine(guests, channel);
   const blocks = [
-    LANGUAGE_LOCK,
+    langLock(cfg),
     TURN_LOCK,
     (channel === 'online' ? ONLINE_LOCK : ''),
     (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)),
@@ -1277,6 +1294,7 @@ function buildSystemBlocks(cfg, channel, pov, query) {
     channel === 'online' ? '' : AWAY_RULE,
     channel === 'online' ? '' : NARRATION_RULE,
     channel === 'online' ? stickerBlocks() : '',
+    langMode(cfg) === 'zh' ? LANG_ZH_LOCK : '',
   ];
   // 梦里/回忆里的身份规则放最后一条：人设是成年帳，越靠后会越容易被当成“当前设定”。
   blocks.push(st.dream
@@ -1381,7 +1399,7 @@ function buildMessages(cfg, userText, extraSystem, channel, pov, images, level) 
     role: 'system',
     content: '【最新一条】下面才是实雪这一轮刚发来的消息。以上全部是历史，只作背景：不要回答、复述或续写历史里的任何 user，也不要先把更早的话接一遍。只回应下面这一条。',
   });
-  msgs.splice(msgs.length - 1, 0, { role: 'system', content: LANGUAGE_LOCK_TAIL });
+  msgs.splice(msgs.length - 1, 0, { role: 'system', content: langTail(cfg) });
   msgs.splice(msgs.length - 1, 0, { role: 'system', content: TURN_LOCK_TAIL });
   if (isOnlineChannel(channel)) msgs.splice(msgs.length - 1, 0, { role: 'system', content: ONLINE_TAIL });
   else msgs.splice(msgs.length - 1, 0, { role: 'system', content: OFFLINE_TAIL });
@@ -2358,7 +2376,7 @@ async function chat(body) {
     }
   }
   const parsed = splitReply(raw);
-  let reply = fixTranslationPronouns(parsed.reply);
+  let reply = langMode(cfg) === 'zh' ? parsed.reply : fixTranslationPronouns(parsed.reply);
   if (isOnlineChannel(channel)) reply = onlineFilter(reply);
   else reply = povFilter(reply, pov);
   if (!isOnlineChannel(channel)) reply = identityFilter(reply);

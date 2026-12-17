@@ -4250,6 +4250,7 @@ function fillPanel() {
   $('#fMaxTok').value = c.api.max_tokens || 1200;
   $('#fTemp').value = c.api.temperature == null ? 0.85 : c.api.temperature;
   $('#fSweet').value = String(Number((c.prompt || {}).sweetness ?? 1));
+  if ($('#fLang')) $('#fLang').value = (c.prompt || {}).lang === 'zh' ? 'zh' : 'bi';
   if ($('#fDreamForm')) $('#fDreamForm').value = (S.state && S.state.dream_form) || '';
   $('#fTimeline').value = c.timeline || 'A';
   $('#fTimelineCustom').value = c.timeline_custom || '';
@@ -4447,6 +4448,7 @@ $('#btnSave').onclick = async () => {
         history_turns: Math.max(2, Number($('#fHist').value) || 12),
         summary_every: Math.max(0, Number($('#fSummary').value) || 0),
         sweetness: sv === '' ? 1 : Math.max(0, Math.min(2, Number(sv))),
+        lang: ($('#fLang') && $('#fLang').value === 'zh') ? 'zh' : 'bi',
       },
     },
   };
