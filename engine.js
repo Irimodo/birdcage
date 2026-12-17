@@ -1650,8 +1650,18 @@ function povFirstPersonFix(text) {
     const t = ln.trim();
     if (!t || /^[「『（(]/.test(t)) return ln;
     if (HIS_FP_RE.test(t)) return ln.replace(HIS_FP_RE, '他$1');
-    /* 「我看着因担忧而皱起的眉头」这类：主语是我、看的却是他的脸部和身体，其实是他。
-       只认“看”这类感知动词，出现她的部位才不误伤（她皱眉、她盯着他，都不动）。 */
+    /* 「我看着因担忧而皱起的眉头」——其实是他看着她。这类整句搬回她视角：
+       主语换成「他」，被看的部位前补「我的」，描述接到后面，读起来仍是她的视角。
+       只在“看的对象带定语、且句中没有他／她”时动手，免得把「我看着自己的手」也翻了。 */
+    const mm = t.match(/^我(看着|望着|盯着|瞥见|看见|注视着|打量着)([^。！？]{2,}?的)(眉头|眉|眼睛|眼角|嘴角|脸|侧脸|手|手指|手背|耳朵|头发|肩|后背|脚步|步子)/);
+    if (mm && !/(自己|我|他|她)/.test(mm[2])) {
+      const desc = mm[2].replace(/的$/, '');
+      const rest = t.slice(mm[0].length);
+      let out = '他' + mm[1] + '我的' + mm[3];
+      if (desc.length >= 4) out += '，' + desc;
+      return out + rest;
+    }
+    /* 退一步：只换成「他」，不改别的。 */
     if (HIS_PERCEPT_RE.test(t)) return ln.replace(/^\s*我/, '他');
     return ln;
   }).join('\n');
