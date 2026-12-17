@@ -99,6 +99,18 @@ ${names}
 const OFFLINE_TAIL = `【线下 · 回复前最后检查】现在是面对面，手机收着：不写收到消息、手机震动、低头看屏幕，也不要把手机上的聊天当成正在发生的事；台词照旧是「旁白＋对话」，不是一行一条的聊天短句。他这一轮说过要去哪里（例如去学校），就按那个行程走，不要过两句话又推门回来，除非她明确叫他回来。
 如果这一轮是分开的状态（两人不在同一地点）：先看她有没有在联系他——她在打电话／发消息／喊他，他就必须开口，台词用「」单独成行写出来，至少两行、占全段一半以上，旁白最多开头一行；她只是自己过日子（睡觉、发呆、和在场的人说话），就不要给她他的台词，只写她那边的事。有人离场要写 @@STATE apart=true，配角也走了再写 @@STATE guest=none。`;
 
+/* 视角的最后一道闸：规则写在前面容易被长篇人设冲淡，这里贴着她这一轮再压一次。 */
+const POV_TAIL_USER = `【视角 · 回复前最后检查｜実雪视角】整段旁白里的「我」只能是実雪。逐句问一次：这个动作、这个身体部位，是这张脸（実雪）自己的吗？
+- 「我」看着的东西、碰到的东西可以是他；但“看”的那个人一定是実雪，不是他。
+- 只要一句里出现帳的动作、表情、他的手，就用「他」当主语：写「他皱着眉」「他的手指停在拉链上」「他的步子停了一下」，绝不写「我看着因担忧皱起的眉头」「我的耳朵一阵滚烫」来写他。
+- 一句里不许两个人都能当主语：她看、他皱眉，就拆成两句，各用各的主语；宁可多写一个「她」，也别让人分不清这张脸是谁的。
+- 帳的心理一句都不写，他没有括号心声。`;
+
+const POV_TAIL_CHAR = `【视角 · 回复前最后检查｜帳视角】整段旁白里的「我」只能是帳。逐句问一次：这个动作、这个身体部位，是我的吗？
+- 実雪的一切必须显式写「她／她的／実雪」：「我看着她的眉头因担忧皱起」「她的耳朵红了」「她把手搭在书包拉链上」——不许省成「我看着因担忧皱起的眉头」。
+- 一句里不许两个人都能当主语：我看她、她皱眉，各用各的主语；分不清就拆句。
+- 実雪的心理一句都不写，她没有括号心声。`;
+
 /* 鏡太郎专属的线上说明：这一条线不是帳那张脸，语气、称呼、知道的边界都不一样。 */
 const KAGAMI_ONLINE_LOCK = `【线上模式 · 你是平井鏡太郎（最高优先，压过人设里所有“当面”的写法）】
 这一条线是実雪和你私下的手机聊天。对面是九重実雪本人，不是帳——不要扮演帳，也不要替他说话。
@@ -1407,7 +1419,7 @@ function buildMessages(cfg, userText, extraSystem, channel, pov, images, level) 
   msgs.splice(msgs.length - 1, 0, { role: 'system', content: langTail(cfg) });
   msgs.splice(msgs.length - 1, 0, { role: 'system', content: TURN_LOCK_TAIL });
   if (isOnlineChannel(channel)) msgs.splice(msgs.length - 1, 0, { role: 'system', content: ONLINE_TAIL });
-  else msgs.splice(msgs.length - 1, 0, { role: 'system', content: OFFLINE_TAIL });
+  else msgs.splice(msgs.length - 1, 0, { role: 'system', content: OFFLINE_TAIL + '\n' + (pov === 'char' ? POV_TAIL_CHAR : POV_TAIL_USER) });
   return msgs;
 }
 
@@ -1598,6 +1610,7 @@ function povFilter(text, pov) {
 /* 用户视角最容易串的一句：旁白里的「我」其实是帳（我伸手替她…）。
    只改那些几乎不可能是実雪自己做的动作，宁可漏掉，也不要错改她自己的句子；
    「」里的台词、（）里的心声一律不动。 */
+const HIS_PERCEPT_RE = /^我(?=看着|望着|盯着|瞥见|瞥了|看见|注视着|打量着|望向)(?=[^。！？]{0,24}(?:眉头|眉|嘴角|手指|手背|肩|后背|头发|步子|脚步|领口|袖口|衣角|下颌|侧脸|喉结))/;
 const HIS_FP_RE = /^我((?=[^。！？]{0,12}(?:她|実雪))(?:伸手|抬手|低头|俯身|弯下|别开眼|移开视线|勾起|扯出|皱起|叹气|把|替|搂|抱|吻|按|捏|握|抓|拉|扶|抵|贴))/;
 /* 她视角的旁白里不该出现「你」——一出现就是被换成了帳在看她。
    只掐旁白行；台词「」和她自己的心声（）不动。全被掐光就退成一句空镜。 */
@@ -1636,8 +1649,11 @@ function povFirstPersonFix(text) {
   return String(text || '').split('\n').map((ln) => {
     const t = ln.trim();
     if (!t || /^[「『（(]/.test(t)) return ln;
-    if (!HIS_FP_RE.test(t)) return ln;
-    return ln.replace(HIS_FP_RE, '他$1');
+    if (HIS_FP_RE.test(t)) return ln.replace(HIS_FP_RE, '他$1');
+    /* 「我看着因担忧而皱起的眉头」这类：主语是我、看的却是他的脸部和身体，其实是他。
+       只认“看”这类感知动词，出现她的部位才不误伤（她皱眉、她盯着他，都不动）。 */
+    if (HIS_PERCEPT_RE.test(t)) return ln.replace(/^\s*我/, '他');
+    return ln;
   }).join('\n');
 }
 
