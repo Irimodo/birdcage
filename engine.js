@@ -1410,6 +1410,11 @@ function buildMessages(cfg, userText, extraSystem, channel, pov, images, level) 
   hist = hist.map((m) => (m && /@@STICKER/.test(String(m.content))
     ? Object.assign({}, m, { content: String(m.content).replace(/@@STICKER\s*[=:：]\s*([^\n]+)/g, '（贴图「$1」）') })
     : m));
+  /* 视角切换后的历史：之前那条视角写下的旁白还在，模型会照抄它的格式。
+     只给它贴个「旧视角」的条，让它当已发生的事读，不当作格式范本。 */
+  hist = hist.map((m) => (m && m.role === 'assistant' && m.pov && m.pov !== pov
+    ? Object.assign({}, m, { content: '【以下是之前「' + (m.pov === 'char' ? '帳' : '実雪') + '视角」写下的内容，只当已经发生的事来读，不要照抄它的叙述人称】\n' + String(m.content || '') })
+    : m));
   // 断档修复：连续两条 user（上次生成失败/被删）只留后一条，否则模型会去回答那条没人回的话。
   hist = hist.reduce((acc, m) => {
     if (m.role === 'user' && acc.length && acc[acc.length - 1].role === 'user') acc[acc.length - 1] = m;
