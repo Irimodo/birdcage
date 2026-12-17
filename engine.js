@@ -82,6 +82,8 @@ const ONLINE_LOCK = `【线上模式 · 你不是面对面（最高优先）】
 6. 线上只发消息，不报场景、不换背景、不点表情；这些都不存在。
 7. 自称永远是「俺」（日语也写「俺」），中文译作「我」。绝对不用「僕」「わたし」「自分」「わたくし」——写错第一人称比写错台词更出戏。`;
 
+const POV_MSG_USER = `【线上视角｜実雪视角】她发的是她自己看到、自己经历的事，写成消息里的话就行；不要把她写的当成了你在说，也不要把她那边的旁白改写成你的台词。`;
+const POV_MSG_CHAR = `【线上视角｜帳视角】她发的是帳这一侧看到/听到的东西，当已经发生的事读，接着回她；不要把她写的旁白搬成她的台词，也不要照抄她的人称。`;
 const ONLINE_TAIL = `【线上 · 回复前最后检查】这是手机消息，不是当面说话：只发消息文本，不写动作、旁白、心声，不假定她就在你眼前；短句、最多 5 条，写完停手等她回。第一人称只能是「俺」，出现「僕」「わたし」就是写错了，改掉再发。`;
 
 /* 貼圖：目录由页面上的 Stk 提供（导入过才有）。只给线上用，线下没有贴图这回事。 */
@@ -679,6 +681,17 @@ function dreamEnterText(s) {
     + '眼前的画面从这里接下去：' + t + '。）';
 }
 
+/* 历史清理：以前命中一个禁词就整条回复从历史里消失，
+   她再问“刚才说的那个”他就完全不知道——看起来就是不读上下文。
+   现在只删出问题的那一行，其余照留。 */
+function scrubHistoryText(text, stage) {
+  const t = String(text || '');
+  if (!t) return '';
+  const bad = (line) => HISTORY_BAD_RE.test(line) || (stage !== 'C' && WIFE_WORD_RE.test(line));
+  if (!bad(t)) return t;
+  const kept = t.split(/\n/).filter((line) => !bad(line)).join('\n').trim();
+  return kept;
+}
 function historyLines(since, channel, stage = 'A', skipDream = false) {
   const h = loadHistory();
   const raw = h[normChannel(channel)];
@@ -687,8 +700,10 @@ function historyLines(since, channel, stage = 'A', skipDream = false) {
     if (i < (since || 0)) return;
     if (!obj || !['user', 'assistant'].includes(obj.role) || !obj.text) return;
     if (skipDream && obj.dream) return;      // 梦里的话不进记忆：梦不是现实记录
-    if (obj.role === 'assistant' && HISTORY_BAD_RE.test(obj.text)) return;
-    if (obj.role === 'assistant' && stage !== 'C' && WIFE_WORD_RE.test(obj.text)) return;
+    if (obj.role === 'assistant') {
+      obj = Object.assign({}, obj, { text: scrubHistoryText(obj.text, stage) });
+      if (!obj.text) return;
+    }
     let text = obj.text;
     if (obj.role === 'user' && (obj.dreamEnter || (obj.dream && /(睡过去|睡着了|做了?个?梦|在梦里|梦里我|我梦见|我梦到)/.test(obj.text)))) text = dreamEnterText(text);
     if (obj.role === 'assistant') {
@@ -709,8 +724,10 @@ function historyLinesForSummary(since, channel, stage = 'A') {
   raw.forEach((obj, i) => {
     if (i < (since || 0)) return;
     if (!obj || !['user', 'assistant'].includes(obj.role) || !obj.text) return;
-    if (obj.role === 'assistant' && HISTORY_BAD_RE.test(obj.text)) return;
-    if (obj.role === 'assistant' && stage !== 'C' && WIFE_WORD_RE.test(obj.text)) return;
+    if (obj.role === 'assistant') {
+      obj = Object.assign({}, obj, { text: scrubHistoryText(obj.text, stage) });
+      if (!obj.text) return;
+    }
     let text = obj.text;
     if (obj.role === 'assistant') {
       text = cleanAssistantForPrompt(text);
@@ -1423,12 +1440,12 @@ function buildMessages(cfg, userText, extraSystem, channel, pov, images, level) 
   }, []);
   while (hist.length && hist[hist.length - 1].role === 'user') hist.pop();
   const budget = Number((cfg.prompt || {}).max_chars || 60000);
-  let histCap = Math.max(8000, Math.min(18000, budget - String(sysText).length));
+  let histCap = Math.max(12000, Math.min(18000, budget - String(sysText).length));
   const compactHist = COMPACT_HIST_CAP[COMPACT_LEVEL] || 0;
   if (compactHist) histCap = Math.min(histCap, compactHist);
   const hlen = () => hist.reduce((n, m) => n + String(m.content || '').length, 0);
   // 按“一整轮”删，但最近 6 条（3 轮）无条件保留，保证至少记得刚才说了什么。
-  while (hlen() > histCap && hist.length > 8) {
+  while (hlen() > histCap && hist.length > 10) {
     if (hist[0].role === 'user' && hist[1] && hist[1].role === 'assistant') hist = hist.slice(2);
     else hist = hist.slice(1);
   }
@@ -1454,33 +1471,38 @@ function buildMessages(cfg, userText, extraSystem, channel, pov, images, level) 
         .concat(imgList.map((d) => ({ type: 'image_url', image_url: { url: d } }))) }
     : { role: 'user', content: userText };
   msgs.push(userMsg);
-  /* 他“不读上下文”，多数时候不是没给，而是给了却被大段规则挤到后面：
-     人设＋总纲四万多字，历史被压到一万字以内，最近两轮反而离得最远。
-     这里把刚才两轮再抄一遍，贴着这一条放，模型很难当没看见。 */
+  /* 顺序有讲究：越往后越贴近她这一条。规则放远，回顾放近——
+     上一版把 OFFLINE_TAIL 放在最后，模型最后读到的是规则而不是“刚才发生了什么”，
+     表现就是失忆、只盯最后一句。 */
+  if (isOnlineChannel(channel)) {
+    msgs.splice(msgs.length - 1, 0, { role: 'system', content: ONLINE_TAIL + '\n' + (pov === 'char' ? POV_MSG_CHAR : POV_MSG_USER) });
+  } else {
+    msgs.splice(msgs.length - 1, 0, { role: 'system', content: OFFLINE_TAIL + '\n' + (pov === 'char' ? POV_TAIL_CHAR : POV_TAIL_USER) });
+  }
+  msgs.splice(msgs.length - 1, 0, { role: 'system', content: TURN_LOCK_TAIL });
+  msgs.splice(msgs.length - 1, 0, { role: 'system', content: langTail(cfg) });
+  // 紧贴当前 user：历史都算数，只别把更早的 user 当成待回答的问题
+  msgs.splice(msgs.length - 1, 0, {
+    role: 'system',
+    content: '【最新一条】上面全部是已经发生过的事，都算数，接着往下写。下面才是她这一轮刚发来的消息：只回应这一条，它接着上一轮的话头，不要当成新的开场。',
+  });
+  /* 他“不读上下文”，多数时候不是没给，而是给了却被规则挤到后面。
+     把刚才两轮抄一遍，贴着这一条放，模型很难当没看见。 */
   try {
-    const tail = recentHistory(4, channel, relationStage(cfg)).slice(-4);
+    const tail = recentHistory(6, channel, relationStage(cfg)).slice(-6);
     if (tail.length) {
       const shorten = (s, n) => {
         const t = String(s || '').replace(/\s+/g, ' ').trim();
         return t.length > n ? t.slice(0, n) + '…' : t;
       };
-      const rows = tail.map((m) => (m.role === 'user' ? '她：' : '他：') + shorten(m.content, 110));
+      const rows = tail.map((m) => (m.role === 'user' ? '她：' : '他：') + shorten(m.content, 120));
       msgs.splice(msgs.length - 1, 0, {
         role: 'system',
         content: '【刚才发生的 · 必须接着写】\n' + rows.join('\n') +
-          '\n以上是刚刚真实发生过的两轮。这一轮要接在它后面：她刚提过的人名、地点、东西、要求都算数，不要当成没发生，也不要重新问她已经说过的事。',
+          '\n以上是刚刚真实发生过的几轮。这一轮接在它后面：她刚提过的人名、地点、东西、要求都算数，不要当成没发生，也不要重新问她已经说过的事。',
       });
     }
   } catch (e) {}
-  // 紧贴当前 user 放一条最新消息锚点：历史只当背景，别把更早的 user 当成待回答的问题。
-  msgs.splice(msgs.length - 1, 0, {
-    role: 'system',
-    content: '【最新一条】下面才是实雪这一轮刚发来的消息。以上全部是历史，只作背景：不要回答、复述或续写历史里的任何 user，也不要先把更早的话接一遍。只回应下面这一条。',
-  });
-  msgs.splice(msgs.length - 1, 0, { role: 'system', content: langTail(cfg) });
-  msgs.splice(msgs.length - 1, 0, { role: 'system', content: TURN_LOCK_TAIL });
-  if (isOnlineChannel(channel)) msgs.splice(msgs.length - 1, 0, { role: 'system', content: ONLINE_TAIL });
-  else msgs.splice(msgs.length - 1, 0, { role: 'system', content: OFFLINE_TAIL + '\n' + (pov === 'char' ? POV_TAIL_CHAR : POV_TAIL_USER) });
   return msgs;
 }
 
