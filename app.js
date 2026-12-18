@@ -414,10 +414,32 @@ function setSprite(key, instant) {
   }, 180);
 }
 
+let bgmWarmDone = false;
 function autoBgm(bg) {
   if (String((S.cfg.ui || {}).bgm || 'auto') !== 'auto') return;   // 她手动选过就不抢
   const id = bgmForBg(bg || (S.state && S.state.background));
   if (id) setBgm(id);
+  // 一次就好：把最常出现的两首（纯喫茶、いつも通り）悄悄缓到本地，换场景不再等下载
+  if (!bgmWarmDone && !audio.muted) {
+    bgmWarmDone = true;
+    setTimeout(() => { prefetchBgm('bgm_48'); prefetchBgm('bgm_20'); }, 4000);
+  }
+}
+/* BGM 预热：曲目都是 5～8MB 的 ogg，preload=none 时切场景才开始下，
+   播到一半缓冲不上就一顿一顿。这里把同一背景可能用到的下一首提前拉一遍。 */
+const bgmWarm = {};
+function prefetchBgm(id) {
+  const it = bgmItem(id);
+  if (!it) return;
+  const url = assetUrl(it.file);
+  if (bgmWarm[url]) return;
+  try {
+    const a = new Audio();
+    a.preload = 'auto';
+    a.muted = true;
+    a.src = url;
+    bgmWarm[url] = a;
+  } catch (e) {}
 }
 function setBgm(id) {
   if (id === 'auto') { autoBgm(); return; }
@@ -426,11 +448,34 @@ function setBgm(id) {
   const url = assetUrl(it.file);
   if (audio.dataset.src === url && audio.src) return;
   audio.dataset.src = url;
+  audio.dataset.id = id;
+  S.bgmNow = id;
   // 静音时只记地址，不把 7～8MB 的 BGM 拉下来；等真的取消静音再加载。
   if (audio.muted) return;
+  const start = () => audio.play().catch(() => { /* 等第一次点击 */ });
   audio.src = url;
-  audio.play().catch(() => { /* 等第一次点击 */ });
+  // 等这首能播了再切过去，别在半下载状态开播（那就是“断断续续”的来源）
+  if (audio.readyState >= 3) start();
+  else {
+    let done = false;
+    const go = () => { if (done) return; done = true; start(); };
+    audio.addEventListener('canplay', go, { once: true });
+    setTimeout(go, 1500);
+  }
 }
+/* 真的卡住了（waiting/stalled）就重推一把，不从头上开始 */
+audio.addEventListener('waiting', () => {
+  if (audio.paused || !audio.dataset.src) return;
+  setTimeout(() => { if (audio.paused) return; const p = audio.currentTime; audio.currentTime = p; audio.play().catch(() => {}); }, 600);
+});
+audio.addEventListener('stalled', () => {
+  if (audio.paused || !audio.dataset.src) return;
+  setTimeout(() => audio.play().catch(() => {}), 800);
+});
+audio.addEventListener('error', () => {
+  const id = audio.dataset.id;
+  if (id) setTimeout(() => { audio.dataset.src = ''; setBgm(id); }, 900);
+});
 
 function showCg(id) {
   const it = cgItem(id);
