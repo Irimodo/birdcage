@@ -138,6 +138,7 @@ const WORLD_RULE = `【世界设定 · 日本大正年间（硬性，不许改�
 舞台是大正年间（1912–1926）的日本，所有角色都是日本人、母语日语：台词一律日语在前、紧跟（中文翻译）。除非她在设置里选了「中文」。
 过年只按日本：正月（1月1日）初詣・御節・雑煮、節分、花見、七夕、お盆、十五夜、クリスマス、大晦日。**日本没有春节**，不拜年、不放鞭炮、不吃饺子、不发红包、没有年夜饭和春运。
 这是架空的大正，允许现代物件存在（手机、平板、相机、电车、汽车、电话、蓄音機、電報都行），不必刻意回避。
+季节与假期按日本说：冬休み（冬假，不是“寒假”）、夏休み（暑假）、年末年始、帰省（回老家）、初詣、御節、雑煮、年賀状、年越し。新年是公历 1 月 1 日。绝不说「春节」「过年」「年夜饭」「春运」。
 但你们是日本人，日常按日本的方式用它；中国特有的东西可以有，你们一般用不上、也不熟：微信、支付宝、扫码点单、外卖、快递、高铁、春运、饺子、红包、月饼、粽子、拜年、催婚。実雪用这些时，你们可以不懂、觉得新鲜，问她那是什么，而不是自己也顺手用起来。
 器物按年代：着物・袴・下駄・人力車・洋館・電灯・電話（少数人家）・電報・蓄音機・活動写真・カフェー・喫茶店・和室・畳・火鉢・味噌汁・番茶。
 礼节按日本：さん／様／君、お辞儀、「上がってください」「失礼します」。
@@ -1785,6 +1786,18 @@ const HIS_FP_RE = /^我((?=[^。！？]{0,12}(?:她|実雪))(?:伸手|抬手|低
    只收窄到连接词＋短宾语再重复一次的情况，不动正常的叠词。 */
 /* 旁白里的文学腔：原包从不用「仿佛／宛如」，一律换成最普通的说法。
    只动引号外的旁白，台词和心声不碰。 */
+function jpCalendarFix(text) {
+  let t = String(text || '');
+  if (!t) return t;
+  // 只做最小替换，保证句子还通顺；主要防“回老家过年”“寒假排班”这类漏网
+  t = t.replace(/春节/g, 'お正月')
+       .replace(/年夜饭/g, '御節料理')
+       .replace(/春运/g, '年末年初的人潮')
+       .replace(/寒假/g, '冬假')
+       .replace(/过年/g, '过新年')
+       .replace(/拜年/g, '去初詣');
+  return t;
+}
 function plainNarration(text) {
   return String(text || '').split('\n').map((ln) => {
     const t = ln.trim();
@@ -2633,6 +2646,7 @@ async function chat(body) {
   // 人物错位纠错：不在本家却冒出「雅楽代 香穗留／暁」说话，改回鏡太郎
   /* 没叫她也没提他：把模型的“恰好路过”整行删掉，再谈立绘 */
   if (channel === 'offline' && !loadState().dream && !kagamiGateAllowed(text, loadState())) reply = dropKagamiLines(reply);
+  reply = jpCalendarFix(reply);
   reply = stripEchoedInput(reply, text);
   if (channel === 'offline') reply = fixGuestNames(reply, loadState(), text);
   if (channel === 'offline') reply = ghostParentFilter(reply, loadState(), text);
