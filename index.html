@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="233">
+<html lang="zh-CN" data-build="234">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -191,7 +191,7 @@
       </div>
 
       <div class="group">
-        <h4>接入（模型接口）</h4>
+        <h4>接入</h4>
         <div class="field">
           <label>接口地址 Base URL</label>
           <input type="text" id="fBase" placeholder="https://api.xxx.com/v1">
@@ -223,14 +223,14 @@
         <div class="field">
           <label>语言</label>
           <select id="fLang">
-            <option value="bi">中日双语（日文在前，跟中文翻译）</option>
-            <option value="zh">中文（只回复中文）</option>
+            <option value="bi">中日双语</option>
+            <option value="zh">中文</option>
           </select>
         </div>
         <div class="field">
           <label>他说话的甜度</label>
           <select id="fSweet">
-            <option value="0">克制（少甜话，亲密落在动作里）</option>
+            <option value="0">克制</option>
             <option value="1">正常</option>
             <option value="2">更亲近一点</option>
           </select>
@@ -241,14 +241,14 @@
         <h4>时间锚点</h4>
         <div class="field">
           <select id="fTimeline">
-            <option value="E">小时候 · 第一次见面定下婚约之后（9–10 岁）</option>
-            <option value="F">中学时期（13–18 岁，婚约还没取消）</option>
-            <option value="A">解除婚约之后的日常（待宵亭打工）</option>
-            <option value="C">结婚之后（同居·雅楽代家）</option>
+            <option value="E">小时候 · 第一次见面定下婚约之后</option>
+            <option value="F">中学时期</option>
+            <option value="A">解除婚约之后的日常</option>
+            <option value="C">结婚之后</option>
           </select>
         </div>
         <div class="field">
-          <label>自定义（写了就优先于上面）</label>
+          <label>自定义</label>
           <textarea id="fTimelineCustom" placeholder="例：同居第三年的夏天"></textarea>
         </div>
         <div class="field">
@@ -257,7 +257,7 @@
           <button class="mini-btn" id="btnChildSprite" type="button">小时候立绘</button>
           <button class="mini-btn" id="btnAdultSprite" type="button">大人立绘</button>
           <div class="hint" id="dreamOut"></div>
-          <label>梦里他是什么样（可留空）</label>
+          <label>梦里他是什么样</label>
           <input id="fDreamForm" type="text" placeholder="例：一条会说人话的黑狗 / 还是大人 / 小时候">
         </div>
       </div>
@@ -275,8 +275,8 @@
         <div class="field">
           <label>默认距离</label>
           <select id="fDist">
-            <option value="far">远景（半身立绘）</option>
-            <option value="near">近景（整屏特写）</option>
+            <option value="far">远景</option>
+            <option value="near">近景</option>
           </select>
         </div>
         <div class="field">
@@ -284,7 +284,7 @@
         </div>
         <div class="field">
           <label>服装</label>
-          <input type="text" value="学生制服（原包仅此一套）" disabled>
+          <input type="text" value="学生制服" disabled>
         </div>
       </div>
 
@@ -309,7 +309,7 @@
         <div class="field">
           <label>请求失败自动重试 <span class="mini">×</span></label>
           <select id="fRetry">
-            <option value="0">不自动重试（失败就等你点）</option>
+            <option value="0">不自动重试</option>
             <option value="1">1 次</option>
             <option value="2">2 次</option>
             <option value="3">3 次</option>
@@ -576,7 +576,7 @@
           <button class="stk-add" id="stkAdd" aria-label="导入贴图">＋</button>
         </div>
         <div class="stk-grid" id="stkGrid"></div>
-        <div class="stk-empty" id="stkEmpty">还没有贴图。点右上角 ＋ 导入一包（链接或文件都行）。</div>
+        <div class="stk-empty" id="stkEmpty">还没有贴图。点右上角 ＋ 导入一包，链接或文件都行。</div>
       </div>
     </div>
     <div class="ms-bar" id="msBar">
@@ -590,7 +590,7 @@
   <div class="stk-card">
     <div class="stk-title">導入貼圖</div>
     <div class="stk-url">
-      <input id="stkUrl" placeholder="贴图包链接（https://…/pack.json）" autocomplete="off">
+      <input id="stkUrl" placeholder="贴图包链接" autocomplete="off">
       <button id="stkUrlGo">导入</button>
     </div>
     <button class="stk-file" id="stkFileGo">从文件导入</button>
@@ -603,7 +603,7 @@
 <script src="pure-data.js?v=74"></script>
 <script src="stickers.js?v=1"></script>
 <script src="engine.js?v=147"></script>
-<script src="app.js?v=150"></script>
+<script src="app.js?v=151"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>

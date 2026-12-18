@@ -282,7 +282,7 @@ function buildSelects() {
   [...curated, ...rest].forEach((it) => {
     const o = document.createElement('option');
     o.value = it.id;
-    o.textContent = (it.curated ? '' : '· ') + it.label + '  [' + it.id + ']';
+    o.textContent = it.label;
     bgSel.appendChild(o);
   });
 
@@ -293,13 +293,13 @@ function buildSelects() {
   (function () {
     const o = document.createElement('option');
     o.value = 'auto';
-    o.textContent = '跟随场景（自动，照原包）';
+    o.textContent = '跟随场景';
     bgmSel.appendChild(o);
   })();
   (S.manifest.bgm || []).forEach((it) => {
     const o = document.createElement('option');
     o.value = it.id;
-    o.textContent = it.label + '  [' + it.id + ']';
+    o.textContent = it.label;
     bgmSel.appendChild(o);
   });
 
