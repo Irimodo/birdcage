@@ -425,22 +425,37 @@ function autoBgm(bg) {
     setTimeout(() => { prefetchBgm('bgm_48'); prefetchBgm('bgm_20'); }, 4000);
   }
 }
-/* BGM 预热：曲目都是 5～8MB 的 ogg，preload=none 时切场景才开始下，
-   播到一半缓冲不上就一顿一顿。这里把同一背景可能用到的下一首提前拉一遍。 */
+/* BGM 播放：以前直接把 5～8MB 的 ogg 挂到 <audio src>，
+   Safari 边下边播，缓冲一断就“放着放着顿一下又继续”。
+   改成先把整首拉成 Blob 再播：本地解码，网络再怎么抖都不影响。 */
+const bgmBlob = new Map();      // url -> Promise<objectURL>
+function bgmBlobUrl(url) {
+  if (bgmBlob.has(url)) return bgmBlob.get(url);
+  const p = fetch(url, { cache: 'force-cache' })
+    .then((r) => { if (!r.ok) throw new Error('fetch ' + r.status); return r.blob(); })
+    .then((b) => URL.createObjectURL(b))
+    .catch((e) => { bgmBlob.delete(url); throw e; });
+  bgmBlob.set(url, p);
+  // 只留最近三首，别把内存吃满
+  if (bgmBlob.size > 3) {
+    const first = bgmBlob.keys().next().value;
+    if (first !== url) {
+      Promise.resolve(bgmBlob.get(first)).then((u) => { try { URL.revokeObjectURL(u); } catch (e) {} }).catch(() => {});
+      bgmBlob.delete(first);
+    }
+  }
+  return p;
+}
 const bgmWarm = {};
 function prefetchBgm(id) {
   const it = bgmItem(id);
   if (!it) return;
   const url = assetUrl(it.file);
   if (bgmWarm[url]) return;
-  try {
-    const a = new Audio();
-    a.preload = 'auto';
-    a.muted = true;
-    a.src = url;
-    bgmWarm[url] = a;
-  } catch (e) {}
+  bgmWarm[url] = true;
+  try { bgmBlobUrl(url).catch(() => {}); } catch (e) {}
 }
+let bgmSeq = 0;
 function setBgm(id) {
   if (id === 'auto') { autoBgm(); return; }
   const it = bgmItem(id);
@@ -450,33 +465,37 @@ function setBgm(id) {
   audio.dataset.src = url;
   audio.dataset.id = id;
   S.bgmNow = id;
-  // 静音时只记地址，不把 7～8MB 的 BGM 拉下来；等真的取消静音再加载。
-  if (audio.muted) return;
-  const start = () => audio.play().catch(() => { /* 等第一次点击 */ });
-  audio.src = url;
-  // 等这首能播了再切过去，别在半下载状态开播（那就是“断断续续”的来源）
-  if (audio.readyState >= 3) start();
-  else {
-    let done = false;
-    const go = () => { if (done) return; done = true; start(); };
-    audio.addEventListener('canplay', go, { once: true });
-    setTimeout(go, 1500);
-  }
+  if (audio.muted) return;                     // 静音时不占流量
+  const seq = ++bgmSeq;
+  const start = (src) => {
+    if (seq !== bgmSeq) return;                // 已经切到别的曲子了
+    audio.src = src;
+    audio.loop = true;
+    audio.play().catch(() => {});
+  };
+  bgmBlobUrl(url).then(start).catch(() => {
+    // 拉不下来（离线／被拦）就退回边下边播，至少有声音
+    if (seq !== bgmSeq) return;
+    audio.src = url;
+    audio.loop = true;
+    audio.play().catch(() => {});
+  });
 }
-/* 真的卡住了（waiting/stalled）就重推一把，不从头上开始 */
+/* 卡住就接着播，不要 seek（seek 本身会再顿一下） */
 audio.addEventListener('waiting', () => {
   if (audio.paused || !audio.dataset.src) return;
-  setTimeout(() => { if (audio.paused) return; const p = audio.currentTime; audio.currentTime = p; audio.play().catch(() => {}); }, 600);
+  setTimeout(() => { if (!audio.paused) audio.play().catch(() => {}); }, 500);
 });
 audio.addEventListener('stalled', () => {
   if (audio.paused || !audio.dataset.src) return;
-  setTimeout(() => audio.play().catch(() => {}), 800);
+  setTimeout(() => { if (!audio.paused) audio.play().catch(() => {}); }, 800);
 });
 audio.addEventListener('error', () => {
   const id = audio.dataset.id;
-  if (id) setTimeout(() => { audio.dataset.src = ''; setBgm(id); }, 900);
+  if (!id) return;
+  if (bgmBlob.has(assetUrl((bgmItem(id) || {}).file || ''))) bgmBlob.delete(assetUrl(bgmItem(id).file));
+  setTimeout(() => { audio.dataset.src = ''; setBgm(id); }, 900);
 });
-
 function showCg(id) {
   const it = cgItem(id);
   const el = $('#cg');
@@ -811,6 +830,8 @@ async function applyState(patch, instant) {
   else autoBgm(patch.background);
   if (patch.cg !== undefined) showCg(patch.cg);
   if (patch.muted !== undefined && !patch.muted && S.bgmStarted) {
+    // 取消静音时如果还没挂音源，就把当前这首接上（Blob 那套走一遍）
+    if (!audio.src && audio.dataset.id) { audio.dataset.src = ''; setBgm(audio.dataset.id); }
     audio.play().catch(() => {});
   }
   S.state = Object.assign({}, S.state, patch);
