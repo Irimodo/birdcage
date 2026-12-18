@@ -2091,3 +2091,24 @@ body.portrait .guest-sprite.solo {
 .online .brow.me .bubble.stk-fail, .online .brow.him .bubble.stk-fail {
   border: 1px dashed #D2D2D2 !important; background: #F7F7F7 !important;
 }
+
+/* 横屏（平板/手机横着拿）：对话框与输入行压薄，别占掉半个画面 */
+@media (orientation: landscape) and (min-width: 600px) {
+  body.touch .dialog {
+    height: min(170px, 27vh);
+    bottom: calc(56px + var(--safe-bottom-local, 0px));
+    padding: 9px 18px 8px 12px;
+  }
+  body.touch .speaker { font-size: 23px; letter-spacing: 1px; margin: 0 0 2px; }
+  body.touch .say { font-size: 22px; line-height: 1.34; }
+  body.touch .say.long { font-size: 20px; line-height: 1.3; }
+  body.touch .say.me { font-size: 21px; }
+  body.touch .next-dot { right: 12px; bottom: 6px; font-size: 15px; }
+  body.touch .pov-flag { font-size: 17px; padding: 4px 9px; top: calc(54px + var(--safe-top-local, 0px)); left: 8px; }
+  body.touch .composerbar { height: 44px; bottom: calc(6px + var(--safe-bottom-local, 0px)); gap: 6px; }
+  body.touch .composerbar input[type=text] { font-size: 18px; padding: 7px 10px; }
+  body.touch .icon-btn { width: 38px; height: 38px; font-size: 18px; }
+  body.touch .send { font-size: 17px; padding: 7px 13px; }
+  body.touch .attach-chip { font-size: 15px; max-width: 150px; }
+  body.touch .toast { bottom: 232px; font-size: 18px; }
+}
