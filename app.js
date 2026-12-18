@@ -5107,7 +5107,9 @@ function toast(msg) {
   t.textContent = msg;
   t.classList.add('on');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('on'), 3600);
+  // 报错类文案长，给够时间读（也方便截图）
+  const ms = Math.min(12000, Math.max(3600, String(msg).length * 90));
+  toastTimer = setTimeout(() => t.classList.remove('on'), ms);
 }
 
 
