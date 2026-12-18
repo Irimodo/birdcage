@@ -29,7 +29,7 @@ const DEFAULT_CONFIG = {
   server: { host: '127.0.0.1', port: 8737, open_browser: true, lan: true },
   ui: {
     background: 'bg_010', expression: 'normal', dist: 'far', outfit: 'uniform',
-    bgm: 'bgm_01', bgm_volume: 0.6, typing_speed: 30, font_size: 24,
+    bgm: 'auto', bgm_volume: 0.6, typing_speed: 30, font_size: 24,
     multi_send_delay: 8, autoplay: 1, auto_retry: 0,
   },
   timeline: 'A',
@@ -209,6 +209,36 @@ const NARRATION_RULE = `【旁白写法 · 只照原包，不许自己发挥】
 「我一边这么想着，佣人跟我搭话。」
 五、写完逐句自检
 念一遍像不像那种朴素的独白。只要一句里有两个以上形容词、有一个比喻、或者在替这段感情做总结——删掉，改成主语加动作。`;
+/* ---------------- 场景 BGM：照原包每张背景播的那首 ----------------
+   从原包 98 个 .ks 里抠出 254 处 [playbgm]，按背景图统计最多的一首对上（人工校过）。
+   设置里 bgm 选「auto」就跟着背景走；她自己选了具体曲目就固定，不再自动换。 */
+const BGM_BY_BG = {
+  bg_001: 'bgm_20', bg_002: 'bgm_48', bg_003: 'bgm_48', bg_004: 'bgm_39',
+  bg_005: 'bgm_22', bg_006: 'bgm_48', bg_007: 'bgm_48', bg_008: 'bgm_29',
+  bg_009: 'bgm_48', bg_010: 'bgm_23', bg_011: 'bgm_23', bg_012: 'bgm_29',
+  bg_013: 'bgm_31', bg_014: 'bgm_28', bg_015: 'bgm_41', bg_016: 'bgm_51',
+  bg_017: 'bgm_28', bg_018: 'bgm_48', bg_019: 'bgm_48', bg_020: 'bgm_48',
+  bg_021: 'bgm_30', bg_022: 'bgm_29', bg_023: 'bgm_41', bg_024: 'bgm_34',
+  bg_025: 'bgm_16', bg_026: 'bgm_34', bg_027: 'bgm_14', bg_028: 'bgm_31',
+  bg_029: 'bgm_16', bg_030: 'bgm_27', bg_031: 'bgm_27', bg_032: 'bgm_36',
+  bg_033: 'bgm_36', bg_034: 'bgm_30', bg_035: 'bgm_31', bg_036: 'bgm_28',
+  bg_042: 'bgm_36', bg_043: 'bgm_22', bg_046: 'bgm_21', bg_047: 'bgm_34',
+  bg_048: 'bgm_41', bg_049: 'bgm_28', bg_050: 'bgm_48', bg_051: 'bgm_23',
+  bg_052: 'bgm_23', bg_053: 'bgm_23', bg_054: 'bgm_23', bg_055: 'bgm_28',
+  bg_059: 'bgm_41', bg_060: 'bgm_30', bg_061: 'bgm_30', bg_073: 'bgm_43',
+  bg_084: 'bgm_20', bg_085: 'bgm_20', bg_086: 'bgm_20', bg_098: 'bgm_51',
+  bg_099: 'bgm_36', bg_103: 'bgm_36', bg_104: 'bgm_10', bg_105: 'bgm_10',
+  bg_106: 'bgm_41', bg_107: 'bgm_22', bg_108: 'bgm_20', bg_109: 'bgm_48',
+  bg_110: 'bgm_22', bg_111: 'bgm_36', bg_115: 'bgm_43', bg_116: 'bgm_41',
+  bg_117: 'bgm_29', bg_118: 'bgm_41', bg_119: 'bgm_29', bg_120: 'bgm_29',
+  bg_121: 'bgm_48', bg_122: 'bgm_12', bg_123: 'bgm_10', bg_124: 'bgm_41',
+  bg_125: 'bgm_41', bg_130: 'bgm_48', bg_131: 'bgm_41', bg_132: 'bgm_20',
+};
+function bgmForBg(bgId) {
+  if (!bgId) return '';
+  if (BGM_BY_BG[bgId]) return BGM_BY_BG[bgId];
+  return 'bgm_48';
+}
 const SHOP_BG_IDS = ['bg_010', 'bg_011', 'bg_050', 'bg_051', 'bg_052', 'bg_053', 'bg_054', 'bg_055'];
 function isShopScene(bgId, label) {
   return SHOP_BG_IDS.includes(String(bgId || '').trim())

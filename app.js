@@ -290,6 +290,12 @@ function buildSelects() {
 
   const bgmSel = $('#fBgm');
   bgmSel.innerHTML = '';
+  (function () {
+    const o = document.createElement('option');
+    o.value = 'auto';
+    o.textContent = '跟随场景（自动，照原包）';
+    bgmSel.appendChild(o);
+  })();
   (S.manifest.bgm || []).forEach((it) => {
     const o = document.createElement('option');
     o.value = it.id;
@@ -300,7 +306,7 @@ function buildSelects() {
   const ui = S.cfg.ui || {};
   bgSel.value = ui.background || 'bg_010';
   $('#fFace').value = ui.expression || 'normal';
-  bgmSel.value = ui.bgm || 'bgm_01';
+  bgmSel.value = ui.bgm || 'auto';
 }
 
 /* ---------------- 画面状态 ---------------- */
@@ -408,7 +414,13 @@ function setSprite(key, instant) {
   }, 180);
 }
 
+function autoBgm(bg) {
+  if (String((S.cfg.ui || {}).bgm || 'auto') !== 'auto') return;   // 她手动选过就不抢
+  const id = bgmForBg(bg || (S.state && S.state.background));
+  if (id) setBgm(id);
+}
 function setBgm(id) {
+  if (id === 'auto') { autoBgm(); return; }
   const it = bgmItem(id);
   if (!it) return;
   const url = assetUrl(it.file);
@@ -750,7 +762,8 @@ async function applyState(patch, instant) {
   const nextApart = (patch.apart === undefined ? !!(S.state && S.state.apart) : !!patch.apart)
     && !(S.state && S.state.dream);
   if (patch.expression && !(currentPov() === 'user' && nextApart)) setSprite(patch.expression, instant);
-  if (patch.bgm) setBgm(patch.bgm);
+  if (patch.bgm && patch.bgm !== 'auto') setBgm(patch.bgm);
+  else autoBgm(patch.background);
   if (patch.cg !== undefined) showCg(patch.cg);
   if (patch.muted !== undefined && !patch.muted && S.bgmStarted) {
     audio.play().catch(() => {});
@@ -4293,7 +4306,7 @@ function fillPanel() {
   $('#fBg').value = c.ui.background || 'bg_010';
   $('#fFace').value = c.ui.expression || 'normal';
   $('#fDist').value = c.ui.dist === 'near' ? 'near' : 'far';
-  $('#fBgm').value = c.ui.bgm || 'bgm_01';
+  $('#fBgm').value = c.ui.bgm || 'auto';
   const pr = c.prompt || {};
   $('#fHist').value = pr.history_turns ?? 12;
   $('#fSummary').value = pr.summary_every ?? 30;
@@ -4503,7 +4516,7 @@ $('#btnSave').onclick = async () => {
     Object.assign(S.state, bgPatchForCurrent(bg));
     setSprite(face);
     setNear(dist, face);
-    setBgm(bgm);
+    if (bgm === 'auto') autoBgm(); else setBgm(bgm);
     startAudio();
     // 多次改背景时，以这次保存的最后一个值为准；服务端只记最后一次
     await pushState(Object.assign(bgPatchForCurrent(bg), { expression: face, dist, bgm, apart: S.state.apart }));
