@@ -2112,3 +2112,7 @@ body.portrait .guest-sprite.solo {
   body.touch .attach-chip { font-size: 15px; max-width: 150px; }
   body.touch .toast { bottom: 232px; font-size: 18px; }
 }
+
+/* 配角立绘可点：只有在场时才接点击 */
+.guest-sprite.show { pointer-events: auto; cursor: pointer; }
+.guest-sprite.pat { animation: hitShake .4s cubic-bezier(.36,.07,.19,.97) both; }

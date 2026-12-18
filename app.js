@@ -1527,6 +1527,35 @@ async function pat(zone) {
 }
 let patLastAt = 0, patLastZone = '';
 
+/* 配角也能拍：立绘在右边那位（平井／京子／他父母）点一下，记一个“我碰了他”的动作，
+   和拍帳一样只排队不立刻发请求，等她按「回复」再一起给他。 */
+const GUEST_CALL = { kagami: '鏡太郎', kyoko: '京子', father: '暁先生', mother: '香穗留' };
+let patGuestAt = 0, patGuestZone = '';
+function patGuest(zone) {
+  if (S.busy || S.typing || S.waitFn || !zone) return;
+  const g = (S.state && S.state.guest) || '';
+  const name = GUEST_CALL[g];
+  if (!name) return;
+  const now = Date.now();
+  if (now - patGuestAt < 1200 && patGuestZone === zone) return;
+  patGuestAt = now; patGuestZone = zone;
+  const act = '我' + String(TOUCH_ACT[zone] || '').replace('帐', name);
+  const el2 = document.getElementById('sprite2');
+  if (el2) { el2.classList.remove('pat'); void el2.offsetWidth; el2.classList.add('pat'); }
+  setSpeaker('');
+  const el = sayEl();
+  el.className = 'say me';
+  el.textContent = act;
+  el.dataset.mine = '1';
+  delete el.dataset.hi;
+  S.queue.push({ text: act, notes: [], pov: currentPov(), touch: zone });
+  queueLabel();
+}
+(function () {
+  const g2 = document.getElementById('sprite2');
+  if (g2) g2.addEventListener('click', (e) => patGuest(hitZone(e, g2, 'bust')));
+})();
+
 /* 单击就是“拍一拍／摸一下”：只记录动作，不呼叫模型 */
 function tapPat(zone) { if (zone) pat(zone); }
 $('#sprite').addEventListener('click', (e) => tapPat(hitZone(e, $('#sprite'), 'bust')));
