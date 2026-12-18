@@ -3157,5 +3157,5 @@ async function request(url, opt) {
   return { ok: false, error: '纯前端版没有这个接口：' + method + ' ' + path };
 }
 
-window.PureAPI = { request, ensureInit, version: VERSION, title: APP_TITLE };
+window.PureAPI = { request, ensureInit, version: VERSION, title: APP_TITLE, bgmForBg, BGM_BY_BG };
 })();

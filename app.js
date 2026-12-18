@@ -417,8 +417,10 @@ function setSprite(key, instant) {
 let bgmWarmDone = false;
 function autoBgm(bg) {
   if (String((S.cfg.ui || {}).bgm || 'auto') !== 'auto') return;   // 她手动选过就不抢
-  const id = bgmForBg(bg || (S.state && S.state.background));
-  if (id) setBgm(id);
+  // bgmForBg 在 engine.js 的闭包里，必须经 PureAPI 调用；拿不到就安静跳过，绝不能让 BGM 出错连累回复
+  let id = null;
+  try { id = (window.PureAPI && PureAPI.bgmForBg) ? PureAPI.bgmForBg(bg || (S.state && S.state.background)) : null; } catch (e) { id = null; }
+  if (id) { try { setBgm(id); } catch (e) {} }
   // 一次就好：把最常出现的两首（纯喫茶、いつも通り）悄悄缓到本地，换场景不再等下载
   if (!bgmWarmDone && !audio.muted) {
     bgmWarmDone = true;
