@@ -157,7 +157,16 @@ if (window.visualViewport) {
 window.addEventListener('resize', syncKeyboard);
 /* 底部除了输入栏，还可能浮着「已排队 N 条」的提示条；把两者实际占的高度
    一起算成聊天区的下边距，最后一条消息就不会被压在它们下面。 */
+let padLock = false, padAgain = false;
 function syncChatPad() {
+  if (padLock) { padAgain = true; return; }
+  padLock = true;
+  try { syncChatPadNow(); } finally {
+    padLock = false;
+    if (padAgain) { padAgain = false; requestAnimationFrame(syncChatPad); }
+  }
+}
+function syncChatPadNow() {
   const bodyEl = $('#lineBody');
   const comp = document.querySelector('.line-composer');
   if (!bodyEl || !comp) return;
@@ -192,7 +201,7 @@ if (window.MutationObserver) {
   const hintEl = $('#lineHint');
   if (hintEl) new MutationObserver(() => syncChatPad()).observe(hintEl, { attributes: true, attributeFilter: ['class', 'style'] });
 }
-setInterval(syncChatPad, 600);
+setInterval(() => { if (!document.hidden) syncChatPad(); }, 900);
 
 document.addEventListener('focusin', (e) => {
   if (e.target && e.target.id === 'lineInput') setTimeout(syncKeyboard, 60);
@@ -1360,24 +1369,33 @@ function typeText(text, cls) {
     S.skip = false;
     nextDot().classList.remove('on');
     const ms = Math.max(5, Number(S.cfg.ui.typing_speed || 30));
-    let i = 0;
-    const timer = setInterval(() => {
-      if (S.skip) {
-        el.textContent = text;
-        clearInterval(timer);
-        S.typing = false;
-        resolve();
-        return;
+    const chars = Array.from(text);
+    const total = chars.length;
+    let i = 0, acc = 0, last = performance.now(), raf = 0;
+    const finish = () => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      el.textContent = text;
+      S.typing = false;
+      nextDot().classList.add('on');
+      resolve();
+    };
+    // 一帧只写一次 DOM（最多 30 字）；原来是每 5ms 写一次，长句会把主线程排死
+    const step = (now) => {
+      if (S.skip) { finish(); return; }
+      const dt = Math.min(500, Math.max(0, now - last));
+      last = now;
+      acc += dt;
+      const due = Math.floor(acc / ms);
+      if (due > 0) {
+        acc -= due * ms;
+        i = Math.min(total, i + Math.min(due, 30));
+        el.textContent = chars.slice(0, i).join('');
       }
-      i++;
-      el.textContent = text.slice(0, i);
-      if (i >= text.length) {
-        clearInterval(timer);
-        S.typing = false;
-        nextDot().classList.add('on');
-        resolve();
-      }
-    }, ms);
+      if (i >= total) { finish(); return; }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
   });
 }
 
