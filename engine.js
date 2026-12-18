@@ -565,8 +565,21 @@ function clearDiary() {
 }
 
 /* ---------------- 备份 / 迁移 ---------------- */
+/* API 预设存在 app.js 那边（localStorage），导出时按同一个键取出来一起带走 */
+const API_PRESET_KEY = 'tobari_api_presets_v1';
+function readApiPresets() {
+  try {
+    const a = JSON.parse(localStorage.getItem(API_PRESET_KEY) || '[]');
+    return Array.isArray(a) ? a : [];
+  } catch (e) { return []; }
+}
 function exportPayload() {
   const cfg = clone(loadConfig());
+  const api = {
+    base_url: (cfg.api || {}).base_url || '',
+    model: (cfg.api || {}).model || '',
+    key: (cfg.api || {}).key || '',      // 备份里带上 Key：换设备不用重填
+  };
   delete cfg.api.key;
   delete cfg.api.has_key;
   return {
@@ -574,6 +587,8 @@ function exportPayload() {
     version: VERSION,
     exported_at: stamp(true),
     config: cfg,
+    api: api,
+    api_presets: readApiPresets(),
     state: loadState(),
     memory: loadMemory(),
     history: loadHistory(),
@@ -588,9 +603,17 @@ function importPayload(data) {
   const cur = loadConfig();
   if (data.config && typeof data.config === 'object') {
     const cfg = deepMerge(cur, data.config);
-    // 换设备导入时保留本机当前 Key；备份里本来就不放 Key
-    cfg.api.key = (cur.api || {}).key || '';
+    // 备份里带了 Key 就用备份的（换设备直接能跑）；没带才退回本机这把
+    const bkKey = data.api && typeof data.api.key === 'string' ? data.api.key.trim() : '';
+    cfg.api.key = bkKey || (cur.api || {}).key || '';
+    if (data.api && typeof data.api === 'object') {
+      if (data.api.base_url) cfg.api.base_url = data.api.base_url;
+      if (data.api.model) cfg.api.model = data.api.model;
+    }
     writeRaw(CFG_KEY, cfg);
+  }
+  if (Array.isArray(data.api_presets) && data.api_presets.length) {
+    try { localStorage.setItem(API_PRESET_KEY, JSON.stringify(data.api_presets)); } catch (e) {}
   }
   if (data.state && typeof data.state === 'object') writeRaw(STATE_KEY, deepMerge(STATE_DEFAULT, data.state));
   if (Array.isArray(data.memory)) writeRaw(MEM_KEY, data.memory);

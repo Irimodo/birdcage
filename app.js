@@ -4606,7 +4606,7 @@ $('#btnExport').onclick = async () => {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1200);
-  $('#backupOut').textContent = '已导出：' + name + '（不含 API Key）';
+  $('#backupOut').textContent = '已导出：' + name + '（含 API Key 与预设，别外传）';
   toast('已导出数据');
 };
 
@@ -4618,7 +4618,7 @@ $('#importFile').onchange = async (ev) => {
   let data;
   try { data = JSON.parse(await f.text()); }
   catch (e) { toast('这个文件不是有效的 JSON'); return; }
-  if (!confirm('导入会覆盖当前设置、记忆、历史和场景。API Key 保留本机现在这把。继续？')) return;
+  if (!confirm('导入会覆盖当前设置、记忆、历史和场景，并用备份里的 API Key 与预设替换本机这些。继续？')) return;
   const r = await getJSON('/api/import', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
