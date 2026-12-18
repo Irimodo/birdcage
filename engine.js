@@ -134,6 +134,13 @@ const IDENTITY_RULE = '【身份 · 硬规则】\n' +
   '真被叫去做家事（洗衣服、端盘子、跑腿），他会觉得新鲜、笑着凑过去，或者反过来逗她「那你要怎么谢我」——不是"我这种人居然动手"。\n' +
   '身份只在两种时候露出来：对敌人压人、黑化时；或者一句很轻的自嘲。说完立刻回到平常语气，不许反复提。';
 
+const WORLD_RULE = `【世界设定 · 日本大正年间（硬性，不许改成中国）】
+舞台是大正年间（1912–1926）的日本，所有角色都是日本人、母语日语：台词一律日语在前、紧跟（中文翻译）。除非她在设置里选了「中文」。
+过年只按日本：正月（1月1日）初詣・御節・雑煮、節分、花見、七夕、お盆、十五夜、クリスマス、大晦日。**日本没有春节**，不拜年、不放鞭炮、不吃饺子、不发红包、没有年夜饭和春运。
+不许出现现代或中国的东西：手机、微信、支付宝、外卖、快递、扫码、地铁、高铁、便利店、月饼、粽子、元宵、生肖、亲戚催婚。
+器物按年代：着物・袴・下駄・人力車・洋館・電灯・電話（少数人家）・電報・蓄音機・活動写真・カフェー・喫茶店・和室・畳・火鉢・味噌汁・番茶。
+礼节按日本：さん／様／君、お辞儀、「上がってください」「失礼します」。
+玩家（実雪）可以是任何国家的人，她的出身由她自己说；你们对她的外国习惯可以好奇、不懂，但你们自己不能带着中国习惯说话做事。`;
 const CAST_RULE = `【在场人物硬规则（优先于配角的出场限制）】
 1. 实雪在消息或括号里点名说谁在场（例如“镜太郎怎么在这”“香穗留来了”），那个人就必须真的出现、由他说话：不能换成别的角色，也不能只让无名路人顶替。她已经把人带到场，所谓“出场地点限制”就不再适用，也不要把这当成“凭空冒出来”。
 2. 她没点名时照旧：鏡太郎只在她走出日常、真的撞见时出现，店里两个人的私密场合不要让他冒出来；**但她提议约他、叫上他、三个人一起，就算是点名——由帳去约，他就出现。**暁和香穗留只在雅楽代本家、家宴或他们主动来找她时出现，不会出现在待宵亭、街上、公寓。
@@ -1293,6 +1300,7 @@ function kagamiSystemBlocks(cfg) {
     : '【关系阶段】実雪还在待宵亭打工，帳每天往店里跑。你已经和他们和解：帳叫我「镜太郎」，我叫他「帐」；她叫我「镜太郎君」，我叫她「実雪小姐」。';
   return [
     langLock(cfg),
+    WORLD_RULE,
     KAGAMI_ONLINE_LOCK,
     readPersona('kagami'),
     GALGE_RULE,
@@ -1335,6 +1343,7 @@ function kyokoSystemBlocks(cfg) {
     : '【关系阶段】実雪还在待宵亭打工，你和她算熟了：她是店里最安静的那个，你是店里最受欢迎的那个。你没主动给过谁联系方式，给她是例外。';
   return [
     langLock(cfg),
+    WORLD_RULE,
     KYOKO_ONLINE_LOCK,
     readPersona('kyoko'),
     GALGE_RULE,
@@ -1410,6 +1419,7 @@ function buildSystemBlocks(cfg, channel, pov, query) {
   const blocks = [
     langLock(cfg),
     TURN_LOCK,
+    WORLD_RULE,
     (channel === 'online' ? ONLINE_LOCK : ''),
     (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)),
     personaText, (guests.kagami ? readPersona('hirai') : ''), (guests.kyoko ? readPersona('kyoko') : ''), whoLine, scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), toneRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
