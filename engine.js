@@ -1004,7 +1004,8 @@ function presenceRules(st) {
     '只是他走到一边、去厨房倒水、去里屋拿东西、临时接个电话、坐到桌子的另一头——人还在这间屋子里，不算分开，不要写 apart，立绘也不该消失。\n' +
     MENTION_NOT_PRESENT + '\n' +
     '真的分开（而且下一轮仍然是分开）就在回复最后单独一行写 `@@STATE apart=true`；重逢、回到同一地点写 `@@STATE apart=false`。只写状态，不要解释，也不要为了表示「他转身」就写 apart。\n' +
-    '【帳不在场也要写出来】这一轮画面里只有她和别人（比如她和鏡太郎单独在一起、走平井线、她一个人在外面），帳本人没有出现、也没开口：末尾写 `@@STATE self_out=true`，他的立绘会收起来。他重新回到这个场景、或者开口说话，就写 `@@STATE self_out=false`。';
+    '【帳不在场也要写出来】这一轮画面里只有她和别人（比如她和鏡太郎单独在一起、走平井线、她一个人在外面），帳本人没有出现、也没开口：末尾写 `@@STATE self_out=true`，他的立绘会收起来。他重新回到这个场景、或者开口说话，就写 `@@STATE self_out=false`。\n' +
+    '**他走出去也算不在场**：他冲出教室门、先回去了、把她留在原地跟别人说话——这一轮结束时就写 `@@STATE self_out=true`，别让他的人还站在画面上（这种情况不要写 apart，他不是跟她分开两地，只是退出了这一场）。';
 }
 function ambientRules(bgLabel) {
   const publicScene = /(咖啡|喫茶|店|街|车站|公園|公园|市场|餐廳|餐厅|食堂|教会|教室|学园|学園|等待室|大厅)/.test(bgLabel || '');
@@ -2560,6 +2561,26 @@ const DREAM_ENTER_NOTE = `【刚刚 · 她睡过去了】実雪刚睡过去，�
 const DREAM_EXIT_NOTE = `【刚刚 · 她醒了】梦结束了，现在回到现实。她刚睁开眼，现实里的地点、时间、身份都恢复原样，梦里发生的事不作数。帳不知道她梦见了什么（除非她自己说），不要提“刚才在梦里”；按现实接着写，可以用一句“你怎么了／脸色不太好”这类现实反应起头。`;
 
 /* ---------------- 聊天 ---------------- */
+/* 旁白里他走出去了：冲出教室门、先回去了、转身走掉。
+   只看旁白，不看台词；句子里出现别的配角名字（那可能是别人走的）不算；说完之后他还没再开口才算。 */
+const SELF_LEAVE_RE = /(走出|冲出|跑出|离开|出了|溜出|先回去|回去了|转身走|走掉)/;
+const SELF_PLACE_RE = /(教室|房间|屋|店|房门|走廊|大门|门|楼梯|玄关|车站)/;
+function tobariLeftStage(reply) {
+  const lines = String(reply || '').split('\n');
+  const idx = lines.findIndex((ln) => {
+    const t = ln.trim();
+    if (!t || /[「『]/.test(t)) return false;
+    if (/(平井|鏡太郎|镜太郎|京子|香[穗穂]留|暁)/.test(t)) return false;
+    if (/^(我|她|她们|她们俩)/.test(t)) return false;
+    if (!/(他|帳|帐|雅[樂乐楽]代)/.test(t)) return false;
+    if (!SELF_LEAVE_RE.test(t)) return false;
+    return SELF_PLACE_RE.test(t) || /(转身|先走|回去了)/.test(t);
+  });
+  if (idx < 0) return false;
+  /* 走了以后又开口，说明他没走成（或者只是在屋里换了个位置） */
+  const spokeAfter = lines.slice(idx + 1).some((ln) => /^(?:雅[樂乐楽]代\s*)?(?:帳|帐)\s*(?:\[[^\]]*\])?\s*[：:]/.test(ln.trim()));
+  return !spokeAfter;
+}
 async function chat(body) {
   const cfg = loadConfig();
   let text = String(body.text || '').trim();
@@ -2834,7 +2855,12 @@ async function chat(body) {
         || String(reply || '').split('\n').some((ln) => /^「[^」]*」\s*$/.test(ln.trim()));
       const heroNamed = /(帳|帐|雅[樂乐楽]代)/.test(String(text || '')) || /(帳|帐|雅[樂乐楽]代)/.test(stripQuoted(String(reply || '')));
       const guestNow = ('guest' in applied) ? applied.guest : before2.guest;
-      if (guestNow === 'kagami' && !tobariSpoke && !heroNamed && !before2.dream) {
+      const narr2 = stripQuoted(String(reply || ''));
+      if (guestNow === 'kagami' && !before2.dream && tobariLeftStage(narr2)) {
+        // 他这轮走出去了（冲出教室门、先回去），她留在原地跟客人说话：立绘当场收
+        applied.self_out = true;
+        applied.selfSilent = 9;
+      } else if (guestNow === 'kagami' && !tobariSpoke && !heroNamed && !before2.dream) {
         const n = (Number(before2.selfSilent) || 0) + 1;
         applied.self_out = n >= 2 ? true : !!before2.self_out;
         applied.selfSilent = n;
