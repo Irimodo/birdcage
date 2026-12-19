@@ -1005,6 +1005,7 @@ function presenceRules(st) {
     MENTION_NOT_PRESENT + '\n' +
     '真的分开（而且下一轮仍然是分开）就在回复最后单独一行写 `@@STATE apart=true`；重逢、回到同一地点写 `@@STATE apart=false`。只写状态，不要解释，也不要为了表示「他转身」就写 apart。\n' +
     '【帳不在场也要写出来】这一轮画面里只有她和别人（比如她和鏡太郎单独在一起、走平井线、她一个人在外面），帳本人没有出现、也没开口：末尾写 `@@STATE self_out=true`，他的立绘会收起来。他重新回到这个场景、或者开口说话，就写 `@@STATE self_out=false`。\n' +
+    '**只有动作、没有说话，也仍然在场**：他在旁边笑、拍了拍谁的肩膀、抬手压帽檐——这种时候绝对不要写 `self_out=true`，立绘要一直在。\n' +
     '**他走出去也算不在场**：他冲出教室门、先回去了、把她留在原地跟别人说话——这一轮结束时就写 `@@STATE self_out=true`，别让他的人还站在画面上（这种情况不要写 apart，他不是跟她分开两地，只是退出了这一场）。';
 }
 function ambientRules(bgLabel) {
@@ -2860,9 +2861,12 @@ async function chat(body) {
         // 他这轮走出去了（冲出教室门、先回去），她留在原地跟客人说话：立绘当场收
         applied.self_out = true;
         applied.selfSilent = 9;
-      } else if (guestNow === 'kagami' && !tobariSpoke && !heroNamed && !before2.dream) {
+      } else if (guestNow === 'kagami' && !tobariSpoke && !heroNamed && !before2.dream
+                 && /(平井|鏡太郎|镜太郎)/.test(narr2)) {
+        /* 只有「这一场确实在写平井、而他连着三轮都没露面」才算他不在。
+           他只有动作没有说话、旁白用「他」代指，都不算缺席——立绘留在画面上。 */
         const n = (Number(before2.selfSilent) || 0) + 1;
-        applied.self_out = n >= 2 ? true : !!before2.self_out;
+        applied.self_out = n >= 3 ? true : !!before2.self_out;
         applied.selfSilent = n;
       } else {
         applied.self_out = false;
