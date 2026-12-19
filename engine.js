@@ -2169,7 +2169,11 @@ function dropTobariLines(text) {
     kept.push(ln);
   });
   if (!cut) return null;
-  return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim() || '我看着他，没有马上接话。';
+  /* 台词删了，句子里「被他这么一问」「他没接他的话」这种回指就成了悬空句：
+     读的人会去对话框里找一个根本不存在的问题。这里把这些句子一并收掉。 */
+  const orphan = /(被|让|叫)(他|帳|帐)[^。！？\n]{0,8}(一问|一说|这么|一逗|一戳|看得|盯得|揽|抱|推)/;
+  const cleaned = kept.filter((ln) => !orphan.test(String(ln)));
+  return cleaned.join('\n').replace(/\n{3,}/g, '\n\n').trim() || '我看着他，没有马上接话。';
 }
 
 /* 她刚说的话、刚做的动作，被模型原样搬回回复里（有时还塞进帳的嘴里）——
@@ -2564,6 +2568,8 @@ const DREAM_ENTER_NOTE = `【刚刚 · 她睡过去了】実雪刚睡过去，�
 const DREAM_EXIT_NOTE = `【刚刚 · 她醒了】梦结束了，现在回到现实。她刚睁开眼，现实里的地点、时间、身份都恢复原样，梦里发生的事不作数。帳不知道她梦见了什么（除非她自己说），不要提“刚才在梦里”；按现实接着写，可以用一句“你怎么了／脸色不太好”这类现实反应起头。`;
 
 /* ---------------- 聊天 ---------------- */
+/* 正文里他自己在动：名字后面跟着动作，说明人就在这间屋子里。 */
+const TOBARI_ACTING_RE = /(?:帳|帐|雅[樂乐楽]代)[^。！？\n]{0,18}(?:笑|说|问|答|拿|放|推|挪|坐|站|递|点|抬|拍|走|抱|握|看|叹|喝|吃|把|靠|伸)/;
 /* 旁白里他走出去了：冲出教室门、先回去了、转身走掉。
    只看旁白，不看台词；句子里出现别的配角名字（那可能是别人走的）不算；说完之后他还没再开口才算。 */
 const SELF_LEAVE_RE = /(走出|冲出|跑出|离开|出了|溜出|先回去|回去了|转身走|走掉)/;
@@ -2947,7 +2953,17 @@ async function chat(body) {
     const trio = /(三个人|三人|我们三|叫他一起|叫上他|他也来|他也去|一起去找他|你们俩|你们两|你们两个|你俩|两个男人|两个人一起|你们一起)/.test(her);
     /* 他本来就在这间屋子里（没分开、也没被收起立绘）时，她跟平井说话他也可以有一两句——
        只有“他根本不在场，模型却硬把他塞进来”才删。 */
-    const tobariWasAway = !!(loadState().apart || loadState().self_out);
+    /* 这一轮正文里他自己在做动作（「帳忍不住大笑起来，手里还拿着半片薯片」）——
+       人就在眼前，别再拿旧状态当“他不在”。旧状态经常慢一拍，会把他刚说出口的话删掉，
+       只留下一句「被他这么一问」，对话框里找不到谁问的。 */
+    const narrNow = stripQuoted(String(reply || ''));
+    const tobariActing = TOBARI_ACTING_RE.test(narrNow);
+    const tobariWasAway = !!(loadState().apart || loadState().self_out) && !tobariActing;
+    if (tobariActing) {
+      if (applied.apart !== false) applied.apart = false;
+      applied.self_out = false;
+      applied.selfSilent = 0;
+    }
     if (stNow.guest && !stNow.apart && tobariWasAway && !herCallsTobari(her) && !trio) {
       const cut = dropTobariLines(reply);
       if (cut) {
