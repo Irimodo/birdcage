@@ -2130,3 +2130,11 @@ body.portrait .guest-sprite.solo {
 }
 .group.closed .acc-h::after { transform: rotate(-45deg); margin-top: 0; }
 .group.closed .acc-body { display: none; }
+
+
+/* ── API 组里的小标题：预设 / 接口（build 250） ─────────── */
+.group .sub-h {
+  margin: 14px 0 6px; font-size: 12px; letter-spacing: .12em;
+  opacity: .55; text-transform: uppercase;
+}
+.group .sub-h:first-of-type { margin-top: 4px; }
