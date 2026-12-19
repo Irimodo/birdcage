@@ -284,16 +284,32 @@ async function boot() {
 document.addEventListener('DOMContentLoaded', boot);
 
 /* ---------------- 素材下拉 ---------------- */
+/* 背景按类别分组（build 258）：雅乐代邸 / 公寓 / 街道 / 学校 / 咖啡馆 / 百货店 / 交通 / 天空 / 其他。
+   分组名来自 manifest 里每张图的 group 字段，顺序固定，别让“其他”跑在最前面。 */
+const BG_GROUPS = ['雅乐代邸', '九重的公寓', '街道·巷', '学校', '咖啡馆·餐厅', '百货店·娱乐', '交通·近郊', '天空·海', '其他地点'];
 function buildSelects() {
   const bgSel = $('#fBg');
-  const curated = (S.manifest.bg || []).filter((x) => x.curated);
-  const rest = (S.manifest.bg || []).filter((x) => !x.curated);
   bgSel.innerHTML = '';
-  [...curated, ...rest].forEach((it) => {
-    const o = document.createElement('option');
-    o.value = it.id;
-    o.textContent = it.label;
-    bgSel.appendChild(o);
+  const groups = new Map();
+  (S.manifest.bg || []).forEach((it) => {
+    const g = BG_GROUPS.indexOf(it.group) >= 0 ? it.group : '其他地点';
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(it);
+  });
+  const ordered = [...groups.keys()].sort((a, b) => {
+    const ia = BG_GROUPS.indexOf(a), ib = BG_GROUPS.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
+  ordered.forEach((g) => {
+    const og = document.createElement('optgroup');
+    og.label = g;
+    groups.get(g).forEach((it) => {
+      const o = document.createElement('option');
+      o.value = it.id;
+      o.textContent = it.label;
+      og.appendChild(o);
+    });
+    bgSel.appendChild(og);
   });
 
   fillFaceSelect((S.state && S.state.expression) || 'normal');

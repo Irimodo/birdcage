@@ -537,72 +537,6 @@
   },
   "bg": [
     {
-      "id": "bg_001",
-      "file": "bg/帳の部屋.jpg.webp",
-      "label": "帐的房间",
-      "source": "帳の部屋.jpg",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_002",
-      "file": "bg/雅楽代邸リビング夜.png.webp",
-      "label": "雅乐代邸·起居室（夜）",
-      "source": "雅楽代邸リビング夜.png",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_003",
-      "file": "bg/雅楽代邸リビング昼.png.webp",
-      "label": "雅乐代邸·起居室（昼）",
-      "source": "雅楽代邸リビング昼.png",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_004",
-      "file": "bg/雅樂代邸庭.png.webp",
-      "label": "雅乐代邸·庭院",
-      "source": "雅樂代邸庭.png",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_005",
-      "file": "bg/雅樂代邸中庭.png.webp",
-      "label": "雅乐代邸·中庭",
-      "source": "雅樂代邸中庭.png",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_006",
-      "file": "bg/雅楽代家玄関.jpg.webp",
-      "label": "雅乐代家·玄关",
-      "source": "雅楽代家玄関.jpg",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
       "id": "bg_007",
       "file": "bg/雅樂代邸外観.png.webp",
       "label": "雅乐代邸·外观",
@@ -611,777 +545,8 @@
       "size": [
         816,
         624
-      ]
-    },
-    {
-      "id": "bg_008",
-      "file": "bg/衣装部屋.png.webp",
-      "label": "衣装间",
-      "source": "衣装部屋.png",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_009",
-      "file": "bg/純喫茶.jpg.webp",
-      "label": "纯喫茶店",
-      "source": "純喫茶.jpg",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_010",
-      "file": "bg/カフェー.png.webp",
-      "label": "咖啡厅",
-      "source": "カフェー.png",
-      "curated": true,
-      "size": [
-        838,
-        629
-      ]
-    },
-    {
-      "id": "bg_011",
-      "file": "bg/カフェー窓際.jpg.webp",
-      "label": "咖啡厅·窗边",
-      "source": "カフェー窓際.jpg",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_012",
-      "file": "bg/街_夜.jpg.webp",
-      "label": "街道·夜",
-      "source": "街_夜.jpg",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_013",
-      "file": "bg/街_夕焼け.jpg.webp",
-      "label": "街道·黄昏",
-      "source": "街_夕焼け.jpg",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_014",
-      "file": "bg/街_雨.jpg.webp",
-      "label": "街道·雨",
-      "source": "街_雨.jpg",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_015",
-      "file": "bg/街_昼.jpg.webp",
-      "label": "街道·昼",
-      "source": "街_昼.jpg",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_016",
-      "file": "bg/路地.jpg.webp",
-      "label": "小巷",
-      "source": "路地.jpg",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_017",
-      "file": "bg/電話.png.webp",
-      "label": "电话（夜）",
-      "source": "電話.png",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_018",
-      "file": "bg/百貨店店内.png.webp",
-      "label": "百货店·店内",
-      "source": "百貨店店内.png",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_019",
-      "file": "bg/百貨店廊下.png.webp",
-      "label": "百货店·走廊",
-      "source": "百貨店廊下.png",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_020",
-      "file": "bg/レストラン.png.webp",
-      "label": "西餐厅",
-      "source": "レストラン.png",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_021",
-      "file": "bg/バー.jpg.webp",
-      "label": "酒吧",
-      "source": "バー.jpg",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_022",
-      "file": "bg/映画館.png.webp",
-      "label": "电影院",
-      "source": "映画館.png",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_023",
-      "file": "bg/東京駅.png.webp",
-      "label": "东京站",
-      "source": "東京駅.png",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_024",
-      "file": "bg/夜空.png.webp",
-      "label": "夜空",
-      "source": "夜空.png",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_025",
-      "file": "bg/星空.jpg.webp",
-      "label": "星空",
-      "source": "星空.jpg",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_026",
-      "file": "bg/花火.png.webp",
-      "label": "烟火",
-      "source": "花火.png",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_027",
-      "file": "bg/朝焼け.png.webp",
-      "label": "朝霞",
-      "source": "朝焼け.png",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_028",
-      "file": "bg/夕日.png.webp",
-      "label": "夕阳",
-      "source": "夕日.png",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_029",
-      "file": "bg/海.png.webp",
-      "label": "海",
-      "source": "海.png",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_030",
-      "file": "bg/とりかご.png.webp",
-      "label": "鸟笼",
-      "source": "とりかご.png",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_031",
-      "file": "bg/椿のイメージ.png.webp",
-      "label": "椿（意象）",
-      "source": "椿のイメージ.png",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_032",
-      "file": "bg/手紙.png.webp",
-      "label": "信",
-      "source": "手紙.png",
-      "curated": true,
-      "size": [
-        1024,
-        783
-      ]
-    },
-    {
-      "id": "bg_033",
-      "file": "bg/プレゼント.jpg.webp",
-      "label": "礼物",
-      "source": "プレゼント.jpg",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_034",
-      "file": "bg/ワイン.jpg.webp",
-      "label": "葡萄酒",
-      "source": "ワイン.jpg",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_035",
-      "file": "bg/主人公部屋.jpg.webp",
-      "label": "九重的房间（公寓）",
-      "source": "主人公部屋.jpg",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_036",
-      "file": "bg/アパート夜.png.webp",
-      "label": "公寓外观（夜）",
-      "source": "アパート夜.png",
-      "curated": true,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_042",
-      "file": "bg/kagi.jpg.webp",
-      "label": "钥匙",
-      "source": "kagi.jpg",
-      "curated": false,
-      "size": [
-        640,
-        480
-      ]
-    },
-    {
-      "id": "bg_043",
-      "file": "bg/rouka.jpg.webp",
-      "label": "走廊",
-      "source": "rouka.jpg",
-      "curated": false,
-      "size": [
-        1280,
-        800
-      ]
-    },
-    {
-      "id": "bg_046",
-      "file": "bg/お風呂.jpg.webp",
-      "label": "浴室",
-      "source": "お風呂.jpg",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_047",
-      "file": "bg/どこかの窓辺.png.webp",
-      "label": "某处的窗边",
-      "source": "どこかの窓辺.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_048",
-      "file": "bg/アパート昼.png.webp",
-      "label": "公寓外观（昼）",
-      "source": "アパート昼.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_049",
-      "file": "bg/アパート近く_夜.jpg.webp",
-      "label": "公寓附近（夜）",
-      "source": "アパート近く_夜.jpg",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_050",
-      "file": "bg/カフェテラス.jpg.webp",
-      "label": "咖啡厅露台",
-      "source": "カフェテラス.jpg",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_051",
-      "file": "bg/カフェー2.png.webp",
-      "label": "咖啡厅2",
-      "source": "カフェー2.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_052",
-      "file": "bg/カフェー2夜.png.webp",
-      "label": "咖啡厅2·夜",
-      "source": "カフェー2夜.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_053",
-      "file": "bg/カフェー玄関.png.webp",
-      "label": "咖啡厅·门口",
-      "source": "カフェー玄関.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_054",
-      "file": "bg/カフェー玄関夜.png.webp",
-      "label": "咖啡厅·门口（夜）",
-      "source": "カフェー玄関夜.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_055",
-      "file": "bg/カフェー裏.png.webp",
-      "label": "咖啡厅·后巷",
-      "source": "カフェー裏.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_059",
-      "file": "bg/タクシー.png.webp",
-      "label": "タクシー",
-      "source": "タクシー.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_060",
-      "file": "bg/バーぼかし.png.webp",
-      "label": "酒吧（虚化）",
-      "source": "バーぼかし.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_061",
-      "file": "bg/ワイン注ぐ.jpg.webp",
-      "label": "斟酒",
-      "source": "ワイン注ぐ.jpg",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_073",
-      "file": "bg/事務所.png.webp",
-      "label": "事务所",
-      "source": "事務所.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_084",
-      "file": "bg/学校.png.webp",
-      "label": "学校",
-      "source": "学校.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_085",
-      "file": "bg/学校廊下.png.webp",
-      "label": "学校走廊",
-      "source": "学校廊下.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_086",
-      "file": "bg/小学校教室.png.webp",
-      "label": "小学教室",
-      "source": "小学校教室.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_098",
-      "file": "bg/平井家.png.webp",
-      "label": "平井家",
-      "source": "平井家.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_099",
-      "file": "bg/引き出し.JPG.webp",
-      "label": "抽屉",
-      "source": "引き出し.JPG",
-      "curated": false,
-      "size": [
-        640,
-        480
-      ]
-    },
-    {
-      "id": "bg_103",
-      "file": "bg/本.jpg.webp",
-      "label": "书",
-      "source": "本.jpg",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_104",
-      "file": "bg/注射のイメージ.png.webp",
-      "label": "注射（意象）",
-      "source": "注射のイメージ.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_105",
-      "file": "bg/注射のイメージ2.png.webp",
-      "label": "注射（意象2）",
-      "source": "注射のイメージ2.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_106",
-      "file": "bg/田舎.png.webp",
-      "label": "乡间",
-      "source": "田舎.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_107",
-      "file": "bg/白.png.webp",
-      "label": "纯白",
-      "source": "白.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_108",
-      "file": "bg/百貨店.png.webp",
-      "label": "百货店",
-      "source": "百貨店.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_109",
-      "file": "bg/百貨店ショーウィンドウ.png.webp",
-      "label": "百货店·橱窗",
-      "source": "百貨店ショーウィンドウ.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_110",
-      "file": "bg/百貨店本屋.png.webp",
-      "label": "百货店·书店",
-      "source": "百貨店本屋.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_111",
-      "file": "bg/真っ暗.png.webp",
-      "label": "漆黑",
-      "source": "真っ暗.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_115",
-      "file": "bg/蔵の中.png.webp",
-      "label": "仓库内",
-      "source": "蔵の中.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_116",
-      "file": "bg/街2.png.webp",
-      "label": "街2",
-      "source": "街2.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_117",
-      "file": "bg/街2夜.png.webp",
-      "label": "街2·夜",
-      "source": "街2夜.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_118",
-      "file": "bg/街3.png.webp",
-      "label": "街3",
-      "source": "街3.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_119",
-      "file": "bg/街3夜.png.webp",
-      "label": "街3·夜",
-      "source": "街3夜.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_120",
-      "file": "bg/衣装部屋ぼかし.png.webp",
-      "label": "衣装间（虚化）",
-      "source": "衣装部屋ぼかし.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_121",
-      "file": "bg/袋小路.jpg.webp",
-      "label": "死巷",
-      "source": "袋小路.jpg",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_122",
-      "file": "bg/路地裏新.png.webp",
-      "label": "后巷",
-      "source": "路地裏新.png",
-      "curated": false,
-      "size": [
-        1920,
-        1285
-      ]
-    },
-    {
-      "id": "bg_123",
-      "file": "bg/路地裏新ぼかし.png.webp",
-      "label": "后巷（虚化）",
-      "source": "路地裏新ぼかし.png",
-      "curated": false,
-      "size": [
-        1920,
-        1285
-      ]
-    },
-    {
-      "id": "bg_124",
-      "file": "bg/車輪.PNG.webp",
-      "label": "车轮",
-      "source": "車輪.PNG",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
-    },
-    {
-      "id": "bg_125",
-      "file": "bg/酒屋.png.webp",
-      "label": "酒屋",
-      "source": "酒屋.png",
-      "curated": false,
-      "size": [
-        816,
-        624
-      ]
+      ],
+      "group": "雅乐代邸"
     },
     {
       "id": "bg_130",
@@ -1392,18 +557,356 @@
       "size": [
         816,
         624
-      ]
+      ],
+      "group": "雅乐代邸"
     },
     {
-      "id": "bg_131",
-      "file": "bg/青空.png.webp",
-      "label": "晴空",
-      "source": "青空.png",
+      "id": "bg_006",
+      "file": "bg/雅楽代家玄関.jpg.webp",
+      "label": "雅乐代家·玄关",
+      "source": "雅楽代家玄関.jpg",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "雅乐代邸"
+    },
+    {
+      "id": "bg_001",
+      "file": "bg/帳の部屋.jpg.webp",
+      "label": "帐的房间",
+      "source": "帳の部屋.jpg",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "雅乐代邸"
+    },
+    {
+      "id": "bg_003",
+      "file": "bg/雅楽代邸リビング昼.png.webp",
+      "label": "雅乐代邸·起居室（昼）",
+      "source": "雅楽代邸リビング昼.png",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "雅乐代邸"
+    },
+    {
+      "id": "bg_002",
+      "file": "bg/雅楽代邸リビング夜.png.webp",
+      "label": "雅乐代邸·起居室（夜）",
+      "source": "雅楽代邸リビング夜.png",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "雅乐代邸"
+    },
+    {
+      "id": "bg_004",
+      "file": "bg/雅樂代邸庭.png.webp",
+      "label": "雅乐代邸·庭院",
+      "source": "雅樂代邸庭.png",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "雅乐代邸"
+    },
+    {
+      "id": "bg_005",
+      "file": "bg/雅樂代邸中庭.png.webp",
+      "label": "雅乐代邸·中庭",
+      "source": "雅樂代邸中庭.png",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "雅乐代邸"
+    },
+    {
+      "id": "bg_008",
+      "file": "bg/衣装部屋.png.webp",
+      "label": "衣装间",
+      "source": "衣装部屋.png",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "雅乐代邸"
+    },
+    {
+      "id": "bg_120",
+      "file": "bg/衣装部屋ぼかし.png.webp",
+      "label": "衣装间（虚化）",
+      "source": "衣装部屋ぼかし.png",
       "curated": false,
       "size": [
         816,
         624
-      ]
+      ],
+      "group": "雅乐代邸"
+    },
+    {
+      "id": "bg_048",
+      "file": "bg/アパート昼.png.webp",
+      "label": "公寓外观（昼）",
+      "source": "アパート昼.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "九重的公寓"
+    },
+    {
+      "id": "bg_036",
+      "file": "bg/アパート夜.png.webp",
+      "label": "公寓外观（夜）",
+      "source": "アパート夜.png",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "九重的公寓"
+    },
+    {
+      "id": "bg_035",
+      "file": "bg/主人公部屋.jpg.webp",
+      "label": "九重的房间（公寓）",
+      "source": "主人公部屋.jpg",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "九重的公寓"
+    },
+    {
+      "id": "bg_043",
+      "file": "bg/rouka.jpg.webp",
+      "label": "走廊",
+      "source": "rouka.jpg",
+      "curated": false,
+      "size": [
+        1280,
+        800
+      ],
+      "group": "九重的公寓"
+    },
+    {
+      "id": "bg_046",
+      "file": "bg/お風呂.jpg.webp",
+      "label": "浴室",
+      "source": "お風呂.jpg",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "九重的公寓"
+    },
+    {
+      "id": "bg_047",
+      "file": "bg/どこかの窓辺.png.webp",
+      "label": "某处的窗边",
+      "source": "どこかの窓辺.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "九重的公寓"
+    },
+    {
+      "id": "bg_049",
+      "file": "bg/アパート近く_夜.jpg.webp",
+      "label": "公寓附近（夜）",
+      "source": "アパート近く_夜.jpg",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "九重的公寓"
+    },
+    {
+      "id": "bg_015",
+      "file": "bg/街_昼.jpg.webp",
+      "label": "街道·昼",
+      "source": "街_昼.jpg",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "街道·巷"
+    },
+    {
+      "id": "bg_013",
+      "file": "bg/街_夕焼け.jpg.webp",
+      "label": "街道·黄昏",
+      "source": "街_夕焼け.jpg",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "街道·巷"
+    },
+    {
+      "id": "bg_012",
+      "file": "bg/街_夜.jpg.webp",
+      "label": "街道·夜",
+      "source": "街_夜.jpg",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "街道·巷"
+    },
+    {
+      "id": "bg_014",
+      "file": "bg/街_雨.jpg.webp",
+      "label": "街道·雨",
+      "source": "街_雨.jpg",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "街道·巷"
+    },
+    {
+      "id": "bg_016",
+      "file": "bg/路地.jpg.webp",
+      "label": "小巷",
+      "source": "路地.jpg",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "街道·巷"
+    },
+    {
+      "id": "bg_116",
+      "file": "bg/街2.png.webp",
+      "label": "街2",
+      "source": "街2.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "街道·巷"
+    },
+    {
+      "id": "bg_117",
+      "file": "bg/街2夜.png.webp",
+      "label": "街2·夜",
+      "source": "街2夜.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "街道·巷"
+    },
+    {
+      "id": "bg_118",
+      "file": "bg/街3.png.webp",
+      "label": "街3",
+      "source": "街3.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "街道·巷"
+    },
+    {
+      "id": "bg_119",
+      "file": "bg/街3夜.png.webp",
+      "label": "街3·夜",
+      "source": "街3夜.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "街道·巷"
+    },
+    {
+      "id": "bg_122",
+      "file": "bg/路地裏新.png.webp",
+      "label": "后巷",
+      "source": "路地裏新.png",
+      "curated": false,
+      "size": [
+        1920,
+        1285
+      ],
+      "group": "街道·巷"
+    },
+    {
+      "id": "bg_123",
+      "file": "bg/路地裏新ぼかし.png.webp",
+      "label": "后巷（虚化）",
+      "source": "路地裏新ぼかし.png",
+      "curated": false,
+      "size": [
+        1920,
+        1285
+      ],
+      "group": "街道·巷"
+    },
+    {
+      "id": "bg_121",
+      "file": "bg/袋小路.jpg.webp",
+      "label": "死巷",
+      "source": "袋小路.jpg",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "街道·巷"
+    },
+    {
+      "id": "bg_084",
+      "file": "bg/学校.png.webp",
+      "label": "学校",
+      "source": "学校.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "学校"
+    },
+    {
+      "id": "bg_085",
+      "file": "bg/学校廊下.png.webp",
+      "label": "学校走廊",
+      "source": "学校廊下.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "学校"
     },
     {
       "id": "bg_132",
@@ -1414,7 +917,416 @@
       "size": [
         816,
         624
-      ]
+      ],
+      "group": "学校"
+    },
+    {
+      "id": "bg_086",
+      "file": "bg/小学校教室.png.webp",
+      "label": "小学教室",
+      "source": "小学校教室.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "学校"
+    },
+    {
+      "id": "bg_009",
+      "file": "bg/純喫茶.jpg.webp",
+      "label": "纯喫茶店",
+      "source": "純喫茶.jpg",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "咖啡馆·餐厅"
+    },
+    {
+      "id": "bg_010",
+      "file": "bg/カフェー.png.webp",
+      "label": "咖啡厅",
+      "source": "カフェー.png",
+      "curated": true,
+      "size": [
+        838,
+        629
+      ],
+      "group": "咖啡馆·餐厅"
+    },
+    {
+      "id": "bg_011",
+      "file": "bg/カフェー窓際.jpg.webp",
+      "label": "咖啡厅·窗边",
+      "source": "カフェー窓際.jpg",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "咖啡馆·餐厅"
+    },
+    {
+      "id": "bg_050",
+      "file": "bg/カフェテラス.jpg.webp",
+      "label": "咖啡厅露台",
+      "source": "カフェテラス.jpg",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "咖啡馆·餐厅"
+    },
+    {
+      "id": "bg_051",
+      "file": "bg/カフェー2.png.webp",
+      "label": "咖啡厅2",
+      "source": "カフェー2.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "咖啡馆·餐厅"
+    },
+    {
+      "id": "bg_052",
+      "file": "bg/カフェー2夜.png.webp",
+      "label": "咖啡厅2·夜",
+      "source": "カフェー2夜.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "咖啡馆·餐厅"
+    },
+    {
+      "id": "bg_053",
+      "file": "bg/カフェー玄関.png.webp",
+      "label": "咖啡厅·门口",
+      "source": "カフェー玄関.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "咖啡馆·餐厅"
+    },
+    {
+      "id": "bg_054",
+      "file": "bg/カフェー玄関夜.png.webp",
+      "label": "咖啡厅·门口（夜）",
+      "source": "カフェー玄関夜.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "咖啡馆·餐厅"
+    },
+    {
+      "id": "bg_055",
+      "file": "bg/カフェー裏.png.webp",
+      "label": "咖啡厅·后巷",
+      "source": "カフェー裏.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "咖啡馆·餐厅"
+    },
+    {
+      "id": "bg_020",
+      "file": "bg/レストラン.png.webp",
+      "label": "西餐厅",
+      "source": "レストラン.png",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "咖啡馆·餐厅"
+    },
+    {
+      "id": "bg_021",
+      "file": "bg/バー.jpg.webp",
+      "label": "酒吧",
+      "source": "バー.jpg",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "咖啡馆·餐厅"
+    },
+    {
+      "id": "bg_060",
+      "file": "bg/バーぼかし.png.webp",
+      "label": "酒吧（虚化）",
+      "source": "バーぼかし.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "咖啡馆·餐厅"
+    },
+    {
+      "id": "bg_125",
+      "file": "bg/酒屋.png.webp",
+      "label": "酒屋",
+      "source": "酒屋.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "咖啡馆·餐厅"
+    },
+    {
+      "id": "bg_017",
+      "file": "bg/電話.png.webp",
+      "label": "电话（夜）",
+      "source": "電話.png",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "百货店·娱乐"
+    },
+    {
+      "id": "bg_018",
+      "file": "bg/百貨店店内.png.webp",
+      "label": "百货店·店内",
+      "source": "百貨店店内.png",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "百货店·娱乐"
+    },
+    {
+      "id": "bg_108",
+      "file": "bg/百貨店.png.webp",
+      "label": "百货店",
+      "source": "百貨店.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "百货店·娱乐"
+    },
+    {
+      "id": "bg_109",
+      "file": "bg/百貨店ショーウィンドウ.png.webp",
+      "label": "百货店·橱窗",
+      "source": "百貨店ショーウィンドウ.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "百货店·娱乐"
+    },
+    {
+      "id": "bg_110",
+      "file": "bg/百貨店本屋.png.webp",
+      "label": "百货店·书店",
+      "source": "百貨店本屋.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "百货店·娱乐"
+    },
+    {
+      "id": "bg_022",
+      "file": "bg/映画館.png.webp",
+      "label": "电影院",
+      "source": "映画館.png",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "百货店·娱乐"
+    },
+    {
+      "id": "bg_023",
+      "file": "bg/東京駅.png.webp",
+      "label": "东京站",
+      "source": "東京駅.png",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "交通·近郊"
+    },
+    {
+      "id": "bg_059",
+      "file": "bg/タクシー.png.webp",
+      "label": "タクシー",
+      "source": "タクシー.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "交通·近郊"
+    },
+    {
+      "id": "bg_106",
+      "file": "bg/田舎.png.webp",
+      "label": "乡间",
+      "source": "田舎.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "交通·近郊"
+    },
+    {
+      "id": "bg_024",
+      "file": "bg/夜空.png.webp",
+      "label": "夜空",
+      "source": "夜空.png",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "天空·海"
+    },
+    {
+      "id": "bg_025",
+      "file": "bg/星空.jpg.webp",
+      "label": "星空",
+      "source": "星空.jpg",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "天空·海"
+    },
+    {
+      "id": "bg_026",
+      "file": "bg/花火.png.webp",
+      "label": "烟火",
+      "source": "花火.png",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "天空·海"
+    },
+    {
+      "id": "bg_027",
+      "file": "bg/朝焼け.png.webp",
+      "label": "朝霞",
+      "source": "朝焼け.png",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "天空·海"
+    },
+    {
+      "id": "bg_028",
+      "file": "bg/夕日.png.webp",
+      "label": "夕阳",
+      "source": "夕日.png",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "天空·海"
+    },
+    {
+      "id": "bg_131",
+      "file": "bg/青空.png.webp",
+      "label": "晴空",
+      "source": "青空.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "天空·海"
+    },
+    {
+      "id": "bg_029",
+      "file": "bg/海.png.webp",
+      "label": "海",
+      "source": "海.png",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "天空·海"
+    },
+    {
+      "id": "bg_073",
+      "file": "bg/事務所.png.webp",
+      "label": "事务所",
+      "source": "事務所.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "其他地点"
+    },
+    {
+      "id": "bg_115",
+      "file": "bg/蔵の中.png.webp",
+      "label": "仓库内",
+      "source": "蔵の中.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "其他地点"
+    },
+    {
+      "id": "bg_098",
+      "file": "bg/平井家.png.webp",
+      "label": "平井家",
+      "source": "平井家.png",
+      "curated": false,
+      "size": [
+        816,
+        624
+      ],
+      "group": "其他地点"
+    },
+    {
+      "id": "bg_019",
+      "file": "bg/百貨店廊下.png.webp",
+      "label": "百货店·走廊",
+      "source": "百貨店廊下.png",
+      "curated": true,
+      "size": [
+        816,
+        624
+      ],
+      "group": "其他地点"
     }
   ],
   "cg": [
