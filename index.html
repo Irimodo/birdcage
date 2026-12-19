@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="255">
+<html lang="zh-CN" data-build="256">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
 <link rel="icon" href="icon-192.png?v=22">
-<link rel="stylesheet" href="style.css?v=109">
+<link rel="stylesheet" href="style.css?v=110">
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
@@ -92,6 +92,11 @@
     <h3><span>记 忆</span><span class="mini" id="memCount"></span>
       <button class="drawer-x" id="memClose">关闭</button></h3>
     <div class="log memlog" id="memLog"></div>
+    <div class="hs-bar" id="memBar">
+      <span class="hs-count" id="msCount">选几条要删的</span>
+      <button type="button" class="hs-del" id="msDel" disabled>删除</button>
+      <button type="button" class="hs-cancel" id="msCancel">取消</button>
+    </div>
     <div class="memfoot">
       <button class="btn" id="btnSumNow">整理最近对话</button>
       <div id="sumOut" class="hint"></div>
@@ -621,8 +626,8 @@
 </div>
 <script src="pure-data.js?v=77"></script>
 <script src="stickers.js?v=1"></script>
-<script src="engine.js?v=159"></script>
-<script src="app.js?v=162"></script>
+<script src="engine.js?v=160"></script>
+<script src="app.js?v=163"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>

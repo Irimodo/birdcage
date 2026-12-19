@@ -28,6 +28,7 @@ const S = {
   chatView: 'list',     // 线上先出「消息」列表，点进某个人才是聊天页
   clTab: 'in',          // 消息列表：收件箱 / 陌生消息
   histView: 'offline',
+  memSel: null,         // 记忆抽屉：多选删除时选中的条目 id 集合
   hsSel: null,          // 历史抽屉：多选删除时选中的句子集合（key = "记录索引:句索引"）
   memory: [],
   queue: [],
@@ -3948,6 +3949,7 @@ bindHistLongPress();
 /* ---------------- 记忆抽屉：看得见、能改、能单条删 ---------------- */
 const MEM_KIND = { fact: '事实', event: '事件', prefer: '偏好', promise: '约定', mood: '心情', dream: '梦里', recollect: '回忆', user: '她' };
 function closeMemory() {
+  if (S.memSel) msExit();
   $('#memDrawer').classList.remove('open');
   syncScrim();
 }
@@ -3993,6 +3995,7 @@ function renderDiary() {
     return;
   }
   list.forEach((it) => box.appendChild(memoryRow(it)));
+  if (S.memSel) msPaint();
 }
 async function loadMemory() {
   const box = $('#memLog');
@@ -4033,6 +4036,7 @@ function memoryTime(t) {
 function memoryRow(it) {
   const row = document.createElement('div');
   row.className = 'mrow';
+  row.dataset.mid = String(it.id || '');
   const head = document.createElement('div');
   head.className = 'mhead';
   const kind = document.createElement('span');
@@ -4130,6 +4134,128 @@ async function removeMemoryItem(it) {
   renderMemory();
   renderDiary();
   toast('已删掉这条记忆');
+}
+/* ── 记忆抽屉：长按多选删除（build 256）──────────────────
+   长按一条进选中态，之后点哪条勾哪条；底部一条把「已选 N 条」和删除摆出来。 */
+function msPaint() {
+  const log = $('#memLog');
+  if (!log || !S.memSel) return;
+  log.querySelectorAll('.mrow').forEach((r) => {
+    r.classList.toggle('picked', S.memSel.has(String(r.dataset.mid || '')));
+  });
+  const n = S.memSel.size;
+  const c = $('#msCount');
+  if (c) c.textContent = n ? '已选 ' + n + ' 条' : '选几条要删的';
+  const d = $('#msDel');
+  if (d) d.disabled = n === 0;
+}
+function msEnter(seedId) {
+  const log = $('#memLog');
+  if (!log) return;
+  S.memSel = new Set();
+  log.classList.add('ms-on');
+  const dr = $('#memDrawer');
+  if (dr) dr.classList.add('hs-mode');
+  const bar = $('#memBar');
+  if (bar) bar.classList.add('on');
+  if (seedId) S.memSel.add(String(seedId));
+  msPaint();
+}
+function msExit() {
+  S.memSel = null;
+  const log = $('#memLog');
+  if (log) {
+    log.classList.remove('ms-on');
+    log.querySelectorAll('.mrow.picked').forEach((r) => r.classList.remove('picked'));
+  }
+  const dr = $('#memDrawer');
+  if (dr) dr.classList.remove('hs-mode');
+  const bar = $('#memBar');
+  if (bar) bar.classList.remove('on');
+}
+async function msDelete() {
+  if (!S.memSel || !S.memSel.size) return;
+  const ids = [...S.memSel];
+  if (!confirm('删掉选中的 ' + ids.length + ' 条记忆？删了就找不回来了。')) return;
+  const btn = $('#msDel');
+  if (btn) btn.disabled = true;
+  try {
+    const r = await getJSON('/api/memory/delete_many', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids }),
+    });
+    if (!r.ok) { toast(r.error || '删除失败'); return; }
+    S.memory = r.memory || [];
+    msExit();
+    renderMemory();
+    renderDiary();
+    toast('删掉了 ' + (r.removed || ids.length) + ' 条');
+  } catch (e) {
+    toast('删除失败：' + e.message);
+  } finally {
+    const b = $('#msDel');
+    if (b && S.memSel) b.disabled = false;
+  }
+}
+function setupMemoryMultiSelect() {
+  const log = $('#memLog');
+  if (!log) return;
+  let timer = 0, sx = 0, sy = 0, seed = null, swallow = 0;
+  const stop = () => { clearTimeout(timer); timer = 0; };
+  const arm = (row, x, y) => {
+    stop();
+    sx = x; sy = y; seed = row;
+    timer = setTimeout(() => {
+      timer = 0;
+      if (!seed) return;
+      msEnter(seed.dataset.mid);
+      swallow = Date.now() + 600;
+      try { if (navigator.vibrate) navigator.vibrate(8); } catch (_) {}
+    }, 460);
+  };
+  log.addEventListener('touchstart', (e) => {
+    if (S.memSel) return;
+    const row = e.target.closest && e.target.closest('.mrow');
+    if (!row || row.dataset.mid === undefined) return;
+    const t = (e.touches && e.touches[0]) || {};
+    arm(row, t.clientX || 0, t.clientY || 0);
+  }, { passive: true });
+  log.addEventListener('touchmove', (e) => {
+    if (!timer) return;
+    const t = (e.touches && e.touches[0]) || {};
+    if (Math.abs((t.clientX || 0) - sx) > 10 || Math.abs((t.clientY || 0) - sy) > 10) stop();
+  }, { passive: true });
+  ['touchend', 'touchcancel'].forEach((ev) => {
+    log.addEventListener(ev, () => { stop(); seed = null; }, { passive: true });
+  });
+  /* 桌面端用鼠标长按，逻辑一样 */
+  log.addEventListener('mousedown', (e) => {
+    if (S.memSel || e.button !== 0) return;
+    const row = e.target.closest && e.target.closest('.mrow');
+    if (!row || row.dataset.mid === undefined) return;
+    arm(row, e.clientX, e.clientY);
+  });
+  log.addEventListener('mousemove', (e) => {
+    if (!timer) return;
+    if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) stop();
+  });
+  log.addEventListener('mouseup', () => { stop(); seed = null; });
+  /* 选中态里点哪儿就勾哪儿 */
+  log.addEventListener('click', (e) => {
+    if (!S.memSel) return;
+    if (Date.now() < swallow) { e.preventDefault(); e.stopPropagation(); return; }
+    const row = e.target.closest && e.target.closest('.mrow');
+    if (!row || row.dataset.mid === undefined) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const id = String(row.dataset.mid || '');
+    if (S.memSel.has(id)) S.memSel.delete(id); else S.memSel.add(id);
+    msPaint();
+  }, true);
+  const del = $('#msDel');
+  if (del) del.onclick = msDelete;
+  const cancel = $('#msCancel');
+  if (cancel) cancel.onclick = msExit;
 }
 function syncDreamUI() {
   const btn = $('#btnDream'), out = $('#dreamOut');
@@ -4264,6 +4390,7 @@ if ($('#diaryClearAll')) {
   };
 }
 $('#memClose').onclick = closeMemory;
+setupMemoryMultiSelect();
 
 if ($('#btnSumNow')) {
   $('#btnSumNow').onclick = async () => {

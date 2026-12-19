@@ -2152,3 +2152,12 @@ body.portrait .guest-sprite.solo {
 .group .acc-h:active { background: rgba(200,169,122,.10); }
 body.touch .group .acc-h { min-height: 64px; padding: 18px 6px 16px; }
 .group.closed { margin-bottom: 10px; }
+
+
+/* ── 记忆抽屉 · 长按多选（build 256） ─────────── */
+.memlog.ms-on .mrow { cursor: pointer; }
+.memlog.ms-on .mactions { display: none; }
+.memlog.ms-on .mrow.picked { background: rgba(200,169,122,.14); box-shadow: inset 0 0 0 1px rgba(200,169,122,.5); }
+.mrow.picked::after {
+  content: "✓"; float: right; color: var(--gold); font-size: 14px; line-height: 1;
+}

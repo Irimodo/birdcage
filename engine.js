@@ -617,6 +617,15 @@ function updateMemory(mid, text) {
   writeRaw(MEM_KEY, mem);
   return true;
 }
+function deleteMemories(ids) {
+  const set = new Set((Array.isArray(ids) ? ids : []).map((x) => String(x || '').trim()).filter(Boolean));
+  if (!set.size) return 0;
+  const mem = loadMemory();
+  const rest = mem.filter((x) => !set.has(x.id));
+  const n = mem.length - rest.length;
+  if (n) writeRaw(MEM_KEY, rest);
+  return n;
+}
 function deleteMemory(mid) {
   mid = String(mid || '').trim();
   if (!mid) return false;
@@ -3182,6 +3191,10 @@ async function request(url, opt) {
     if (path === '/api/memory/delete') {
       const ok = deleteMemory(body.id);
       return { ok, error: ok ? undefined : '这条记忆不在了', memory: loadMemory() };
+    }
+    if (path === '/api/memory/delete_many') {
+      const n = deleteMemories(body.ids);
+      return { ok: true, removed: n, memory: loadMemory() };
     }
     if (path === '/api/memory/summarize') {
       const cfg = loadConfig();
