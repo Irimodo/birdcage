@@ -576,6 +576,20 @@ function addMemory(items) {
   }
   return added;
 }
+/* 最近记得的几件事：单独贴在最靠近她这条消息的位置。
+   前面那大块「长期记忆」离她的消息太远（中间隔了人设、总纲、规则几千字），
+   模型容易只当背景资料扫过去；这一块是硬提醒，专治“明明记过却像失忆”。 */
+function recentMemoPin() {
+  const items = loadMemory()
+    .filter((x) => x && x.kind !== 'user' && x.kind !== 'dream' && x.kind !== 'recollect' && String(x.text || '').trim())
+    .sort((a, b) => String(b.t || '').localeCompare(String(a.t || '')))
+    .slice(0, 6);
+  if (!items.length) return '';
+  return '【他最近记得的几件事 · 都是真的发生过】\n'
+    + items.map((x) => '- ' + String(x.text).slice(0, 140)).join('\n')
+    + '\n这些是他已经知道的事。她提到相关的人、地方、约定时，要像亲身经历过一样接下去，'
+    + '不要问「什么时候的事」「你说的是谁」，也不要用「是吗」「这样啊」把话题推回去。';
+}
 function pickMemory(limit) {
   // 记忆是「他记得的事」，喂太少等于失忆。默认从 12 条抬到 24 条，
   // 但仍然是按权重、新的优先排，预算不够时先丢低权重的旧条目。
@@ -1469,6 +1483,7 @@ function buildSystemBlocks(cfg, channel, pov, query) {
     channel === 'online' ? '' : AWAY_RULE,
     channel === 'online' ? '' : NARRATION_RULE,
     channel === 'online' ? stickerBlocks() : '',
+    recentMemoPin(),
     langMode(cfg) === 'zh' ? LANG_ZH_LOCK : '',
   ];
   // 梦里/回忆里的身份规则放最后一条：人设是成年帳，越靠后会越容易被当成“当前设定”。
