@@ -43,7 +43,7 @@ const STATE_DEFAULT = {
   expression: 'normal', dist: 'far', outfit: 'uniform',
   cg: '', bgm: 'bgm_01', muted: false, guest: '', guestSilent: 0, pov: 'user', apart: false,
   dream: false, dream_timeline: '', dream_pre: null, dream_just: '', dream_form: '',
-  flashback: false, flashback_timeline: '',
+  flashback: false, flashback_timeline: '', story_time: '',
 };
 
 const LANGUAGE_LOCK = `【语言硬规则 · 最高优先，压过用户语言和所有历史示例】不管実雪这一轮用中文、英文、日语，还是直接要求“说中文”，角色说出口的台词和心声都必须保持“日语在前，紧跟（中文翻译）”。例：「……おいで、実雪。」（……过来，实雪。）
@@ -386,6 +386,21 @@ function stamp(withSec) {
   const d = new Date();
   return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' +
     pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + (withSec ? ':' + pad2(d.getSeconds()) : '');
+}
+/* ---------------- 时间模式：跟随现实 / 剧情自有时间 ---------------- */
+function timeMode(cfg) {
+  return String(((cfg || {}).prompt || {}).time_mode || 'sync') === 'fiction' ? 'fiction' : 'sync';
+}
+function timeBlock(cfg) {
+  if (timeMode(cfg) === 'sync') {
+    return '【当前时间】' + nowText() + '（与现实同步：现实现在几点，剧情就是几点。）\n' +
+      '作息、天色、店铺开没开、她困不困都按这个时间走：凌晨就是深夜，别写成下午；也别在旁白里报一遍日期。';
+  }
+  const t = String((loadState().story_time) || '').trim();
+  return '【剧情时间】' + (t || '不写具体时刻，顺着剧情往下走') + '\n' +
+    '时间由剧情自己推动，不需要和现实同步，也不要写现实世界的日期。\n' +
+    '要跳过一段时间，就在旁白里一句话带过（「几天后」「到了第二天傍晚」「那年冬天」），然后在回复最后单独一行写 `@@TIME=新的时间`（例如 `@@TIME=两天后的傍晚`）。\n' +
+    '不要因为现实是深夜就把剧情写成深夜，也不要每一轮都报一次时间。';
 }
 function nowText() {
   const d = new Date();
@@ -1431,9 +1446,9 @@ function buildSystemBlocks(cfg, channel, pov, query) {
   const userLabel = bgLabel(userBg);
   const charLabel = bgLabel(charBg);
   const scene = channel === 'online'
-    ? '【当前时间】' + nowText() + '（用户本地时间）\n' +
+    ? timeBlock(cfg) + '\n' +
       '【当前距离】你们现在不在同一个地方。她在她那边看手机，你在你这边发消息；你看不见她的表情，她也不在你身边。'
-    : '【当前时间】' + nowText() + '（用户本地时间）\n' +
+    : timeBlock(cfg) + '\n' +
       '【当前场景】画面背景=' + st.background + '（' + bg + '）；表情=' + st.expression + '；BGM=' + st.bgm + '；CG=' + (st.cg || '无') + '\n' +
       '【当前各自位置】実雪=' + userBg + '（' + userLabel + '）；帳=' + charBg + '（' + charLabel + '）；' +
       (st.apart ? '两人现在分开，不在同一地点。' : '两人现在在同一地点。') + '\n' +
@@ -2003,6 +2018,11 @@ function splitReply(raw) {
       return;
     }
     if (s.startsWith('@@WEB')) { webQuery = s.slice(5).trim().replace(/^[：:]+/, ''); return; }
+    if (s.startsWith('@@TIME')) {
+      const v = s.slice(6).replace(/^[\s=:：]+/, '').replace(/[。\s]+$/, '').trim();
+      if (v) statePatch.story_time = v.slice(0, 40);
+      return;
+    }
     if (s.startsWith('@@STATE')) {
       section = 'state';
       s = s.slice(6).replace(/[}\]"']+\s*$/g, '').trim();
@@ -2248,6 +2268,7 @@ function sanitizeStatePatch(patch) {
   }
   if (bgmIds.has(patch.bgm)) out.bgm = patch.bgm;
   if ('cg' in patch) out.cg = new Set((man.cg || []).map((x) => x.id)).has(patch.cg) ? patch.cg : '';
+  if (patch.story_time) out.story_time = String(patch.story_time).trim().slice(0, 40);
   if ('apart' in patch) out.apart = (patch.apart === true || patch.apart === 'true' || patch.apart === 1 || patch.apart === '1');
   return out;
 }

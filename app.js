@@ -4417,6 +4417,7 @@ function fillPanel() {
   $('#fDist').value = c.ui.dist === 'near' ? 'near' : 'far';
   $('#fBgm').value = c.ui.bgm || 'auto';
   const pr = c.prompt || {};
+  if ($('#fTimeMode')) $('#fTimeMode').value = pr.time_mode === 'fiction' ? 'fiction' : 'sync';
   if ($('#fHeroName')) $('#fHeroName').value = pr.hero_name || '';
   if ($('#fHeroNote')) $('#fHeroNote').value = pr.hero_note || '';
   $('#fHist').value = pr.history_turns ?? 12;
@@ -4602,6 +4603,7 @@ $('#btnSave').onclick = async () => {
         summary_every: Math.max(0, Number($('#fSummary').value) || 0),
         sweetness: sv === '' ? 1 : Math.max(0, Math.min(2, Number(sv))),
         lang: ($('#fLang') && $('#fLang').value === 'zh') ? 'zh' : 'bi',
+        time_mode: ($('#fTimeMode') && $('#fTimeMode').value === 'fiction') ? 'fiction' : 'sync',
         hero_name: ($('#fHeroName') && $('#fHeroName').value.trim()) || '',
         hero_note: ($('#fHeroNote') && $('#fHeroNote').value.trim()) || '',
       },
