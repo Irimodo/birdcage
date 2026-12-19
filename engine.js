@@ -2924,7 +2924,11 @@ async function chat(body) {
     const hisLine = /(^|\n)\s*(?:帳|雅楽代\s*帳|雅樂代\s*帳)\s*[\[：:]/m.test(body) || /「[^」]{2,}」/.test(body);
     const inRecall = typeof RECALL_RE !== 'undefined' && (RECALL_RE.test(body) || RECALL_RE.test(her));
     /* 正文里写到“人到面前”，或者她自己写了她碰到他、而他这一轮确实开了口 → 视为同处 */
-    const met = meet.test(body) || (hisLine && meet.test(her)) || (hisLine && herCallsTobari(her));
+    /* 他这一轮开了口，而且旁白里有“人在跟前”的动静（在旁边笑、拍了拍谁的肩膀、冲她挥了挥手）：
+       那就是回来了，别再让上一轮的 apart 把他藏起来。 */
+    const beside = /(旁边|身旁|身边|面前|肩膀|并肩|冲我|冲他|冲她|朝我|朝她|看向我|看着我|对我|对他|拍了拍|走过去|递|并肩)/;
+    const met = meet.test(body) || (hisLine && !remote.test(body) && beside.test(body))
+      || (hisLine && meet.test(her)) || (hisLine && herCallsTobari(her));
     if (met && !remote.test(body) && !inRecall) {
       applied.apart = false;
       if (!applied.background) applied.bg_user = applied.bg_char = loadState().background;
@@ -2934,7 +2938,7 @@ async function chat(body) {
   if (channel === 'offline' && !loadState().dream) {
     const stNow = Object.assign({}, loadState(), applied);
     const her = String(text || '');
-    const trio = /(三个人|三人|我们三|叫他一起|叫上他|他也来|他也去|一起去找他)/.test(her);
+    const trio = /(三个人|三人|我们三|叫他一起|叫上他|他也来|他也去|一起去找他|你们俩|你们两|你们两个|你俩|两个男人|两个人一起|你们一起)/.test(her);
     if (stNow.guest && !stNow.apart && !herCallsTobari(her) && !trio) {
       const cut = dropTobariLines(reply);
       if (cut) {
