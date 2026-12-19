@@ -983,6 +983,7 @@ function identityFilter(text) {
   const res = out.join('\n').trim();
   return res || '他没有多说，抬手照做了。';
 }
+const MENTION_NOT_PRESENT = '【提到不等于在场】只是嘴上说到某个人（「鏡太郎は今、家にいる」「昨天在主屋见过平井」）不算他出场：不要给他写台词行，也不要写 `@@STATE guest=…`；只有他本人开口，或者站在你们所在的这间屋子里做事，才算在场。';
 function presenceRules(st) {
   if (st.apart) {
     return '【空间关系 · 分开｜硬规则】你们现在不在同一地点，彼此看不见对方；联系只靠电话、短信、回忆。\n' +
@@ -1000,6 +1001,7 @@ function presenceRules(st) {
   return '【空间关系 · 同处】你们现在在同一地点，可以看见对方、听见对方说话；但仍要遵守当前视角的心理隔离。\n' +
     '【什么才算「分开」】只有真的不在一处才算：他离开这栋房子、走去店外、她出门上班上学、两人各回各家、挂断电话之后各在一个地方。\n' +
     '只是他走到一边、去厨房倒水、去里屋拿东西、临时接个电话、坐到桌子的另一头——人还在这间屋子里，不算分开，不要写 apart，立绘也不该消失。\n' +
+    MENTION_NOT_PRESENT + '\n' +
     '真的分开（而且下一轮仍然是分开）就在回复最后单独一行写 `@@STATE apart=true`；重逢、回到同一地点写 `@@STATE apart=false`。只写状态，不要解释，也不要为了表示「他转身」就写 apart。';
 }
 function ambientRules(bgLabel) {
@@ -2112,6 +2114,20 @@ function kagamiGateAllowed(herText, st) {
 }
 /* 紧跟在他名字行后面、用“他”做主语的到场描写（「他朝这边走过来。」）：
    名字行没了以后这句就没有主语，读起来像帳在走过来，一起删。 */
+/* 引号里的内容是他/她“说出口的话”：里面出现名字只是被提到，不是在现场做事。 */
+const QUOTED_RE = /「[^」]*」|『[^』]*』|“[^”]*”|"[^"]*"/g;
+function stripQuoted(t) { return String(t || '').replace(QUOTED_RE, '　'); }
+/* 名字后面跟着“在家／不在／走了／还没来”这类词：说明这人根本不在场，立绘不能冒出来。 */
+const KAGAMI_ABSENT_RE = /(平井|鏡太郎|镜太郎)[^。！？\n]{0,24}(在家|在家裡|在家里|待在家|住在|不在|没来|沒來|没到|沒到|回老家|已经走|已經走|走了|出门|出門|出差|睡着|睡著|还没来|還沒來|没空|沒空)/;
+/* 没有名字行，但通篇用「九重さん／実雪さん」称呼她：那是他在说话（帳叫她的方式不同）。 */
+function speaksLikeKagami(reply) {
+  return String(reply || '').split('\n').some((ln) => {
+    const t = ln.trim();
+    if (!t) return false;
+    if (/^(?:雅[樂乐楽]代\s*)?(?:帳|帐|她|私)\s*(?:\[[^\]]*\])?\s*[：:]/.test(t)) return false;
+    return /(九重さん|実雪さん)/.test(t);
+  });
+}
 const KAGAMI_NEAR_RE = /^[他祂]|^那个男生|^那人|^对方/;
 const ARRIVE_RE = /(走过来|走来|过来|走近|靠近|推门|出现|站在|站到|朝这边|看了过来|看了过来|打了招呼|招手)/;
 function dropKagamiLines(text) {
@@ -2797,9 +2813,16 @@ async function chat(body) {
     /* 旁白里平井在做动作：即使没有「名字：」台词行，在场的也是镜太郎。
        之前只认台词行，模型写“平井拿起玻璃杯抿了口水”这种旁白时，guest 就卡在错位的 mother。
        第二条件用他的固定称呼（九重さん／実雪さん）兜底——他自称是「俺」，跟帳一样，认不出人。 */
-    const kagamiAction = /(平井|鏡太郎|镜太郎)[\s\S]{0,24}(拿起|抿|皱|抱怨|坐下|站|脸红|低头|笑|看|抬|伸手|开口|拉起|揽|递|转头|坐)/.test(String(reply))
-      || /(九重さん|実雪さん)/.test(String(reply));
-    if (spoke) applied.guest = spoke;
+    const narr = stripQuoted(String(reply));
+    const kagamiAbsent = KAGAMI_ABSENT_RE.test(narr);
+    const kagamiAction = !kagamiAbsent && (/(平井|鏡太郎|镜太郎)[\s\S]{0,24}(拿起|抿|皱|抱怨|坐下|站|脸红|低头|笑|看|抬|伸手|开口|拉起|揽|递|转头|坐)/.test(narr)
+      || speaksLikeKagami(String(reply)));
+    if (kagamiAbsent && !spoke && !before.guest) {
+      // 他本来就不在画面上，这轮只是被提到、而且明说不在跟前（在家、走了、还没来）：不许冒出来。
+      // （已经在场的照旧交给沉默衰减，免得把身边人误收回。）
+      applied.guest = '';
+    }
+    else if (spoke) applied.guest = spoke;
     else if (before.guest && GUEST_LEAVE_RE.test(String(reply))) {
       // 旁白说他走了/出门/脚步声消失：guest 立绘退场，别留在画面上。
       applied.guest = '';
