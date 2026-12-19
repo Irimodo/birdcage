@@ -2116,3 +2116,17 @@ body.portrait .guest-sprite.solo {
 /* 配角立绘可点：只有在场时才接点击 */
 .guest-sprite.show { pointer-events: auto; cursor: pointer; }
 .guest-sprite.pat { animation: hitShake .4s cubic-bezier(.36,.07,.19,.97) both; }
+
+
+/* ── 设置面板：分组折叠（build 247） ─────────────────────── */
+.group .acc-h {
+  display: flex; align-items: center; justify-content: space-between;
+  cursor: pointer; user-select: none; -webkit-user-select: none;
+}
+.group .acc-h::after {
+  content: ''; width: 7px; height: 7px; margin-left: 10px; margin-top: -3px;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg); opacity: .5; transition: transform .16s ease;
+}
+.group.closed .acc-h::after { transform: rotate(-45deg); margin-top: 0; }
+.group.closed .acc-body { display: none; }

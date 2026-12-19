@@ -5282,3 +5282,31 @@ function openCropper(file) {
     toast('头像已换');
   };
 }
+
+
+/* ── 设置面板：把每个分组收成可折叠的一块（build 247） ───── */
+(function setupPanelAccordion() {
+  const panel = document.querySelector('#panel');
+  if (!panel) return;
+  const KEY = 'birdcage_panel_open_v1';
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+  const groups = Array.prototype.slice.call(panel.querySelectorAll('.group'));
+  groups.forEach((g, i) => {
+    const h = g.querySelector('h4');
+    if (!h || g.querySelector('.acc-body')) return;
+    const title = (h.textContent || '').trim();
+    const body = document.createElement('div');
+    body.className = 'acc-body';
+    while (h.nextSibling) body.appendChild(h.nextSibling);
+    g.appendChild(body);
+    h.classList.add('acc-h');
+    const open = saved[title] === undefined ? i === 0 : !!saved[title];
+    g.classList.toggle('closed', !open);
+    h.addEventListener('click', () => {
+      g.classList.toggle('closed');
+      saved[title] = !g.classList.contains('closed');
+      try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+    });
+  });
+})();
