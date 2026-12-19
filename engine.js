@@ -301,36 +301,28 @@ APART=%APART%
 最近对话：
 %TRANSCRIPT%`;
 
-const SUMMARY_PROMPT = `【记忆整理 · 帳的日记】你是长期记忆的整理员。下面是一段角色（雅楽代 帳）与用户（九重 実雪）的对话。
+const SUMMARY_PROMPT = `【记忆整理 · 第三人称】你是长期记忆的整理员。下面是一段雅楽代 帳（下称帳）与九重 実雪（下称実雪）的对话。
 请把这段对话里所有值得记住的事写成 2 到 5 条长期记忆，一条一行，格式严格为 \`kind|weight|text\`；不要编号、不要小标题、不要解释、不要写前言或结尾。
 kind 取 event / mood / promise / prefer / fact / dream / recollect；weight 1-5（越重要越高）。
-转写里标着〔回忆〕的段落是她回想起的过去（不是现在发生的）；这部分 kind 写 recollect，正文用「那时候」开头，只写回忆里的事，不要混进现在的进度。
-转写里标着〔梦〕的段落是梦。
-梦里的内容 kind 一律写 dream，正文开头写「梦里」两个字，只写梦里看到的事；现实里没有发生过的，绝对不能写成现实里发生过。反过来，现实里的事也不要写成 dream。
-【人称红线 · 先确认再落笔】每一条都必须是**帳自己写的日记**：他说自己一律写「我」，提実雪一律写「実雪」或「她」，**不准出现把她叫「我」、把他叫「他」的写法**。
-   自检一遍：把「我」换回「帳」念一遍，句子还通、说的还是帳做的事，才算对。
-   错例（她的视角，一律不许）：「他答应放学后在园艺社门前等我」「他缠着我要我夸他认真」「我拆穿他去足球部只是凑热闹」
-   正例（他的视角）：「我答应放学后在园艺社门前等実雪」「我缠着实雪，要她像夸平井那样夸我认真」「実雪拆穿我去足球部只是凑热闹，我有点尴尬」
-   如果转写里她说了「我」，写进记忆时要改成「実雪」或「她」；她说「你」，改成「我」。
-text 必须用雅楽代帳的第一人称「我」写，像他写给自己看的日记：先写实际发生了什么，再写一个他当面没说出口的细节或心情。每条 50-160 个汉字，短句，克制，不要总结陈词，不要分析关系，不要写「她让我明白」这种升华。
-这是日记，不是第三人称摘要：不要写「実雪如何如何」的旁观句；日期和时间由界面显示，正文不要重复年月日。
+转写里标着〔回忆〕的段落是过去的事（不是现在发生的）；这部分 kind 写 recollect，正文用「那时候」开头，只写回忆里的事，不要混进现在的进度。
+转写里标着〔梦〕的段落是梦。梦里的内容 kind 一律写 dream，正文开头写「梦里」两个字；现实里没有发生过的事，绝对不能写成现实。
+【人称 · 一律第三人称，用名字写】
+- 帳写「帳」，実雪写「実雪」，其他人写名字：鏡太郎、京子、香穗留、暁。同一个名字在一句里重复太拗口时可以用「他／她」，但前面必须已经点明是谁。
+- 不许出现「我」「你」；也不许用「他」代替帳却从头到尾不提帳的名字。
+- 错例（一律不许）：「他答应放学后在园艺社门前等我」「我拆穿他去足球部只是凑热闹」「鏡太郎把伞塞给我，我有点慌」
+- 正例：「帳答应放学后在园艺社门前等実雪」「実雪拆穿帳去足球部只是凑热闹」「鏡太郎把伞塞给実雪，実雪有点慌」
+- 帳不在场的事同样要写清楚是谁和谁：正例「鏡太郎和実雪在待宵亭后巷说了很久」「京子在走廊上把帳叫住」；不要写成「我们一起」「我们两个人」这种分不清是谁的说法。
+- 台词里的「我」是说话人本人、「你」是听话的人，落笔时换回名字。
+text 每条 50-160 个汉字，短句，写实际发生了什么；不要总结陈词、不要分析关系、不要写「她让他明白」这种升华。日期和时间由界面显示，正文不要重复年月日。
 【不要漏】下面这几类必须各占一条，哪怕看起来很小：
-1. 具体事件：去了哪里、做了什么、谁在场、谁说了关键的一句话。
-2. 承诺与约定：答应了什么、约好什么时候、什么条件。
-3. 称呼与关系的变化：她怎么叫他、他怎么叫她、称呼什么时候改了。
-4. 身体接触与距离：谁先伸手、碰到哪里、她躲了还是没躲。
-5. 她的情绪转折点：哭、笑、生气、沉默，由什么引起。
-6. 他自己的失态：说漏的话、没能说出口的话、被看穿的反应。
+1. 具体事件：去了哪里、做了什么、谁在场、谁说了哪句关键的话。
+2. 承诺与约定：谁答应了什么、约好什么时候、什么条件。
+3. 称呼与关系的变化：実雪怎么叫帳、帳怎么叫她、称呼什么时候改的。
+4. 身体接触与距离：谁先伸手、碰到哪里、对方躲了还是没躲。
+5. 情绪的转折点：谁哭了、笑了、生气了、沉默了，由什么引起。
+6. 失态与没说出口的话：谁说漏了嘴、谁想说什么又咽回去、谁被看穿。
 不要把几条不同的事压成一条概括；一条只写一件事。同一件事的前后两半如果都重要，就分成两条写。
 只写这段对话里真实出现过的事，不要补写、不要推测动机；实在没有值得留下的内容时，只输出 \`fact|1|-\`。`;
-
-const MEMO_REPOV_PROMPT = `【记忆改写 · 统一成帳的视角】下面是一串已经存下来的长期记忆，有些写成了実雪的视角（把帳写成「他」、把自己写成「我」），有些是帳的视角。请逐条改写成**同一口径**：
-1. 一律是雅楽代帳自己写的日记口吻：他说自己写「我」，提実雪写「実雪」或「她」。
-2. 原来的事实、时间、因果、情绪都不能改，只改人称和叙述角度；不要增删情节，不要合并或拆分条目，不要润色文风。
-3. 已经在帳视角的条目原样保留（最多修掉明显的「他」指自己）。
-4. 输出格式严格一行一条，与输入条数、顺序一一对应：\`序号|改写后的正文\`，不要解释、不要小标题、不要空行。
-5. 拿不准是不是她视角的，按原样输出，不要硬改。
-只输出这些行，别的话一句都不要写。`;
 
 const HISTORY_BAD_RE = /吃撑|放你回去|做好觉悟|覚悟して|ご主人様|主人大人|你的狗|君の犬|犬にな|牙だけ|獠牙|去勢|絶育|押し倒|ペット/;
 const WIFE_WORD_RE = /妻子|老婆|奥さん|お嫁さん|俺の妻|我的妻子/;
@@ -2347,45 +2339,11 @@ async function summarizeRecent(cfg, turns, channel) {
   const known = pickMemory(20).map((x) => '- ' + (x.text || '')).join('\n');
   const userMsg = (known ? '【已经记过的（这些不要重复写）】\n' + known + '\n\n' : '') + transcript2;
   try {
-    const raw = await callModel(cfg, [{ role: 'system', content: SUMMARY_PROMPT }, { role: 'user', content: userMsg }], 90000);
+    const raw = await callModel(cfg, [{ role: 'system', content: applyHeroName(SUMMARY_PROMPT, cfg) }, { role: 'user', content: userMsg }], 90000);
     const added = addMemory(parseMemoLines(raw));
     setSummaryCursor(channel, box.total);   // 只有真的总结成了才前移，失败下轮重来
     return added;
   } catch (e) { return 0; }
-}
-/* 把已存的记忆统一改写成帳视角（她视角的「他…我…」换位成「我…実雪…」）。
-   一次交给模型做，条数多就分批，每批 14 条，避免长输出被截断。 */
-async function rewriteMemoryPov(cfg) {
-  const mem = loadMemory();
-  const targets = mem.filter((x) => String(x.text || '').trim());
-  if (!targets.length) return { ok: true, changed: 0 };
-  const byId = new Map(targets.map((x) => [x.id, x]));
-  const list = targets.map((x, i) => (i + 1) + '|' + x.text);
-  let changed = 0;
-  for (let i = 0; i < list.length; i += 14) {
-    const batch = list.slice(i, i + 14);
-    let raw = '';
-    try {
-      raw = await callModel(cfg, [
-        { role: 'system', content: MEMO_REPOV_PROMPT },
-        { role: 'user', content: batch.join('\n') },
-      ], 90000);
-    } catch (e) { continue; }
-    String(raw || '').split(/\r?\n/).forEach((line) => {
-      const m = line.match(/^\s*(\d+)\s*[|｜]\s*(.+?)\s*$/);
-      if (!m) return;
-      const idx = Number(m[1]) - 1 + i;
-      const item = targets[idx];
-      if (!item) return;
-      const text = m[2].trim();
-      if (text.length < 8) return;
-      if (text === item.text) return;
-      item.text = text;
-      changed++;
-    });
-  }
-  if (changed) writeRaw(MEM_KEY, mem);
-  return { ok: true, changed };
 }
 function tickSummary(cfg, channel) {
   let every = Number((cfg.prompt || {}).summary_every || 0);
@@ -3224,11 +3182,6 @@ async function request(url, opt) {
     if (path === '/api/memory/delete') {
       const ok = deleteMemory(body.id);
       return { ok, error: ok ? undefined : '这条记忆不在了', memory: loadMemory() };
-    }
-    if (path === '/api/memory/repov') {
-      const cfg = loadConfig();
-      const r = await rewriteMemoryPov(cfg);
-      return { ok: true, changed: r.changed, memory: loadMemory() };
     }
     if (path === '/api/memory/summarize') {
       const cfg = loadConfig();

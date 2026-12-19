@@ -4291,28 +4291,6 @@ if ($('#btnSumNow')) {
   };
 }
 
-if ($('#btnMemPov')) {
-  $('#btnMemPov').onclick = async () => {
-    const btn = $('#btnMemPov'), out = $('#sumOut');
-    if (btn.disabled) return;
-    if (!confirm('把现有记忆全部改写成帳的视角（他说「我」、提実雪说「実雪」）？只改人称，不改内容。')) return;
-    btn.disabled = true;
-    const old = btn.textContent;
-    btn.textContent = '改写着…';
-    out.textContent = '正在逐条改写，条数多的话要一会儿。';
-    try {
-      const r = await getJSON('/api/memory/repov', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
-      S.memory = r.memory || [];
-      renderMemory();
-      out.textContent = r.changed ? '改写了 ' + r.changed + ' 条。' : '都是他的视角了，没需要改的。';
-    } catch (e) {
-      out.textContent = '改写失败：' + e.message;
-    } finally {
-      btn.disabled = false;
-      btn.textContent = old;
-    }
-  };
-}
 
 /* ---------------- API 预设：几套地址/密钥/模型，一键换 ---------------- */
 const PRESET_KEY = 'tobari_api_presets_v1';
