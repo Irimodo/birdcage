@@ -1387,6 +1387,26 @@ function kyokoSystemBlocks(cfg) {
     langMode(cfg) === 'zh' ? LANG_ZH_LOCK : '',
   ].filter((b) => b && String(b).trim());
 }
+/* ---------------- 主人公设定（她自己填的名字与设定） ---------------- */
+function heroOf(cfg) {
+  const p = (cfg && cfg.prompt) || {};
+  const name = String(p.hero_name || '').trim().slice(0, 20);
+  const note = String(p.hero_note || '').trim().slice(0, 3000);
+  return { name: name || '実雪', note };
+}
+/* 把提示词里的「実雪」换成她起的名字；默认名不动，省得白跑一遍替换 */
+function applyHeroName(text, cfg) {
+  const { name } = heroOf(cfg);
+  if (!name || name === '実雪') return String(text || '');
+  return String(text || '').replace(/実雪|实雪/g, name);
+}
+
+function heroNoteBlock(cfg) {
+  const h = heroOf(cfg);
+  if (!h.note) return '';
+  return '【她自己的设定 · 既定事实】\n' + h.note +
+    '\n以上是她自己写下的（名字、身高、口味、小时候的经历、性格等）。当成已经成立的事实用：不要改、不要编跟它冲突的内容，也不要替她补她没写的部分。';
+}
 function buildSystemBlocks(cfg, channel, pov, query) {
   if (normChannel(channel) === 'online2') return kagamiSystemBlocks(cfg);
   if (normChannel(channel) === 'online3') return kyokoSystemBlocks(cfg);
@@ -1440,7 +1460,7 @@ function buildSystemBlocks(cfg, channel, pov, query) {
     WORLD_RULE,
     (channel === 'online' ? ONLINE_LOCK : ''),
     (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)),
-    personaText, (guests.kagami ? readPersona('hirai') : ''), (guests.kyoko ? readPersona('kyoko') : ''), whoLine, scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), toneRules(cfg), readPersona('user'), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
+    personaText, (guests.kagami ? readPersona('hirai') : ''), (guests.kyoko ? readPersona('kyoko') : ''), whoLine, scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), toneRules(cfg), readPersona('user'), heroNoteBlock(cfg), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
     manifestDigest(cfg), storyForRequest(cfg, query), (FS.rules && FS.rules.format) || '', CAST_RULE,
     GALGE_RULE,
     channel === 'online' ? '' : NPC_FOCUS_RULE,
@@ -1502,11 +1522,12 @@ function buildMessages(cfg, userText, extraSystem, channel, pov, images, level) 
   const blocks = buildSystemBlocks(cfg, channel, pov, String(userText || '') + '\n' + qHist);
   if (extraSystem) blocks.unshift(extraSystem);
   const turns = Number((cfg.prompt || {}).history_turns || 16);
-  const sysText = blocks.join('\n\n');
+  const sysText = applyHeroName(blocks.join('\n\n'), cfg);
   // 只裁剪历史，系统提示词一律完整保留：以前预算把 system 也算进去，
   // 人设+总纲已经占满上限，历史被删到 0 条，看起来就像失忆、复读上一轮。
   let hist = recentHistory(turns, channel, relationStage(cfg)).slice();
   // 历史里的贴图是 @@STICKER=名字 这种控制行，喂给模型时换成一句人话，别让它学着输出控制行。
+  hist = hist.map((m) => (m ? Object.assign({}, m, { content: applyHeroName(m.content, cfg) }) : m));
   hist = hist.map((m) => (m && /@@STICKER/.test(String(m.content))
     ? Object.assign({}, m, { content: String(m.content).replace(/@@STICKER\s*[=:：]\s*([^\n]+)/g, '（贴图「$1」）') })
     : m));
@@ -2268,8 +2289,9 @@ async function summarizeRecent(cfg, turns, channel) {
   if (!box.lines.length) { setSummaryCursor(channel, box.total); return 0; }
   const transcript = '【现在】' + nowText() + '\n' + box.lines
     .map((m) => (m.dream ? '〔梦〕' : (m.flash ? '〔回忆〕' : '')) + (m.role === 'user' ? '実雪：' : '帳：') + m.content).join('\n');
+  const transcript2 = applyHeroName(transcript, cfg);
   const known = pickMemory(20).map((x) => '- ' + (x.text || '')).join('\n');
-  const userMsg = (known ? '【已经记过的（这些不要重复写）】\n' + known + '\n\n' : '') + transcript;
+  const userMsg = (known ? '【已经记过的（这些不要重复写）】\n' + known + '\n\n' : '') + transcript2;
   try {
     const raw = await callModel(cfg, [{ role: 'system', content: SUMMARY_PROMPT }, { role: 'user', content: userMsg }], 90000);
     const added = addMemory(parseMemoLines(raw));
@@ -2879,14 +2901,14 @@ async function judgePovScene(body) {
   const transcript = hist.length
     ? hist.map((m) => (m.role === 'user' ? '実雪：' : '帳：') + String(m.content || '')).join('\n')
     : '（最近没有对话，沿用当前地点）';
-  const prompt = SCENE_PROMPT
+  const prompt = applyHeroName(SCENE_PROMPT, cfg)
     .replace('%BG_LIST%', bgList)
     .replace('%USER_BG%', userBg)
     .replace('%USER_LABEL%', bgLabel(userBg))
     .replace('%CHAR_BG%', charBg)
     .replace('%CHAR_LABEL%', bgLabel(charBg))
     .replace('%APART%', st.apart ? '1' : '0')
-    .replace('%TRANSCRIPT%', transcript + '\n\n' + timelineText(cfg));
+    .replace('%TRANSCRIPT%', applyHeroName(transcript, cfg) + '\n\n' + timelineText(cfg));
 
   let raw;
   try {
