@@ -41,7 +41,7 @@ const DEFAULT_CONFIG = {
 const STATE_DEFAULT = {
   background: 'bg_010', bg_user: 'bg_010', bg_char: 'bg_010',
   expression: 'normal', dist: 'far', outfit: 'uniform',
-  cg: '', bgm: 'bgm_01', muted: false, guest: '', guestSilent: 0, pov: 'user', apart: false,
+  cg: '', bgm: 'bgm_01', muted: false, guest: '', guestSilent: 0, pov: 'user', apart: false, self_out: false,
   dream: false, dream_timeline: '', dream_pre: null, dream_just: '', dream_form: '',
   flashback: false, flashback_timeline: '', story_time: '',
 };
@@ -530,7 +530,7 @@ function resetState() {
     outfit: ui.outfit || 'uniform',
     bgm: ui.bgm || 'bgm_01',
     muted: !!old.muted,
-    guest: '', cg: '', pov: 'user', apart: false,
+    guest: '', cg: '', pov: 'user', apart: false, self_out: false,
     bg_user: ui.background || STATE_DEFAULT.background,
     bg_char: ui.background || STATE_DEFAULT.background,
   });
@@ -1002,7 +1002,8 @@ function presenceRules(st) {
     '【什么才算「分开」】只有真的不在一处才算：他离开这栋房子、走去店外、她出门上班上学、两人各回各家、挂断电话之后各在一个地方。\n' +
     '只是他走到一边、去厨房倒水、去里屋拿东西、临时接个电话、坐到桌子的另一头——人还在这间屋子里，不算分开，不要写 apart，立绘也不该消失。\n' +
     MENTION_NOT_PRESENT + '\n' +
-    '真的分开（而且下一轮仍然是分开）就在回复最后单独一行写 `@@STATE apart=true`；重逢、回到同一地点写 `@@STATE apart=false`。只写状态，不要解释，也不要为了表示「他转身」就写 apart。';
+    '真的分开（而且下一轮仍然是分开）就在回复最后单独一行写 `@@STATE apart=true`；重逢、回到同一地点写 `@@STATE apart=false`。只写状态，不要解释，也不要为了表示「他转身」就写 apart。\n' +
+    '【帳不在场也要写出来】这一轮画面里只有她和别人（比如她和鏡太郎单独在一起、走平井线、她一个人在外面），帳本人没有出现、也没开口：末尾写 `@@STATE self_out=true`，他的立绘会收起来。他重新回到这个场景、或者开口说话，就写 `@@STATE self_out=false`。';
 }
 function ambientRules(bgLabel) {
   const publicScene = /(咖啡|喫茶|店|街|车站|公園|公园|市场|餐廳|餐厅|食堂|教会|教室|学园|学園|等待室|大厅)/.test(bgLabel || '');
@@ -2286,6 +2287,7 @@ function sanitizeStatePatch(patch) {
   if ('cg' in patch) out.cg = new Set((man.cg || []).map((x) => x.id)).has(patch.cg) ? patch.cg : '';
   if (patch.story_time) out.story_time = String(patch.story_time).trim().slice(0, 40);
   if ('apart' in patch) out.apart = (patch.apart === true || patch.apart === 'true' || patch.apart === 1 || patch.apart === '1');
+  if ('self_out' in patch) out.self_out = (patch.self_out === true || patch.self_out === 'true' || patch.self_out === 1 || patch.self_out === '1');
   return out;
 }
 
@@ -2853,6 +2855,28 @@ async function chat(body) {
       }
     } else {
       applied.guestSilent = 0;
+    }
+  }
+  /* 帳在不在画面：模型忘了写 self_out 时，看这一轮他到底露没露面。
+     客人（鏡太郎）在场、她没点帳、回复里既没有「帳：」行也没有不带名字的「」台词——
+     连续两轮这样，就当他不在画面里，立绘收起来（已经在场的照旧等他回来）。 */
+  if (channel === 'offline' && Object.keys(FS.manifest.guests || {}).length) {
+    const before2 = loadState();
+    if (!('self_out' in applied)) {
+      const tobariSpoke = /^(?:雅[樂乐楽]代\s*)?(?:帳|帐)\s*(?:\[[^\]]*\])?\s*[：:]/.test(String(reply || '').split('\n').map((x) => x.trim()).join('\n'))
+        || String(reply || '').split('\n').some((ln) => /^「[^」]*」\s*$/.test(ln.trim()));
+      const heroNamed = /(帳|帐|雅[樂乐楽]代)/.test(String(text || '')) || /(帳|帐|雅[樂乐楽]代)/.test(stripQuoted(String(reply || '')));
+      const guestNow = ('guest' in applied) ? applied.guest : before2.guest;
+      if (guestNow === 'kagami' && !tobariSpoke && !heroNamed && !before2.dream) {
+        const n = (Number(before2.selfSilent) || 0) + 1;
+        applied.self_out = n >= 2 ? true : !!before2.self_out;
+        applied.selfSilent = n;
+      } else {
+        applied.self_out = false;
+        applied.selfSilent = 0;
+      }
+    } else if (applied.self_out === false) {
+      applied.selfSilent = 0;
     }
   }
   /* 逻辑矛盾兜底：模型写了 apart=true，可同一段里他正抱着她、握着她的手——

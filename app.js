@@ -669,6 +669,7 @@ function spriteShouldShow() {
   if (document.body.classList.contains('formless')) return false;
   if (document.body.classList.contains('pov-char')) return false;
   if (S.state.dream) return true;            // 梦里他一定在场
+  if (S.state.self_out) return false;        // 这一场根本是别人的戏（平井线、她一个人）：帳不站在这儿
   return !S.state.apart;
 }
 function healSprite(force) {
@@ -782,7 +783,8 @@ function syncPovUi(pov, instant) {
   // 梦里他就在眼前，不能因为「现实里分开了」把立绘藏掉。
   const apartNow = !!(S.state && S.state.apart) && !(S.state && S.state.dream);
   document.body.classList.toggle('apart', apartNow);
-  syncSpritePresence(apartNow, !!instant);
+  const selfOut = !!(S.state && S.state.self_out) && !(S.state && S.state.dream);
+  syncSpritePresence(apartNow || selfOut, !!instant);
   syncFormUI();
   document.body.classList.toggle('timeline-e', String(effectiveTimeline() || '').toUpperCase() === 'E');
   const b = $('#btnPov');
