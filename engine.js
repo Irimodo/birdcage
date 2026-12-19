@@ -210,7 +210,7 @@ const NARRATION_RULE = `【旁白写法 · 只照原包，不许自己发挥】
 6. 形容词连用、叠字抒情：「温柔的、怜惜的、带着笑意的目光」。
 7. 第三人称叙述：「実雪：」「帳：」；旁白里不加引号、不加名字。
 8. 用旁白代替台词：「他说没关系」「他的声音很轻，说没关系」——他说出口的话必须写成「」台词。
-9. 给人物加原包没有的东西：平井鏡太郎不戴眼镜，帳也不戴；不给他们加手杖、香烟、怀表链。（例外：平井的手套是他自己的设定，洁癖，一直戴着，可以写。）
+9. 给人物加原包没有的东西：平井鏡太郎不戴眼镜，帳也不戴；不给他们加手杖、香烟、怀表链。（例外：平井的手套是他的设定，洁癖，一直戴着——但那是常态，别反复点：一段回复里最多提一次，不要每句都写「戴着白手套的手」。）
 四、范句（原包原文，照这个长度和口气）
 「母亲大人又笑了。」
 「然而那双眼睛的深处没有在笑。」
@@ -2973,6 +2973,23 @@ async function chat(body) {
       }
     }
   }
+/* 手套是他的常态，不是每句都要点一次。同一段回复里从第二处起，把「戴着白手套的」这类定语删掉，
+   句子照样通顺，人也不会变成只剩一只手套。 */
+function limitGloveMentions(text) {
+  let seen = 0;
+  return String(text || '').split('\n').map((ln) => {
+    if (!/手套/.test(ln)) return ln;
+    const out = ln.replace(/(?:戴着|戴|摘下)?(?:白|白色)手套(的)?/g, (m, de, off, str) => {
+      seen += 1;
+      if (seen <= 1) return m;                    // 第一处保留原样
+      const after = str.slice(off + m.length, off + m.length + 1);
+      if (/[手脸肩臂腕腿额]/.test(after)) return '';   // 「戴着白手套的手」→「手」
+      return de ? '手套的' : '手套';                    // 其余只留「手套」
+    });
+    return out.replace(/[，、]\s*([，、])/g, '$1');
+  }).join('\n').replace(/\n{3,}/g, '\n\n');
+}
+  if (channel === 'offline') reply = limitGloveMentions(reply);
   if (channel === 'offline' && Object.keys(applied).length) saveState(applied);
   // 记忆只由每 30 轮的自动总结写入；忽略模型偶尔漏出的 @@MEMO，避免又变成一句话一条。
   // addMemory(parsed.memos);
