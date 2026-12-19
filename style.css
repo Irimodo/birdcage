@@ -2138,3 +2138,17 @@ body.portrait .guest-sprite.solo {
   opacity: .55; text-transform: uppercase;
 }
 .group .sub-h:first-of-type { margin-top: 4px; }
+
+
+/* ── 折叠头做大一点，手指不容易点错（build 251） ─────────── */
+.group { margin: 22px 0 0; }
+.group .acc-h {
+  min-height: 52px;                 /* 整行都是可点区域，不再只有一行小字 */
+  padding: 16px 4px 14px;
+  margin: -6px -4px 0;
+  border-radius: 10px;
+  transition: background .15s ease;
+}
+.group .acc-h:active { background: rgba(200,169,122,.10); }
+body.touch .group .acc-h { min-height: 64px; padding: 18px 6px 16px; }
+.group.closed { margin-bottom: 10px; }
