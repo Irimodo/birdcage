@@ -1506,6 +1506,7 @@ function buildSystemBlocks(cfg, channel, pov, query) {
     channel === 'online' ? '' : AWAY_RULE,
     channel === 'online' ? '' : NARRATION_RULE,
     channel === 'online' ? '' : CHOICE_RULE,
+    channel === 'online' ? '' : affectionBlock(st),
     channel === 'online' ? stickerBlocks() : '',
     recentMemoPin(),
     langMode(cfg) === 'zh' ? LANG_ZH_LOCK : '',
@@ -2498,17 +2499,68 @@ const GUEST_INVITE_RULE = `【三个人一起｜硬规则，压过人设里“�
 7. 一轮里配角最多一个，而且必须是这一轮真的在场的那一个；拿不准就不写配角，只写帳。
 8. 提防有明确开关，别日常化：平井只是同学、朋友、三个人一起闹的时候，帳对他跟对别的同学没两样。只有当平井单独暗中接近實雪、有人可能伤害她、或者平井把话说到“要她／要让她变成我的东西”这一层，帳才冷下来——先查清事实，再当面划线（「不许再靠近實雪了」），話狠但不吼，事后还会反省“说得有点过分了”。不冷笑、不背后使绊、不在她面前贬低平井、不禁止她见平井。`;
 
+/* ── 好感度（build 272）──────────────────────────
+   模型在她说了讨人喜欢／让人扫兴的话之后写一行：
+     @@AFF kagami +2
+   只有配角有数值，帳不算。数值不给她看，只影响态度与邀约的松紧。 */
+const AFF_NAMES = { kagami: '平井', kyoko: '京子', kaho: '香穗留', akatsuki: '暁' };
+const AFF_ALIAS = [
+  ['kagami', /平井|鏡太郎|镜太郎|ヒライ/i],
+  ['kyoko', /京子/i],
+  ['kaho', /香穗留|香穂留/i],
+  ['akatsuki', /暁|晓/i],
+];
+function normAffKey(s) {
+  const t = String(s || '').trim();
+  const low = t.toLowerCase();
+  if (AFF_NAMES[low]) return low;
+  for (const [k, re] of AFF_ALIAS) if (re.test(t) || re.test(low)) return k;
+  return '';
+}
+function affOf(st) {
+  const a = (st && st.aff) || {};
+  const out = {};
+  Object.keys(AFF_NAMES).forEach((k) => { out[k] = Math.max(0, Math.min(100, Number(a[k]) || 0)); });
+  return out;
+}
+function pullAff(raw) {
+  const str = String(raw || '');
+  const aff = {};
+  const text = str.split(/\r?\n/).filter((ln) => {
+    const m = ln.trim().match(/^@@AFF\s*[:：]?\s*(.+)$/i);
+    if (!m) return true;
+    const body = m[1].replace(/[，,]/g, ' ');
+    const parts = body.split(/\s+/).filter(Boolean);
+    const key = normAffKey(parts[0] || body);
+    const num = (body.match(/([+-]?\d+)/) || [])[1];
+    if (key && num) aff[key] = (aff[key] || 0) + Number(num);
+    return false;
+  }).join('\n');
+  return { text, aff };
+}
+function affectionBlock(st) {
+  const aff = affOf(st);
+  const line = Object.keys(AFF_NAMES).map((k) => AFF_NAMES[k] + ' ' + aff[k]).join(' · ');
+  return `【好感度 · 只影响他们，不影响帳】
+现在：${line}（0–100）
+- 数值低（0–29）：客气但保持距离，被约出门会找理由推掉；被夸也只是淡淡应一声。
+- 30–59：愿意搭话、会多看你两眼；被约出门会说「看情况」，不主动。
+- 60–79：明显亲近，会等你、会记住你说过的小事；被约出门多半答应。
+- 80 以上：主动找你、愿意为你挪开自己的安排，被约几乎不会拒绝。
+她的回应让你高兴、觉得被在意，就写 @@AFF 名字 +1（最多 +3）；让你不快、被敷衍，就 -1。一轮最多一条；帳没有这个数值，不要给帳写。不要把这行念出来，也不要跟她解释这些数字。`;
+}
+
 /* ── 选项（build 268）─────────────────────────────
    模型要给她「点一下就行」的选择时，回复末尾这样写：
      @@CHOICE
      好呀
      拒绝
    这两行不进正文，只交给前端画成按钮。 */
-const CHOICE_RULE = `【选项 · 只有真要她点头或摇头时才给】
-- 这一轮你问了她一个需要回答的事（约她放学一起走、要不要某样东西、两个人／两个地方选一个），才在回复的**最末尾**另起一行写 @@CHOICE，接着每行一个选项，写 2 个（最多 3 个）。
-- 选项就是她要说出口的话，短，10 个字以内，不加引号、不加序号、不加减号。
-- 两个选项要有分别：一个顺着你，一个拒绝或者另一个方向。不要写「沉默」「随你」「……」这种让她没法选的。
-- 普通聊天、她已经说了一大段、或者这一段几乎都是动作和旁白的时候，不要给选项，尤其不要每轮都给。
+const CHOICE_RULE = `【选项 · 很少用到，别滥用】
+- 默认不给。绝大多数回合都不要写 @@CHOICE，她正常说话、你正常回就行。
+- 只有**真的会改变接下来的事**的时候才给：正式的邀约（约她去某处、约她放学一起走）、需要她当场点头或摇头、在两个明显不同的去处之间选一个。寒暄、追问、普通的问题、她已经在说话，全都不给。
+- 给就写在回复的**最末尾**：另起一行 @@CHOICE，接着每行一个选项，写 2 个（最多 3 个）。
+- 选项就是她要说出口的话，短，10 个字以内，不加引号、不加序号、不加减号；两个选项要有分别（一个顺着、一个推掉），不要写「沉默」「随你」「……」。
 - @@CHOICE 上面那一行要是你问她的话，不能是旁白。`;
 function pullChoices(s) {
   const str = String(s || '');
@@ -2787,10 +2839,27 @@ async function chat(body) {
       return { ok: false, error: msg, need_key: /API 地址|API Key/.test(msg) };
     }
   }
-  // 选项：在 splitReply 之前摘出来（它会把 @@ 开头的行当指令删掉）
-  const choiceOut = pullChoices(raw);
+  // 选项 / 好感：在 splitReply 之前摘出来（它会把 @@ 开头的行当指令删掉）
+  const affOut = pullAff(raw);
+  const choiceOut = pullChoices(affOut.text);
   const rawText = choiceOut.text;
-  const choices = choiceOut.choices;
+  let choices = choiceOut.choices;
+  // 上一两轮刚给过选项，这一轮就不再给，免得每句话都在问
+  if (choices.length) {
+    const hNow = loadHistory()[channel] || [];
+    const lastAssist = hNow.filter((x) => x && x.role === 'assistant').slice(-3);
+    if (lastAssist.some((x) => Array.isArray(x.ch) && x.ch.length)) choices = [];
+  }
+  let affNow = null;
+  if (Object.keys(affOut.aff).length) {
+    const merged = affOf(loadState());
+    Object.keys(affOut.aff).forEach((k) => {
+      if (!(k in merged)) return;
+      merged[k] = Math.max(0, Math.min(100, merged[k] + affOut.aff[k]));
+    });
+    saveState({ aff: merged });
+    affNow = merged;
+  }
   const parsed = splitReply(rawText);
   let reply = langMode(cfg) === 'zh' ? parsed.reply : fixTranslationPronouns(parsed.reply);
   if (isOnlineChannel(channel)) reply = onlineFilter(reply);
@@ -3024,10 +3093,10 @@ async function chat(body) {
       thumbs.length ? { img: thumbs } : null,
     ), channel);
   appendChat('assistant', reply,
-    Object.assign({ pov }, inDream ? { dream: true } : (inFlash ? { flash: true } : {}), Object.keys(applied).length ? { state: applied } : null), channel);
+    Object.assign({ pov }, inDream ? { dream: true } : (inFlash ? { flash: true } : {}), Object.keys(applied).length ? { state: applied } : null, choices.length ? { ch: choices } : null), channel);
   if (channel === 'offline') { clearTouches(); clearScene(); clearJoin(); }
   if (!isOnlineChannel(channel)) tickSummary(cfg, channel);
-  return { ok: true, reply, choices, state: applied, memo: parsed.memos.length, dream: loadState().dream, dream_timeline: loadState().dream_timeline || '', dream_form: loadState().dream_form || '', dream_changed: dreamChanged,
+  return { ok: true, reply, choices, aff: affNow || affOf(loadState()), state: applied, memo: parsed.memos.length, dream: loadState().dream, dream_timeline: loadState().dream_timeline || '', dream_form: loadState().dream_form || '', dream_changed: dreamChanged,
     flashback: !!loadState().flashback, flash_changed: flashChanged, flash_child: flashChild, sticker: stickerName, model: (cfg.api || {}).model || '' };
 }
 

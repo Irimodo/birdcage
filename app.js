@@ -1965,7 +1965,11 @@ async function sendChat(payload) {
       if (S.chatView === 'chat' && channel === curChannel()) await playOnlineReply(res.reply || '');
       else renderChatList();
     }
-    else { await playReply(res.reply || ''); showChoices(res.choices); }
+    else {
+      await playReply(res.reply || '');
+      showChoices(res.choices);
+      if (res.aff) { S.state.aff = res.aff; renderAff(); }
+    }
   } catch (e) {
     typingBubble(false);
     if (payload.regen) await refreshAfterRegen(channel);
@@ -4171,6 +4175,7 @@ async function loadMemory() {
   try {
     const r = await getJSON('/api/memory?t=' + Date.now());
     S.memory = r.memory || [];
+    renderAff();
     renderMemory();
     renderDiary();
   } catch (e) {
@@ -4179,6 +4184,15 @@ async function loadMemory() {
     box.classList.remove('loading');
   }
 }
+function renderAff() {
+  const el = $('#affOut');
+  if (!el) return;
+  const aff = (S.state && S.state.aff) || {};
+  const names = { kagami: '平井', kyoko: '京子', kaho: '香穗留', akatsuki: '暁' };
+  const parts = Object.keys(names).filter((k) => Number(aff[k]) > 0).map((k) => names[k] + ' ' + Math.round(Number(aff[k])));
+  el.textContent = parts.length ? '好感 · ' + parts.join(' · ') + '（帳不在此列）' : '';
+}
+
 function renderMemory() {
   const box = $('#memLog');
   // 「关于她」的条目归日记那边，这里只放帳自己的记忆，避免同一件事两处重复。

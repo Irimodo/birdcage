@@ -274,29 +274,30 @@ html, body {
   left: 50%; bottom: 276px;
   transform: translateX(-50%);
   z-index: 12;
-  width: 520px; max-width: 82%;
+  width: 500px; max-width: 78%;
   display: flex; flex-direction: column;
-  padding: 10px 0;
-  background: rgba(9,7,6,.74);
-  border: 1px solid rgba(206,186,146,.60);
-  box-shadow: inset 0 0 0 3px rgba(0,0,0,.45), inset 0 0 0 4px rgba(206,186,146,.22), 0 10px 30px rgba(0,0,0,.55);
-  backdrop-filter: blur(2px);
+  gap: 12px;
+  pointer-events: none;
 }
 .choice {
+  pointer-events: auto;
   font: inherit;
   position: relative;
   display: block;
   width: 100%;
-  padding: 9px 22px 9px 52px;
+  min-height: 58px;
+  padding: 10px 22px 10px 50px;
   text-align: left;
   color: var(--text);
   font-size: 23px; letter-spacing: 1px; line-height: 1.5;
-  background: transparent;
-  border: 0;
+  background: rgba(9,7,6,.74);
+  border: 1px solid rgba(206,186,146,.60);
+  box-shadow: inset 0 0 0 3px rgba(0,0,0,.45), inset 0 0 0 4px rgba(206,186,146,.22), 0 8px 22px rgba(0,0,0,.5);
+  backdrop-filter: blur(2px);
   cursor: pointer;
   text-shadow: 1px 1px 0 var(--shadow), 0 1px 1px var(--shadow);
+  transition: background .15s, border-color .15s;
 }
-.choice + .choice { border-top: 1px solid rgba(206,186,146,.20); }
 .choice::before {
   content: "◆";
   position: absolute; left: 24px; top: 50%;
@@ -306,7 +307,10 @@ html, body {
   opacity: .45;
   transition: opacity .15s, transform .15s;
 }
-.choice:hover, .choice:active { background: rgba(206,186,146,.14); }
+.choice:hover, .choice:active {
+  background: rgba(24,18,14,.86);
+  border-color: rgba(226,206,166,.92);
+}
 .choice:hover::before, .choice:active::before { opacity: 1; transform: translateY(-50%) translateX(2px); }
 .choices[hidden] { display: none; }
 
