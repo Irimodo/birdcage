@@ -1812,6 +1812,7 @@ async function sendChat(payload) {
   if (S.waitFn) S.waitFn();          // 手动模式卡在等点击时，新消息直接放行
   S.retry = null;
   S.busy = true;
+  clearChoices();
   btnSend.disabled = true;
   btnSend.textContent = '…';
   if (isOnlineCh(channel)) typingBubble(true);
@@ -1964,7 +1965,7 @@ async function sendChat(payload) {
       if (S.chatView === 'chat' && channel === curChannel()) await playOnlineReply(res.reply || '');
       else renderChatList();
     }
-    else await playReply(res.reply || '');
+    else { await playReply(res.reply || ''); showChoices(res.choices); }
   } catch (e) {
     typingBubble(false);
     if (payload.regen) await refreshAfterRegen(channel);
@@ -2130,6 +2131,35 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', () => {
   try { localStorage.setItem(IDLE_SEEN_KEY, String(Date.now())); } catch (e) {}
 });
+
+/* ── 选项（build 268）：他问完话，底下给两三个按钮，点一下就算说出口 ── */
+const choicesEl = $('#choices');
+function clearChoices() {
+  if (!choicesEl) return;
+  choicesEl.hidden = true;
+  choicesEl.innerHTML = '';
+}
+function showChoices(list) {
+  if (!choicesEl) return;
+  clearChoices();
+  const arr = (Array.isArray(list) ? list : []).map((t) => String(t || '').trim()).filter(Boolean).slice(0, 3);
+  if (arr.length < 2) return;
+  arr.forEach((t) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'choice';
+    b.textContent = t;
+    b.onclick = () => {
+      clearChoices();
+      inputEl.value = t;
+      enqueue();
+      clearTimeout(S.queueTimer);
+      flushQueue();
+    };
+    choicesEl.appendChild(b);
+  });
+  choicesEl.hidden = false;
+}
 
 /* 首次打开：让模型演一个开场（只在没历史且已配置接口时） */
 async function opening() {

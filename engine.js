@@ -1505,6 +1505,7 @@ function buildSystemBlocks(cfg, channel, pov, query) {
     channel === 'online' ? '' : APART_RULE,
     channel === 'online' ? '' : AWAY_RULE,
     channel === 'online' ? '' : NARRATION_RULE,
+    channel === 'online' ? '' : CHOICE_RULE,
     channel === 'online' ? stickerBlocks() : '',
     recentMemoPin(),
     langMode(cfg) === 'zh' ? LANG_ZH_LOCK : '',
@@ -2497,6 +2498,37 @@ const GUEST_INVITE_RULE = `【三个人一起｜硬规则，压过人设里“�
 7. 一轮里配角最多一个，而且必须是这一轮真的在场的那一个；拿不准就不写配角，只写帳。
 8. 提防有明确开关，别日常化：平井只是同学、朋友、三个人一起闹的时候，帳对他跟对别的同学没两样。只有当平井单独暗中接近實雪、有人可能伤害她、或者平井把话说到“要她／要让她变成我的东西”这一层，帳才冷下来——先查清事实，再当面划线（「不许再靠近實雪了」），話狠但不吼，事后还会反省“说得有点过分了”。不冷笑、不背后使绊、不在她面前贬低平井、不禁止她见平井。`;
 
+/* ── 选项（build 268）─────────────────────────────
+   模型要给她「点一下就行」的选择时，回复末尾这样写：
+     @@CHOICE
+     好呀
+     拒绝
+   这两行不进正文，只交给前端画成按钮。 */
+const CHOICE_RULE = `【选项 · 只有真要她点头或摇头时才给】
+- 这一轮你问了她一个需要回答的事（约她放学一起走、要不要某样东西、两个人／两个地方选一个），才在回复的**最末尾**另起一行写 @@CHOICE，接着每行一个选项，写 2 个（最多 3 个）。
+- 选项就是她要说出口的话，短，10 个字以内，不加引号、不加序号、不加减号。
+- 两个选项要有分别：一个顺着你，一个拒绝或者另一个方向。不要写「沉默」「随你」「……」这种让她没法选的。
+- 普通聊天、她已经说了一大段、或者这一段几乎都是动作和旁白的时候，不要给选项，尤其不要每轮都给。
+- @@CHOICE 上面那一行要是你问她的话，不能是旁白。`;
+function pullChoices(s) {
+  const str = String(s || '');
+  const i = str.search(/@@CHOICE/i);
+  if (i < 0) return { text: str, choices: [] };
+  const head = str.slice(0, i).replace(/\s+$/, '');
+  const tail = str.slice(i).split(/\r?\n/).slice(1);
+  const opts = [];
+  for (const line of tail) {
+    let t = String(line || '').replace(/^[\s\-—–*・·•>]+/, '').replace(/[「」『』"]/g, '').trim();
+    if (!t) continue;
+    if (/^@@/.test(t)) break;
+    if (t.length > 16) t = t.slice(0, 16);
+    if (!opts.includes(t)) opts.push(t);
+    if (opts.length >= 3) break;
+  }
+  if (opts.length < 2) return { text: str, choices: [] };
+  return { text: head, choices: opts };
+}
+
 const GUEST_GATE_RULE = `【配角到场 · 硬规则】
 1. 平井鏡太郎不会自己出现。只有这几种情况可以写他到场：她这一句里叫了他／约了他／提了要三个人一起；或者上一轮已经约好、这一轮是照约来；或者你们本来就在同一个场合（学校教室、走廊、约好的聚会）。
 2. 以下理由一律不许用：正好路过、顺路、在走廊／楼梯间／店门口碰上、正好也在这家店、听见声音过来看看、来还东西、来找帳、被帳叫来（她没说要叫他之前）。
@@ -2755,7 +2787,11 @@ async function chat(body) {
       return { ok: false, error: msg, need_key: /API 地址|API Key/.test(msg) };
     }
   }
-  const parsed = splitReply(raw);
+  // 选项：在 splitReply 之前摘出来（它会把 @@ 开头的行当指令删掉）
+  const choiceOut = pullChoices(raw);
+  const rawText = choiceOut.text;
+  const choices = choiceOut.choices;
+  const parsed = splitReply(rawText);
   let reply = langMode(cfg) === 'zh' ? parsed.reply : fixTranslationPronouns(parsed.reply);
   if (isOnlineChannel(channel)) reply = onlineFilter(reply);
   else reply = plainNarration(dedupNarration(povFilter(reply, pov)));
@@ -2991,7 +3027,7 @@ async function chat(body) {
     Object.assign({ pov }, inDream ? { dream: true } : (inFlash ? { flash: true } : {}), Object.keys(applied).length ? { state: applied } : null), channel);
   if (channel === 'offline') { clearTouches(); clearScene(); clearJoin(); }
   if (!isOnlineChannel(channel)) tickSummary(cfg, channel);
-  return { ok: true, reply, state: applied, memo: parsed.memos.length, dream: loadState().dream, dream_timeline: loadState().dream_timeline || '', dream_form: loadState().dream_form || '', dream_changed: dreamChanged,
+  return { ok: true, reply, choices, state: applied, memo: parsed.memos.length, dream: loadState().dream, dream_timeline: loadState().dream_timeline || '', dream_form: loadState().dream_form || '', dream_changed: dreamChanged,
     flashback: !!loadState().flashback, flash_changed: flashChanged, flash_child: flashChild, sticker: stickerName, model: (cfg.api || {}).model || '' };
 }
 

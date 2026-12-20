@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="267">
+<html lang="zh-CN" data-build="268">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
 <link rel="icon" href="icon-192.png?v=22">
-<link rel="stylesheet" href="style.css?v=110">
+<link rel="stylesheet" href="style.css?v=111">
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
@@ -56,6 +56,9 @@
     <div class="say" id="say"></div>
     <div class="next-dot" id="nextDot"></div>
   </div>
+
+  <!-- 选项（照原包：压在对话框上方，点一下就算说出口） -->
+  <div class="choices" id="choices" hidden></div>
 
   <!-- 输入行（放在框外，保持框内只有台词） -->
   <div class="composerbar">
@@ -631,8 +634,8 @@
 </div>
 <script src="pure-data.js?v=82"></script>
 <script src="stickers.js?v=1"></script>
-<script src="engine.js?v=169"></script>
-<script src="app.js?v=167"></script>
+<script src="engine.js?v=170"></script>
+<script src="app.js?v=168"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>
