@@ -949,6 +949,7 @@ const NAME_HIM = '雅楽代 帳';
 const NAME_ME = '九重 実雪';
 const GUEST_NAMES = {
   kagami: '平井 鏡太郎',
+  kyoko: '京子',
   father: '雅樂代 暁',
   mother: '雅樂代 香穗留',
 };
@@ -974,12 +975,13 @@ function ambientSpeaker(scan) {
 /* 一行是谁说的：`鏡太郎[cold]：「…」` 归配角；「…」归帳；括号里是心声；其余是旁白/动作（不显示名字） */
 function parseLine(line) {
   const raw = String(line);
-  const m = raw.match(/^(?:(?:平井|雅[樂乐楽]代)\s*)?(鏡太郎|镜太郎|暁|香[穗穂]留|かほる)\s*(?:\[([A-Za-z_]+)\])?\s*[：:]\s*/);
+  const m = raw.match(/^(?:(?:平井|雅[樂乐楽]代)\s*)?(鏡太郎|镜太郎|京子|暁|香[穗穂]留|かほる)\s*(?:\[([A-Za-z_]+)\])?\s*[：:]\s*/);
   if (m) {
     // 正则只有两个捕获组：组1＝名字，组2＝表情键。之前写成 m[2]/m[3]，
     // 名字永远取到 undefined，于是连正确的「鏡太郎：」都被解析成 mother。
     const n = m[1];
-    const gid = (n === '鏡太郎' || n === '镜太郎') ? 'kagami' : (n === '暁' ? 'father' : 'mother');
+    const gid = (n === '鏡太郎' || n === '镜太郎') ? 'kagami'
+      : (n === '京子' ? 'kyoko' : (n === '暁' ? 'father' : 'mother'));
     return { who: GUEST_NAMES[gid], guest: gid, face: (m[2] || 'calm').toLowerCase(),
       text: raw.slice(m[0].length), kind: 'say' };
   }
@@ -1016,11 +1018,26 @@ const NPC_ONLY_SAY_RE = /(?:^|\n)\s*(?:男同学|女同学|男同學|女同學|�
 const SELF_THIRD_RE = /雅[樂乐楽]代\s*(?:くん|君|さん|様)|帳\s*(?:くん|君)/;
 /* 旁白里点到的名字（「爱子听了我的话」「店員笑着」）：前一句是这种旁白时，
    下一句要是被错挂到帳头上，至少还能把名字找回来。 */
-const NPC_HEAD_RE = /^([\u4e00-\u9fff]{2,3})(?=听|聽|说|說|看|笑|皱|皺|抬|低|凑|湊|点|點|摇|搖|叹|嘆|站|坐|伸|把|用|问|問|答|愣|楞|抿|哼|瞪|转|轉|靠|叫|缩|縮|歪|弯|彎|侧|側|扶|拍|推|拉)/;
+const NPC_HEAD_RE = /^([\u4e00-\u9fff]{2,3})(?:小姐|女士|さん|君|くん|先生)?(?=听|聽|说|說|看|笑|皱|皺|抬|低|凑|湊|点|點|摇|搖|叹|嘆|站|坐|伸|把|用|问|問|答|愣|楞|抿|哼|瞪|转|轉|靠|叫|缩|縮|歪|弯|彎|侧|側|扶|拍|推|拉|正|走|端|拿)/;
 function npcHeadName(text) {
   const m = String(text || '').match(NPC_HEAD_RE);
   return (m && isAmbientName(m[1])) ? m[1] : '';
 }
+/* 显示层兜底：旁白里正在写京子（「京子小姐正拿着托盘…」），紧跟着一句却挂在帳名下，
+   句子里还是「わね／のよ／かしら」这种女性语尾、也没有他的自称（俺／僕）——那这句是京子说的，
+   台词归她、立绘也换成她。 */
+const HIM_SELF_RE = /(俺|僕|おれ|ぼく)/;
+const FEM_TAIL_RE = /(わね|わよ|のよ|かしら|だわ|ですわ|ませんわ|いやだわ|のよね)/;
+function fixKyokoSpeaker(it, recentNar) {
+  if (!it || it.guest || it.who !== NAME_HIM) return it;
+  if (it.kind !== 'say') return it;
+  const t = String(it.text || '');
+  if (HIM_SELF_RE.test(t)) return it;
+  if (!FEM_TAIL_RE.test(t)) return it;
+  if (!/京子/.test(String(recentNar || ''))) return it;
+  return Object.assign({}, it, { who: '京子', guest: 'kyoko', face: it.face || null });
+}
+
 function fixSelfThirdSpeaker(it, lastNpc) {
   if (!it || it.guest || it.who !== NAME_HIM) return it;
   if (it.kind !== 'say' && it.kind !== 'inner') return it;
@@ -1576,10 +1593,15 @@ async function playReply(reply) {
   }
   let hitDone = '';
   let lastNpc = '';
+  let recentNar = '';
   for (let i = 0; i < items.length; i++) {
     if (items[i].ambient && items[i].who) lastNpc = items[i].who;
     else { const h = npcHeadName(items[i].text); if (h) lastNpc = h; }
-    const it = fixSelfThirdSpeaker(items[i], lastNpc);
+    let it = fixKyokoSpeaker(items[i], recentNar);
+    it = fixSelfThirdSpeaker(it, lastNpc);
+    if (it.kind === 'nar' || it.ambient) {
+      recentNar = (recentNar + '\n' + it.text).split('\n').slice(-4).join('\n');
+    } else if (HIM_SELF_RE.test(String(it.text || ''))) recentNar = '';
     healSprite(false);   // 每一句开播前校正一次：不该消失的人别消失
     if (it.guest) {
       S.state.guest = it.guest;
@@ -1589,6 +1611,8 @@ async function playReply(reply) {
     } else if (it.ambient) {
       setSpeaker(it.who);
     } else {
+      /* 京子刚替帳说完一句，下一句回到帳：把客人位让出来，帳的立绘要回来 */
+      if (S.state.guest === 'kyoko') { S.state.guest = ''; S.guestFace = ''; setGuest(''); }
       if (S.state.guest) setGuest(S.state.guest, S.guestFace || 'calm');
       if (it.face) {
         S.state.expression = it.face;
