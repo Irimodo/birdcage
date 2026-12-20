@@ -2139,6 +2139,19 @@ function clearChoices() {
   choicesEl.hidden = true;
   choicesEl.innerHTML = '';
 }
+function placeChoices() {
+  if (!choicesEl) return;
+  const dlg = $('#dialog');
+  if (!dlg) return;
+  // 舞台整体有缩放，竖屏时对话框还会变高：先按基准放，再按实际渲染结果校正一次。
+  choicesEl.style.bottom = '276px';
+  const dr = dlg.getBoundingClientRect();
+  const cr = choicesEl.getBoundingClientRect();
+  const scale = dr.height / (dlg.offsetHeight || 1) || 1;
+  const cur = 276;
+  const next = cur + (cr.bottom - (dr.top - 14)) / scale;
+  choicesEl.style.bottom = Math.max(20, Math.round(next)) + 'px';
+}
 function showChoices(list) {
   if (!choicesEl) return;
   clearChoices();
@@ -2159,7 +2172,9 @@ function showChoices(list) {
     choicesEl.appendChild(b);
   });
   choicesEl.hidden = false;
+  placeChoices();
 }
+window.addEventListener('resize', () => { if (choicesEl && !choicesEl.hidden) placeChoices(); });
 
 /* 首次打开：让模型演一个开场（只在没历史且已配置接口时） */
 async function opening() {
