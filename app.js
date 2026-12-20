@@ -281,7 +281,27 @@ async function boot() {
     }
   }
 }
-document.addEventListener('DOMContentLoaded', boot);
+document.addEventListener('DOMContentLoaded', () => {
+  /* 启动失败时别只给一块白屏：把错误摆出来，再给一个重载按钮。
+     最常见的是浏览器缓存了半旧的文件，重载一次就好。 */
+  const fail = (e) => {
+    if (document.getElementById('bootFail')) return;
+    const msg = (e && (e.stack || e.message)) || String(e || '未知错误');
+    const d = document.createElement('div');
+    d.id = 'bootFail';
+    d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#12100e;color:#e8dcc8;font:15px/1.7 -apple-system,sans-serif;padding:28px 20px;overflow:auto;';
+    d.innerHTML = '<div style="font-size:17px;margin-bottom:10px">页面没能启动</div>'
+      + '<div style="opacity:.75;margin-bottom:16px">多半是缓存里留着旧的脚本。点下面重载一次；还不行就把这段发我。</div>'
+      + '<button id="bootReload" style="font:inherit;padding:10px 18px;margin-bottom:18px;background:#2a2118;color:#e8dcc8;border:1px solid #6b5a45;border-radius:8px">重载页面</button>'
+      + '<pre style="white-space:pre-wrap;font-size:12px;opacity:.6"></pre>';
+    document.body.appendChild(d);
+    d.querySelector('pre').textContent = msg;
+    d.querySelector('#bootReload').onclick = () => location.reload();
+  };
+  window.addEventListener('error', (e) => fail(e.error || e.message));
+  window.addEventListener('unhandledrejection', (e) => fail(e.reason));
+  try { boot().catch(fail); } catch (e) { fail(e); }
+});
 
 /* ---------------- 素材下拉 ---------------- */
 /* 背景按类别分组（build 258）：雅乐代邸 / 公寓 / 街道 / 学校 / 咖啡馆 / 百货店 / 交通 / 天空 / 其他。
