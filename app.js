@@ -2118,6 +2118,15 @@ setInterval(() => {
   if (document.hidden) return;
   try { localStorage.setItem(IDLE_SEEN_KEY, String(Date.now())); } catch (e) {}
 }, 20000);
+// 她把页面切到后台很久再切回来：同样算「挂机」，回来时问一句。
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  let last = 0;
+  try { last = Number(localStorage.getItem(IDLE_SEEN_KEY) || 0) || 0; } catch (e) { last = 0; }
+  const gapMin = last ? (Date.now() - last) / 60000 : 0;
+  idleMarkAct();
+  if (gapMin > idleMinutes() && idleMinutes() > 0) idleAsk(gapMin);
+});
 window.addEventListener('pagehide', () => {
   try { localStorage.setItem(IDLE_SEEN_KEY, String(Date.now())); } catch (e) {}
 });
