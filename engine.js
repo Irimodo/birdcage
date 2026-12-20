@@ -2608,6 +2608,8 @@ async function chat(body) {
   const images = imageNotes.map((n) => n.data);
   const thumbs = imageNotes.map((n) => n.thum).filter((x) => typeof x === 'string' && x);
   const isContinue = body.continue === true;
+  // 发呆/挂机：程序替他主动开口，这句不是她打的字，不进历史。
+  const isIdle = body.idle === true;
   if (isContinue) {
     // 续写：她没打字，让他把上一轮的反应/动作自然往下接；明确不许替她写台词。
     text = '（她没有说话，在等你接着上一轮继续：把你上一轮的反应、动作或台词自然往下写，不要替她写台词或动作）';
@@ -2979,7 +2981,7 @@ async function chat(body) {
   const inDream = !isOnlineChannel(channel) && !!loadState().dream;
   const inFlash = !isOnlineChannel(channel) && !inDream && !!loadState().flashback;
   const flashMark = inFlash ? { flash: true } : {};
-  appendChat('user', histText,
+  if (!isIdle) appendChat('user', histText,
     Object.assign(
       dreamChanged === 'enter' ? { pov, dream: true, dreamEnter: true }
         : Object.assign(inDream ? { pov, dream: true } : { pov }, inDream ? {} : flashMark),

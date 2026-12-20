@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="265">
+<html lang="zh-CN" data-build="266">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -275,6 +275,11 @@
           </select>
         </div>
         <span class="mini">跟随现实：现实几点，剧情就是几点。剧情自有时间：可以「几天后」往下跳。</span>
+        <div class="field">
+          <label>发呆多久他会问一句（分钟）</label>
+          <input type="number" id="fIdleMin" min="0" max="600" step="1">
+        </div>
+        <span class="mini">填 0 就关掉。挂机、或者关掉页面很久之后再打开，他都会问你怎么一直不动；这期间剧情时间不往前走。</span>
         <div class="field">
           <label>梦境</label>
           <button class="btn" id="btnDream" type="button">进到梦里</button>
@@ -626,8 +631,8 @@
 </div>
 <script src="pure-data.js?v=82"></script>
 <script src="stickers.js?v=1"></script>
-<script src="engine.js?v=168"></script>
-<script src="app.js?v=165"></script>
+<script src="engine.js?v=169"></script>
+<script src="app.js?v=166"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>

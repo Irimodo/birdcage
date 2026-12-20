@@ -271,6 +271,8 @@ async function boot() {
   setTimeout(() => $('#splash').remove(), 700);
 
   const hasHistory = hist.length > 0;
+  idleBoot();
+  idleMarkAct();
   if (!hasHistory && !S.histOnline.length) {
     if ((S.cfg.api || {}).has_key) {
       opening();
@@ -2043,6 +2045,82 @@ function onRetryClick() {
 }
 retryBtn.onclick = onRetryClick;
 if (lineRetry) lineRetry.onclick = onRetryClick;
+
+/* ── 发呆 / 挂机（build 266）──────────────────────────
+   她在页面上长时间不动，或者关掉页面很久才回来：他去问一句，剧情里的时间不往前走。
+   时间由「发呆多久」那个设置控制，填 0 就关。 */
+const IDLE_SEEN_KEY = 'birdcage_last_seen_v1';
+let idleLastAct = Date.now();
+let idleAsked = false;
+function idleMarkAct() { idleLastAct = Date.now(); idleAsked = false; }
+function idleMinutes() {
+  const v = Number(((S.cfg || {}).prompt || {}).idle_min);
+  return Number.isFinite(v) ? Math.max(0, Math.min(600, v)) : 10;
+}
+function idleCanRun() {
+  return idleMinutes() > 0 && !S.busy && !document.hidden && S.mode === 'offline'
+    && !!((S.cfg || {}).api || {}).has_key;
+}
+function idleNote(mins) {
+  const m = Math.max(0, Math.round(mins));
+  const freeze = '剧情里的时间没有前进：还停在刚才那一刻，最多过去一两分钟。不要写时间流逝、不要换天色、不要问她去哪儿了、也不要写「好久不见」。';
+  return m >= 1
+    ? '（现实里她大约离开了 ' + m + ' 分钟才回到这里。' + freeze + '你一直在旁边等着，先注意到她在发呆，问一句她怎么一直不动。）'
+    : '（她好一会儿没有出声，只是坐在那里发呆，一个字也没说。' + freeze + '先注意到她在发呆，问一句她怎么一直不动。）';
+}
+async function idleAsk(mins) {
+  if (!idleCanRun()) return;
+  S.busy = true;
+  btnSend.disabled = true;
+  try {
+    const res = await getJSON('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: idleNote(mins),
+        idle: true,
+        channel: 'offline',
+        pov: currentPov(),
+      }),
+    });
+    if (res && res.ok) {
+      if (res.state) await applyState(res.state, false);
+      await playReply(res.reply || '');
+    }
+  } catch (e) { /* 静默，不打扰 */ }
+  finally {
+    S.busy = false;
+    btnSend.disabled = false;
+    btnSend.textContent = '发送';
+  }
+}
+function idleTick() {
+  if (!idleCanRun() || idleAsked) return;
+  const lim = idleMinutes() * 60000;
+  if (Date.now() - idleLastAct < lim) return;
+  idleAsked = true;
+  idleAsk(0);
+}
+function idleBoot() {
+  let last = 0;
+  try { last = Number(localStorage.getItem(IDLE_SEEN_KEY) || 0) || 0; } catch (e) { last = 0; }
+  const gapMin = last ? (Date.now() - last) / 60000 : 0;
+  try { localStorage.setItem(IDLE_SEEN_KEY, String(Date.now())); } catch (e) {}
+  if (gapMin > idleMinutes() && idleMinutes() > 0 && (S.histOffline || []).length) {
+    setTimeout(() => idleAsk(gapMin), 900);
+  }
+}
+['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((ev) => {
+  document.addEventListener(ev, idleMarkAct, { passive: true });
+});
+setInterval(idleTick, 30000);
+setInterval(() => {
+  if (document.hidden) return;
+  try { localStorage.setItem(IDLE_SEEN_KEY, String(Date.now())); } catch (e) {}
+}, 20000);
+window.addEventListener('pagehide', () => {
+  try { localStorage.setItem(IDLE_SEEN_KEY, String(Date.now())); } catch (e) {}
+});
 
 /* 首次打开：让模型演一个开场（只在没历史且已配置接口时） */
 async function opening() {
@@ -4561,6 +4639,7 @@ function fillPanel() {
   $('#fBgm').value = c.ui.bgm || 'auto';
   const pr = c.prompt || {};
   if ($('#fTimeMode')) $('#fTimeMode').value = pr.time_mode === 'fiction' ? 'fiction' : 'sync';
+  if ($('#fIdleMin')) $('#fIdleMin').value = Number.isFinite(Number(pr.idle_min)) ? Number(pr.idle_min) : 10;
   if ($('#fHeroName')) $('#fHeroName').value = pr.hero_name || '';
   if ($('#fHeroNote')) $('#fHeroNote').value = pr.hero_note || '';
   $('#fHist').value = pr.history_turns ?? 12;
@@ -4747,6 +4826,7 @@ $('#btnSave').onclick = async () => {
         sweetness: sv === '' ? 1 : Math.max(0, Math.min(2, Number(sv))),
         lang: ($('#fLang') && $('#fLang').value === 'zh') ? 'zh' : 'bi',
         time_mode: ($('#fTimeMode') && $('#fTimeMode').value === 'fiction') ? 'fiction' : 'sync',
+        idle_min: $('#fIdleMin') ? Math.max(0, Math.min(600, Number($('#fIdleMin').value) || 0)) : 10,
         hero_name: ($('#fHeroName') && $('#fHeroName').value.trim()) || '',
         hero_note: ($('#fHeroNote') && $('#fHeroNote').value.trim()) || '',
       },
