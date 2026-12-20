@@ -823,7 +823,8 @@ function syncPovUi(pov, instant) {
   const apartNow = !!(S.state && S.state.apart) && !(S.state && S.state.dream);
   document.body.classList.toggle('apart', apartNow);
   const selfOut = !!(S.state && S.state.self_out) && !(S.state && S.state.dream);
-  syncSpritePresence(apartNow || selfOut, !!instant);
+  /* 帳视角：叙述者就是帳自己，画面里不能再站一个他——否则配角会走到正中压在他身上 */
+  syncSpritePresence(apartNow || selfOut || isChar, !!instant);
   syncFormUI();
   document.body.classList.toggle('timeline-e', String(effectiveTimeline() || '').toUpperCase() === 'E');
   const b = $('#btnPov');
