@@ -2672,6 +2672,17 @@ function tobariLeftStage(reply) {
   const spokeAfter = lines.slice(idx + 1).some((ln) => /^(?:雅[樂乐楽]代\s*)?(?:帳|帐)\s*(?:\[[^\]]*\])?\s*[：:]/.test(ln.trim()));
   return !spokeAfter;
 }
+function gloveFilter(text) {
+  /* 手套这个描写一次都不要：整句摘掉 */
+  if (!text) return text;
+  const bad = /手套|手袋/i;
+  return String(text).split('\n').map((line) => {
+    if (!bad.test(line)) return line;
+    const segs = line.match(/[^。！？!?]*[。！？!?]?/g) || [line];
+    return segs.filter((s) => s && !bad.test(s)).join('').trim();
+  }).filter((l) => /[0-9A-Za-z\u3040-\u30ff\u4e00-\u9fff]/.test(l)).join('\n');
+}
+
 async function chat(body) {
   const cfg = loadConfig();
   let text = String(body.text || '').trim();
@@ -2858,7 +2869,7 @@ async function chat(body) {
     saveState({ aff: merged });
     affNow = merged;
   }
-  const parsed = splitReply(rawText);
+  const parsed = splitReply(gloveFilter(rawText));
   let reply = langMode(cfg) === 'zh' ? parsed.reply : fixTranslationPronouns(parsed.reply);
   if (isOnlineChannel(channel)) reply = onlineFilter(reply);
   else reply = plainNarration(dedupNarration(povFilter(reply, pov)));
