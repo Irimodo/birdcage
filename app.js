@@ -4188,9 +4188,9 @@ function renderAff() {
   const el = $('#affOut');
   if (!el) return;
   const aff = (S.state && S.state.aff) || {};
-  const names = { kagami: '平井', kyoko: '京子', kaho: '香穗留', akatsuki: '暁' };
+  const names = { kagami: '平井', kyoko: '京子' };
   const parts = Object.keys(names).filter((k) => Number(aff[k]) > 0).map((k) => names[k] + ' ' + Math.round(Number(aff[k])));
-  el.textContent = parts.length ? '好感 · ' + parts.join(' · ') + '（帳不在此列）' : '';
+  el.textContent = parts.length ? '好感 · ' + parts.join(' · ') : '';
 }
 
 function renderMemory() {
