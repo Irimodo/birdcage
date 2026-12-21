@@ -279,7 +279,7 @@
    "grin": {
     "file": "sprite/chou_near/smirk.png.webp",
     "source": "21.png",
-    "label": "痛苦·无助·尴尬",
+    "label": "害怕·震惊·强颜欢笑",
     "size": [
      816,
      624
@@ -342,7 +342,7 @@
    "down": {
     "file": "sprite/chou_near/grimace.png.webp",
     "source": "17.png",
-    "label": "痛苦流汗（身体上）",
+    "label": "身体受伤·痛苦忍耐·流汗",
     "size": [
      816,
      624
@@ -360,7 +360,7 @@
    "surprised": {
     "file": "sprite/chou_near/startled.png.webp",
     "source": "22.png",
-    "label": "惊讶·吃惊·流汗",
+    "label": "流汗皱眉愣住",
     "size": [
      816,
      624
