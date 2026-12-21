@@ -1095,9 +1095,14 @@ function manifestDigest(cfg) {
   const guestLine = guests.length ? '配角（可出场）：' + guests.join('；') + '\n' : '';
   const exprNote = String((cfg || {}).timeline || '').toUpperCase() === 'E'
     ? '（时间锚点 E：小时候立绘，仅半身）'
-    : '（近景/半身两档共用同一套键）';
+    : '（近景能用的键见下一行；近景没有的键会自动退回半身）';
+  const nearKeys = Object.keys((man.sprite && man.sprite.near) || {})
+    .filter((k) => k !== 'silhouette')
+    .map((k) => k + '=' + (((man.sprite.near || {})[k] || {}).label || '')).join('，');
+  const nearLine = nearKeys ? '近景（dist=near）可用表情：' + nearKeys + '\n' : '';
   return '【可用素材 id（只能从这里选）】\n' +
     '表情键：' + exprs.join('，') + exprNote + '\n' +
+    nearLine +
     '距离：dist=far（半身） / dist=near（整屏近景特写）\n' +
     guestLine +
     '背景：' + bgs.join('，') + '\n' +

@@ -645,7 +645,9 @@ function setNear(dist, faceKey, instant) {
     healSprite(true);   // 特写退场时顺手校正一次（不播进场动画），别把半身留在隐藏态
     return;
   }
-  const item = near[faceKey] || near.normal;
+  /* 近景这档只有原包里真有的那几张脸；没有对应图就退回半身，
+     不要拿「normal」顶替——那正是以前近景表情跟剧情对不上的原因。 */
+  const item = near[faceKey] || null;
   if (!item) { el.classList.remove('show'); bust.classList.remove('away'); healSprite(true); return; }
   if (instant) el.style.transition = 'none';
   el.style.backgroundImage = 'url("' + assetUrl(item.file) + '")';
