@@ -288,7 +288,10 @@ const SCENE_PROMPT = `【视角地点判断 · 只做地点推理】你在一部
 4. 実雪住哪儿：解除婚约之后（锚点 A）她住自己的公寓/房间（bg_035「九重的房间（公寓）」或 bg_036/048 公寓外观）；结婚之后（锚点 C）住雅楽代邸；小时候（锚点 E）在九重家或雅楽代邸的庭院、走廊；中学时期（锚点 F）在九重家、学校或雅楽代邸。不要选“九重家旧宅”（已查封，不是可进入场景）。
 5. 帳去学校/上课：选学校（bg_084）；在教室里选 bg_132 或 bg_086。不要选咖啡厅。
 6. 不要选意象/特写背景（鸟笼、椿、信、礼物、葡萄酒、注射、漆黑、纯白、天空、夕阳、海等），只选能住人、能上学的实际地点。
-7. 输出必须是三行，不能多也不能少，不能解释：
+7. 「去上学」「上学路上」「到学校去」这类说法不是街景：只要目的是学校、又没有写“还在半路”，就当人已经到了学校——在教室里就是 bg_132（高中）／bg_086（小学），在走廊就是 bg_085 或 bg_043，站在校门口才用 bg_084。只有明确写“走在街上／路过商店街／还没到”才可以用 bg_015 这类街景。
+8. 当前记录已经是校内（bg_084／085／132／086／043）时，她这轮只是说“去上课”“回教室”“该去学校了”，一律保持在校内那张，不要退回街上。
+9. 街道（bg_015／116／118 等）不能当“赴约途中”的默认画面：只有明确写到“正在路上走、还没到”才用；到了目的地门口就换目的地。
+10. 输出必须是三行，不能多也不能少，不能解释：
 USER=bg_xxx|地点名
 CHAR=bg_xxx|地点名
 APART=0或1
@@ -1472,6 +1475,7 @@ function buildSystemBlocks(cfg, channel, pov, query) {
       '【当前距离】你们现在不在同一个地方。她在她那边看手机，你在你这边发消息；你看不见她的表情，她也不在你身边。'
     : timeBlock(cfg) + '\n' +
       '【当前场景】画面背景=' + st.background + '（' + bg + '）；表情=' + st.expression + '；BGM=' + st.bgm + '；CG=' + (st.cg || '无') + '\n' +
+      '【地点只认这一行】你现在就在「' + bg + '」。台词里出现“去学校／上课／出门”不等于已经换了地方，也不等于画面变成街上——除非旁白真的写出了到达的动作，否则照这个地点写。\n' +
       '【当前各自位置】実雪=' + userBg + '（' + userLabel + '）；帳=' + charBg + '（' + charLabel + '）；' +
       (st.apart ? '两人现在分开，不在同一地点。' : '两人现在在同一地点。') + '\n' +
       '【地点性质（必须遵守）】' + scenePlaceNote(st.background, bg);
@@ -3163,6 +3167,20 @@ async function judgePovScene(body) {
   let apart = am ? am[1] === '1' : !!st.apart;
   if (!bgItem(ub)) ub = userBg;
   if (!bgItem(cb)) cb = charBg;
+
+  /* 兜底：人本来就在学校里，这一轮只是“去上课／上学”这种说法，别把画面扔到街上 */
+  {
+    const streetRe = /街|道|路|通り|商店/;
+    const leaveRe = /放学|放學|回家|出校|门口|門前|离开|離開|走去|走在|在路上|还没到|還沒到/;
+    const schoolNow = SCHOOL_BG_RE.test(String(bgLabel(st.background) || ''));
+    const lastHer = String((hist.filter((m) => m.role === 'user').pop() || {}).content || '');
+    const wantsSchool = /上学|上學|学校|學校|教室|上课|上課|堂课|班/.test(lastHer);
+    if (schoolNow && wantsSchool && !leaveRe.test(lastHer) && streetRe.test(String(bgLabel(ub) || ''))) {
+      ub = userBg; cb = apart ? charBg : userBg;
+      if (!bgItem(ub)) ub = st.background;
+      if (!apart) cb = ub;
+    }
+  }
   if (!apart) {
     // 同处时两边必须使用同一张背景，优先沿用当前画面。
     if (bgItem(st.background) && (st.background === ub || st.background === cb)) { ub = cb = st.background; }
