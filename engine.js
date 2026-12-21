@@ -1099,7 +1099,8 @@ function manifestDigest(cfg) {
   const nearKeys = Object.keys((man.sprite && man.sprite.near) || {})
     .filter((k) => k !== 'silhouette')
     .map((k) => k + '=' + (((man.sprite.near || {})[k] || {}).label || '')).join('，');
-  const nearLine = nearKeys ? '近景（dist=near）可用表情：' + nearKeys + '\n' : '';
+  const nearLine = (nearKeys ? '近景（dist=near）可用表情：' + nearKeys + '\n' : '') +
+    '注意：近景的 surprised（流汗皱眉愣住）是**负面**的僵住——看见凶手、撞见可怕的东西、后背发凉那种，只在这类时候用；开心的惊喜、愉快的意外一律不要用它，改用 laugh／laugh_blush。\n';
   return '【可用素材 id（只能从这里选）】\n' +
     '表情键：' + exprs.join('，') + exprNote + '\n' +
     nearLine +
