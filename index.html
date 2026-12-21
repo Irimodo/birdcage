@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="277">
+<html lang="zh-CN" data-build="278">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -278,7 +278,12 @@
             <option value="fiction">剧情自有时间</option>
           </select>
         </div>
-        <span class="mini">跟随现实：现实几点，剧情就是几点。剧情自有时间：可以「几天后」往下跳。</span>
+        <span class="mini">跟随现实：现实几点，剧情就是几点，时间不会跳。剧情自有时间：可以「几天后」往下跳，角色会当真过了这么久。</span>
+        <div class="field">
+          <label>现在的剧情时间</label>
+          <input id="fStoryTime" type="text" maxlength="40" placeholder="例：订婚后第三天的傍晚">
+        </div>
+        <span class="mini">这一格是角色心里的「现在几点、哪一天」。她一说「过了几天」，这个值就往后加；也可以手动改或清空重来。</span>
         <div class="field">
           <label>发呆多久他会问一句（分钟）</label>
           <input type="number" id="fIdleMin" min="0" max="600" step="1">
@@ -635,8 +640,8 @@
 </div>
 <script src="pure-data.js?v=83"></script>
 <script src="stickers.js?v=1"></script>
-<script src="engine.js?v=175"></script>
-<script src="app.js?v=175"></script>
+<script src="engine.js?v=176"></script>
+<script src="app.js?v=176"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>

@@ -4733,6 +4733,7 @@ function fillPanel() {
   const pr = c.prompt || {};
   if ($('#fTimeMode')) $('#fTimeMode').value = pr.time_mode === 'fiction' ? 'fiction' : 'sync';
   if ($('#fIdleMin')) $('#fIdleMin').value = Number.isFinite(Number(pr.idle_min)) ? Number(pr.idle_min) : 10;
+  if ($('#fStoryTime')) $('#fStoryTime').value = String((S.state && S.state.story_time) || '');
   if ($('#fHeroName')) $('#fHeroName').value = pr.hero_name || '';
   if ($('#fHeroNote')) $('#fHeroNote').value = pr.hero_note || '';
   $('#fHist').value = pr.history_turns ?? 12;
@@ -4896,6 +4897,8 @@ $('#btnSave').onclick = async () => {
   };
   const key = $('#fKey').value.trim();
   if (key) api.key = key;
+  /* 剧情时间是存档字段，不进 config：她在设置里改了就直接落到 state 上 */
+  if ($('#fStoryTime')) saveState({ story_time: String($('#fStoryTime').value || '').trim().slice(0, 40) });
   const body = {
     config: {
       api: api,
