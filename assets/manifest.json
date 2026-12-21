@@ -270,7 +270,7 @@
    "normal": {
     "file": "sprite/chou_near/calm.png.webp",
     "source": "20.png",
-    "label": "平静·淡淡微笑（默认）",
+    "label": "为难·揶揄的笑",
     "size": [
      816,
      624
@@ -279,7 +279,7 @@
    "grin": {
     "file": "sprite/chou_near/smirk.png.webp",
     "source": "21.png",
-    "label": "得意坏笑·揶揄",
+    "label": "痛苦·无助·尴尬",
     "size": [
      816,
      624
@@ -288,7 +288,7 @@
    "grin_blush": {
     "file": "sprite/chou_near/warm_blush.png.webp",
     "source": "帳up7照.png",
-    "label": "温柔微笑·脸微红",
+    "label": "脸红微笑",
     "size": [
      816,
      624
@@ -297,7 +297,7 @@
    "closed_smile": {
     "file": "sprite/chou_near/eyes_closed.png.webp",
     "source": "帳up4.png",
-    "label": "闭眼微笑",
+    "label": "满足闭眼笑",
     "size": [
      816,
      624
@@ -306,7 +306,7 @@
    "laugh": {
     "file": "sprite/chou_near/open_smile.png.webp",
     "source": "帳up1.png",
-    "label": "开朗露齿笑",
+    "label": "阳光开朗咧嘴笑",
     "size": [
      816,
      624
@@ -324,7 +324,7 @@
    "awkward": {
     "file": "sprite/chou_near/flustered.png.webp",
     "source": "帳up6.png",
-    "label": "慌张·脸红冒汗（张嘴辩解）",
+    "label": "震惊·惊讶·意外",
     "size": [
      816,
      624
@@ -333,7 +333,7 @@
    "angry": {
     "file": "sprite/chou_near/mad.png.webp",
     "source": "12.png",
-    "label": "皱眉发火",
+    "label": "流汗·受伤（身体）",
     "size": [
      816,
      624
@@ -342,7 +342,7 @@
    "down": {
     "file": "sprite/chou_near/grimace.png.webp",
     "source": "17.png",
-    "label": "皱眉·为难不服（带汗）",
+    "label": "痛苦流汗（身体上）",
     "size": [
      816,
      624
@@ -351,7 +351,7 @@
    "sulk": {
     "file": "sprite/chou_near/pout.png.webp",
     "source": "sulk.png",
-    "label": "不满·嘟嘴",
+    "label": "不满嘟嘴",
     "size": [
      816,
      624
@@ -360,7 +360,7 @@
    "surprised": {
     "file": "sprite/chou_near/startled.png.webp",
     "source": "22.png",
-    "label": "惊讶·愣住",
+    "label": "惊讶·吃惊·流汗",
     "size": [
      816,
      624
@@ -369,7 +369,7 @@
    "threat": {
     "file": "sprite/chou_near/dark.png.webp",
     "source": "threat.png",
-    "label": "黑化·半脸阴影",
+    "label": "病娇黑化（较少出现）",
     "size": [
      816,
      624
@@ -378,7 +378,7 @@
    "silhouette": {
     "file": "sprite/chou_near/dark.png.webp",
     "source": "threat.png",
-    "label": "黑化·半脸阴影（极稀有）",
+    "label": "病娇黑化（较少出现）",
     "size": [
      816,
      624

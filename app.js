@@ -4899,8 +4899,14 @@ $('#btnSave').onclick = async () => {
   };
   const key = $('#fKey').value.trim();
   if (key) api.key = key;
-  /* 剧情时间是存档字段，不进 config：她在设置里改了就直接落到 state 上 */
-  if ($('#fStoryTime')) saveState({ story_time: String($('#fStoryTime').value || '').trim().slice(0, 40) });
+  /* 剧情时间是存档字段，不进 config：改了就在这里写回 state（走 pushState，不能直接叫引擎里的 saveState） */
+  if ($('#fStoryTime')) {
+    const stv = String($('#fStoryTime').value || '').trim().slice(0, 40);
+    if (stv !== String((S.state && S.state.story_time) || '')) {
+      S.state = Object.assign({}, S.state, { story_time: stv });
+      pushState({ story_time: stv });
+    }
+  }
   const body = {
     config: {
       api: api,
