@@ -1834,7 +1834,13 @@ async function ttsPump() {
 }
 /* 输入框边上的小喇叭：只读当前这一句，不点就不生成 */
 if ($('#lineVoice')) {
-  $('#lineVoice').onclick = () => {
+  /* 喇叭在对话框里面，点它会冒到对话框的翻页监听上，
+     所以按下就先掐住事件，别让它翻页 */
+  ['pointerdown', 'touchstart', 'mousedown'].forEach((ev) => {
+    $('#lineVoice').addEventListener(ev, (e) => { e.stopPropagation(); }, { passive: true });
+  });
+  $('#lineVoice').onclick = (e) => {
+    if (e) { e.stopPropagation(); e.preventDefault(); }
     if (TTS_Q.busy || TTS_Q.cur) { ttsStop(); toast('停了'); return; }
     if (!ttsReady()) { toast('先去设置里填语音的 Key、Group 和音色'); return; }
     const line = LAST_LINE || { text: sayEl().textContent, who: NAME_HIM };
@@ -2083,7 +2089,9 @@ $('#near').addEventListener('click', (e) => { if ($('#near').classList.contains(
 var sayHold = { timer: 0, fired: false, firedAt: 0, x: 0, y: 0 };
 
 /* 点对话框 = 跳过打字 / 直接下一句 */
-$('#dialog').addEventListener('click', () => {
+$('#dialog').addEventListener('click', (e) => {
+  /* 点的是右上角小喇叭：只放语音，不翻页 */
+  if (e.target && e.target.closest && e.target.closest('#lineVoice')) return;
   // 刚长按改过字，抬手那一下别顺带翻一页
   if (sayHold.fired && Date.now() - sayHold.firedAt < 1500) { sayHold.fired = false; return; }
   sayHold.fired = false;
