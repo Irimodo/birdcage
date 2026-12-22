@@ -1549,6 +1549,132 @@ function waitClick(ms) {
   });
 }
 
+/* ---------------- 语音（MiniMax T2A） ---------------- */
+const TTS_Q = { list: [], busy: false, cur: null };
+function ttsCfg() { return (S.cfg && S.cfg.tts) || {}; }
+function ttsReady() {
+  const t = ttsCfg();
+  return Number(t.on) === 1 && !!String(t.key || '').trim() && !!String(t.voice || '').trim() && !!String(t.group || '').trim();
+}
+function ttsBase() {
+  const t = ttsCfg();
+  return String(t.base || 'https://api.minimax.io').replace(/\/+$/, '');
+}
+/* 一行台词里如果有（中文翻译），读中文那句；日语原文不念。 */
+function ttsText(raw) {
+  let s = String(raw || '');
+  const cn = s.match(/（([^）]{2,})）/);
+  if (cn) s = cn[1];
+  s = s.replace(/[「」『』]/g, ' ').replace(/\([^)]*\)/g, ' ');
+  return s.replace(/\s+/g, ' ').trim().slice(0, 300);
+}
+function ttsBlob(audio) {
+  const s = String(audio || '');
+  if (!s) throw new Error('没有音频');
+  if (/^[0-9a-f\s]+$/i.test(s.slice(0, 200))) {
+    const hex = s.replace(/\s+/g, '');
+    const u = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < u.length; i++) u[i] = parseInt(hex.substr(i * 2, 2), 16);
+    return new Blob([u], { type: 'audio/mpeg' });
+  }
+  const bin = atob(s);
+  const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return new Blob([u], { type: 'audio/mpeg' });
+}
+async function ttsFetch(text) {
+  const t = ttsCfg();
+  const url = ttsBase() + '/v1/t2a_v2?GroupId=' + encodeURIComponent(String(t.group || ''));
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + String(t.key || '') },
+    body: JSON.stringify({
+      model: t.model || 'speech-2.8-hd',
+      text: text,
+      stream: false,
+      language_boost: 'auto',
+      voice_setting: { voice_id: String(t.voice || ''), speed: 1, vol: 1, pitch: 0 },
+      audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'mp3', channel: 1 },
+    }),
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  const audio = (j && j.data && (j.data.audio || j.data.audio_file)) || '';
+  if (!audio) {
+    const msg = (j && j.base_resp && (j.base_resp.status_msg || j.base_resp.status_code)) || '没有音频';
+    throw new Error(String(msg));
+  }
+  return ttsBlob(audio);
+}
+function ttsStop() {
+  TTS_Q.list.length = 0;
+  if (TTS_Q.cur) { try { TTS_Q.cur.pause(); } catch (e) {} TTS_Q.cur = null; }
+}
+function ttsSay(text) {
+  if (!ttsReady()) return;
+  const t = ttsText(text);
+  if (!t || t.length < 2) return;
+  TTS_Q.list.push(t);
+  ttsPump();
+}
+async function ttsPump() {
+  if (TTS_Q.busy) return;
+  const next = TTS_Q.list.shift();
+  if (!next) return;
+  TTS_Q.busy = true;
+  try {
+    const blob = await ttsFetch(next);
+    const audio = new Audio(URL.createObjectURL(blob));
+    TTS_Q.cur = audio;
+    await audio.play().catch(() => {});
+    await new Promise((res) => {
+      let done = false;
+      const fin = () => { if (!done) { done = true; res(); } };
+      audio.onended = fin; audio.onerror = fin;
+      setTimeout(fin, Math.max(6000, next.length * 400));
+    });
+    try { URL.revokeObjectURL(audio.src); } catch (e) {}
+  } catch (e) {
+    toast('语音失败：' + (e.message || e));
+  } finally {
+    TTS_Q.busy = false;
+    TTS_Q.cur = null;
+    if (TTS_Q.list.length) ttsPump();
+  }
+}
+/* 语音设置：切换自定义地址、试听 */
+if ($('#fTtsEp')) {
+  $('#fTtsEp').onchange = () => { $('#ttsEpWrap').hidden = $('#fTtsEp').value !== 'custom'; };
+}
+if ($('#btnTtsTest')) {
+  $('#btnTtsTest').onclick = async () => {
+    const out = $('#ttsOut');
+    const before = JSON.parse(JSON.stringify((S.cfg && S.cfg.tts) || {}));
+    const base = $('#fTtsEp').value === 'custom'
+      ? String($('#fTtsEpCustom').value || '').trim().replace(/\/+$/, '')
+      : $('#fTtsEp').value;
+    S.cfg.tts = {
+      on: 1, auto: 1,
+      key: String($('#fTtsKey').value || '').trim(),
+      group: String($('#fTtsGroup').value || '').trim(),
+      voice: String($('#fTtsVoice').value || '').trim(),
+      model: $('#fTtsModel').value || 'speech-2.8-hd',
+      base: base || 'https://api.minimax.io',
+    };
+    out.textContent = '生成中…';
+    try {
+      const blob = await ttsFetch('这是试听。帐，叫一声我的名字。');
+      const audio = new Audio(URL.createObjectURL(blob));
+      audio.play().catch(() => {});
+      out.textContent = '听到了吗';
+    } catch (e) {
+      out.textContent = '失败：' + (e.message || e) + '（直连被拦时把接口地址换成中转）';
+    } finally {
+      S.cfg.tts = before;
+    }
+  };
+}
+
 async function playLines(lines, speaker, gap) {
   setSpeaker(speaker);
   const manual = manualMode();
@@ -1630,6 +1756,7 @@ async function playReply(reply) {
       const lv = impactLevelOf(it.text);
       if (lv) { hitDone = lv; stageImpact(lv); }
     }
+    if (ttsReady() && Number(ttsCfg().auto) !== 0 && (it.kind === 'say' || it.kind === 'inner')) ttsSay(it.text);
     const long = it.text.length > 55;
     const pages = splitTextToPages(it.text, cls);
     for (let p = 0; p < pages.length; p++) {
@@ -4735,6 +4862,19 @@ function fillPanel() {
   const pr = c.prompt || {};
   if ($('#fTimeMode')) $('#fTimeMode').value = pr.time_mode === 'fiction' ? 'fiction' : 'sync';
   if ($('#fIdleMin')) $('#fIdleMin').value = Number.isFinite(Number(pr.idle_min)) ? Number(pr.idle_min) : 10;
+  const tt = (S.cfg && S.cfg.tts) || {};
+  if ($('#fTtsOn')) $('#fTtsOn').value = Number(tt.on) === 1 ? '1' : '0';
+  if ($('#fTtsAuto')) $('#fTtsAuto').value = Number(tt.auto) === 0 ? '0' : '1';
+  if ($('#fTtsGroup')) $('#fTtsGroup').value = String(tt.group || '');
+  if ($('#fTtsKey')) $('#fTtsKey').value = String(tt.key || '');
+  if ($('#fTtsVoice')) $('#fTtsVoice').value = String(tt.voice || '');
+  if ($('#fTtsModel')) $('#fTtsModel').value = String(tt.model || 'speech-2.8-hd');
+  if ($('#fTtsEp') && $('#fTtsEpCustom')) {
+    const base = String(tt.base || 'https://api.minimax.io');
+    const known = ['https://api.minimax.io', 'https://api.minimaxi.com'];
+    if (known.indexOf(base) >= 0) { $('#fTtsEp').value = base; $('#ttsEpWrap').hidden = true; }
+    else { $('#fTtsEp').value = 'custom'; $('#fTtsEpCustom').value = base; $('#ttsEpWrap').hidden = false; }
+  }
   if ($('#fStoryTime')) $('#fStoryTime').value = String((S.state && S.state.story_time) || '');
   if ($('#fHeroName')) $('#fHeroName').value = pr.hero_name || '';
   if ($('#fHeroNote')) $('#fHeroNote').value = pr.hero_note || '';
@@ -4923,6 +5063,17 @@ $('#btnSave').onclick = async () => {
         multi_send_delay: Math.max(0, Number($('#fDelay').value) || 0),
         autoplay: Number($('#fAuto').value) === 0 ? 0 : 1,
         auto_retry: Math.max(0, Math.min(5, Number($('#fRetry').value) || 0)),
+      },
+      tts: {
+        on: ($('#fTtsOn') && $('#fTtsOn').value === '1') ? 1 : 0,
+        auto: ($('#fTtsAuto') && $('#fTtsAuto').value === '0') ? 0 : 1,
+        group: ($('#fTtsGroup') || {}).value ? $('#fTtsGroup').value.trim() : '',
+        key: ($('#fTtsKey') || {}).value ? $('#fTtsKey').value.trim() : '',
+        voice: ($('#fTtsVoice') || {}).value ? $('#fTtsVoice').value.trim() : '',
+        model: ($('#fTtsModel') || {}).value || 'speech-2.8-hd',
+        base: ($('#fTtsEp') && $('#fTtsEp').value === 'custom')
+          ? (($('#fTtsEpCustom') || {}).value || '').trim().replace(/\/+$/, '')
+          : (($('#fTtsEp') || {}).value || 'https://api.minimax.io'),
       },
       prompt: {
         history_turns: Math.max(2, Number($('#fHist').value) || 12),

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="285">
+<html lang="zh-CN" data-build="286">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -444,6 +444,54 @@
       </div>
 
       <div class="group">
+        <h4>语音（MiniMax）</h4>
+        <div class="field">
+          <label>启用语音</label>
+          <select id="fTtsOn"><option value="0">关闭</option><option value="1">开启</option></select>
+        </div>
+        <div class="field">
+          <label>自动朗读他的台词</label>
+          <select id="fTtsAuto"><option value="1">开</option><option value="0">关</option></select>
+        </div>
+        <div class="field">
+          <label>Group ID</label>
+          <input type="text" id="fTtsGroup" placeholder="2078727015401263" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>API Key</label>
+          <input type="password" id="fTtsKey" placeholder="eyJhbGciOi..." autocomplete="off">
+        </div>
+        <div class="field">
+          <label>音色 ID（voice_id）</label>
+          <input type="text" id="fTtsVoice" placeholder="填你自己的 voice_id" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>模型</label>
+          <select id="fTtsModel">
+            <option value="speech-2.8-hd">speech-2.8-hd</option>
+            <option value="speech-02-hd">speech-02-hd</option>
+            <option value="speech-01-turbo">speech-01-turbo</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>接口地址</label>
+          <select id="fTtsEp">
+            <option value="https://api.minimax.io">国际 api.minimax.io</option>
+            <option value="https://api.minimaxi.com">国内 api.minimaxi.com</option>
+            <option value="custom">自定义（中转）</option>
+          </select>
+        </div>
+        <div class="field" id="ttsEpWrap" hidden>
+          <label>自定义地址</label>
+          <input type="text" id="fTtsEpCustom" placeholder="https://你的中转站" autocomplete="off">
+        </div>
+        <div class="field">
+          <button class="btn" id="btnTtsTest">试听</button>
+          <span class="mini" id="ttsOut"></span>
+        </div>
+      </div>
+
+      <div class="group">
         <h4>备份</h4>
         <div class="field">
           <button class="btn" id="btnExport">导出数据</button>
@@ -641,7 +689,7 @@
 <script src="pure-data.js?v=86"></script>
 <script src="stickers.js?v=1"></script>
 <script src="engine.js?v=181"></script>
-<script src="app.js?v=178"></script>
+<script src="app.js?v=179"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>
