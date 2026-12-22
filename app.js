@@ -1551,6 +1551,12 @@ function waitClick(ms) {
 
 /* ---------------- 语音（MiniMax T2A） ---------------- */
 const TTS_Q = { list: [], busy: false, cur: null };
+/* 生成过的音频留在内存里：同一句、同一个声线、同一个语速再点，直接放这一份，不再请求。 */
+const TTS_CACHE = new Map();
+const TTS_CACHE_MAX = 40;
+function ttsKey(text, voice) {
+  return [String(text || ''), String(voice || ''), String(ttsSpeed()), String((ttsCfg().model || ''))].join('|');
+}
 let LAST_LINE = null;
 function ttsCfg() { return (S.cfg && S.cfg.tts) || {}; }
 function ttsVoices() {
@@ -1610,6 +1616,9 @@ function ttsBlob(audio) {
 }
 async function ttsFetch(text, voiceId) {
   const t = ttsCfg();
+  const key = ttsKey(text, voiceId || ttsVoices().chou);
+  const hit = TTS_CACHE.get(key);
+  if (hit) { TTS_CACHE.delete(key); TTS_CACHE.set(key, hit); return hit; }
   const url = ttsBase() + '/v1/t2a_v2?GroupId=' + encodeURIComponent(String(t.group || ''));
   const r = await fetch(url, {
     method: 'POST',
@@ -1630,11 +1639,21 @@ async function ttsFetch(text, voiceId) {
     const msg = (j && j.base_resp && (j.base_resp.status_msg || j.base_resp.status_code)) || '没有音频';
     throw new Error(String(msg));
   }
-  return ttsBlob(audio);
+  const blob = ttsBlob(audio);
+  const item = { blob, url: URL.createObjectURL(blob) };
+  TTS_CACHE.set(key, item);
+  while (TTS_CACHE.size > TTS_CACHE_MAX) {
+    const first = TTS_CACHE.keys().next().value;
+    const old = TTS_CACHE.get(first);
+    TTS_CACHE.delete(first);
+    if (old && old.url) { try { URL.revokeObjectURL(old.url); } catch (e) {} }
+  }
+  return item;
 }
 function ttsStop() {
   TTS_Q.list.length = 0;
   if (TTS_Q.cur) { try { TTS_Q.cur.pause(); } catch (e) {} TTS_Q.cur = null; }
+  if (typeof TTS_Q.fin === 'function') { const f = TTS_Q.fin; TTS_Q.fin = null; f(); }
 }
 function ttsSay(text, who) {
   if (!ttsReady()) return;
@@ -1653,17 +1672,17 @@ async function ttsPump() {
   if (!next) return;
   TTS_Q.busy = true;
   try {
-    const blob = await ttsFetch(next.text, next.voice);
-    const audio = new Audio(URL.createObjectURL(blob));
+    const item = await ttsFetch(next.text, next.voice);
+    const audio = new Audio(item.url);
     TTS_Q.cur = audio;
     await audio.play().catch(() => {});
     await new Promise((res) => {
       let done = false;
-      const fin = () => { if (!done) { done = true; res(); } };
+      const fin = () => { if (!done) { done = true; TTS_Q.fin = null; res(); } };
+      TTS_Q.fin = fin;
       audio.onended = fin; audio.onerror = fin;
       setTimeout(fin, Math.max(6000, next.text.length * 400));
     });
-    try { URL.revokeObjectURL(audio.src); } catch (e) {}
   } catch (e) {
     toast('语音失败：' + (e.message || e));
   } finally {
