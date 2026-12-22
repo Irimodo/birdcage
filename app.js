@@ -1643,7 +1643,22 @@ const TTS_EMO_FACE = {
   awkward: 'surprised', surprised: 'surprised',
   angry: 'sad', down: 'sad', sulk: 'disgusted', threat: 'angry', silhouette: 'angry',
 };
-/* 不动音高：抬 pitch 会让本来就清亮的音色发尖，语气只交给 emotion 和标签。 */
+/* 不动音高：抬 pitch 会让本来就清亮的音色发尖。
+   另外 emotion 里的 happy / surprised 会把整句音区往上带，短句加感叹号时最明显，
+   所以按档位决定要不要发——默认只发"往下压"的那几种。 */
+function ttsMood() {
+  const v = Number(ttsCfg().mood);
+  return Number.isFinite(v) ? Math.max(0, Math.min(2, v)) : 1;
+}
+const TTS_MOOD_LOWER = { sad: 1, fearful: 1, angry: 1, disgusted: 1 };
+function ttsEmoAllowed(emotion) {
+  const e = String(emotion || '');
+  if (!e || e === 'neutral') return false;
+  const mood = ttsMood();
+  if (mood === 0) return false;
+  if (mood === 2) return true;
+  return !!TTS_MOOD_LOWER[e];
+}
 /* 演绎强度：0 原文直读 / 1 每句前换气 / 2 再加省略号短停与笑声叹气 */
 function ttsLevel() {
   const v = Number(ttsCfg().expr);
@@ -1719,7 +1734,7 @@ function ttsBlob(audio) {
 }
 async function ttsFetch(text, voiceId, emo) {
   const t = ttsCfg();
-  const emotion = String(emo || '');
+  const emotion = ttsEmoAllowed(emo) ? String(emo || '') : '';
   const key = ttsKey(text, voiceId || ttsVoices().chou, emotion);
   const hit = TTS_CACHE.get(key);
   if (hit) { TTS_CACHE.delete(key); TTS_CACHE.set(key, hit); return hit; }
@@ -1731,7 +1746,7 @@ async function ttsFetch(text, voiceId, emo) {
       text: text,
       stream: false,
       language_boost: ttsLang(),
-      voice_setting: withEmo && emotion && emotion !== 'neutral' ? Object.assign({}, vs, { emotion }) : vs,
+      voice_setting: withEmo && ttsEmoAllowed(emotion) ? Object.assign({}, vs, { emotion }) : vs,
       audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'mp3', channel: 1 },
     };
     const r = await fetch(url, {
@@ -1850,6 +1865,7 @@ if ($('#btnTtsTest')) {
       voices: { chou: vChou, kagami: vKag, kyoko: vKyo },
       lang: ($('#fTtsLang') || {}).value || 'Japanese',
       expr: Number(($('#fTtsExpr') || {}).value || 2),
+      mood: (() => { const m = Number(($('#fTtsMood') || {}).value); return m >= 0 && m <= 2 ? m : 1; })(),
       model: $('#fTtsModel').value || 'speech-2.8-hd',
       speed: Math.max(0.5, Math.min(2, Number($('#fTtsSpeed').value) || 1)),
       base: base || 'https://api.minimax.io',
@@ -5067,6 +5083,7 @@ function fillPanel() {
   if ($('#fTtsVoiceKagami')) $('#fTtsVoiceKagami').value = String(tv.kagami || '');
   if ($('#fTtsVoiceKyoko')) $('#fTtsVoiceKyoko').value = String(tv.kyoko || '');
   if ($('#fTtsLang')) $('#fTtsLang').value = String(tt.lang || 'Japanese');
+  if ($('#fTtsMood')) { const mv = Number(tt.mood); $('#fTtsMood').value = String(Number.isFinite(mv) && mv >= 0 && mv <= 2 ? mv : 1); }
   if ($('#fTtsExpr')) $('#fTtsExpr').value = String([0, 1, 2].indexOf(Number(tt.expr)) >= 0 ? Number(tt.expr) : 2);
   if ($('#fTtsModel')) $('#fTtsModel').value = String(tt.model || 'speech-2.8-hd');
   if ($('#fTtsSpeed')) $('#fTtsSpeed').value = String(Number.isFinite(Number(tt.speed)) && Number(tt.speed) > 0 ? Number(tt.speed) : 1);
@@ -5277,6 +5294,7 @@ $('#btnSave').onclick = async () => {
         },
         lang: ($('#fTtsLang') || {}).value || 'Japanese',
         expr: Number(($('#fTtsExpr') || {}).value || 2),
+        mood: (() => { const m = Number(($('#fTtsMood') || {}).value); return m >= 0 && m <= 2 ? m : 1; })(),
         model: ($('#fTtsModel') || {}).value || 'speech-2.8-hd',
         speed: $('#fTtsSpeed') ? Math.max(0.5, Math.min(2, Number($('#fTtsSpeed').value) || 1)) : 1,
         base: ($('#fTtsEp') && $('#fTtsEp').value === 'custom')

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="297">
+<html lang="zh-CN" data-build="298">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -489,6 +489,14 @@
           </select>
         </div>
         <div class="field">
+          <label>情绪强度</label>
+          <select id="fTtsMood">
+            <option value="1">轻（默认·只压低，不拔高）</option>
+            <option value="0">关（最接近原声）</option>
+            <option value="2">全（喜怒都表现）</option>
+          </select>
+        </div>
+        <div class="field">
           <label>演绎</label>
           <select id="fTtsExpr">
             <option value="2">中（换气＋省略号短停＋笑声叹气）</option>
@@ -720,7 +728,7 @@
 <script src="pure-data.js?v=86"></script>
 <script src="stickers.js?v=1"></script>
 <script src="engine.js?v=181"></script>
-<script src="app.js?v=190"></script>
+<script src="app.js?v=191"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>
