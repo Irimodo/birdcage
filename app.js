@@ -1643,7 +1643,7 @@ const TTS_EMO_FACE = {
   awkward: 'surprised', surprised: 'surprised',
   angry: 'sad', down: 'sad', sulk: 'disgusted', threat: 'angry', silhouette: 'angry',
 };
-const TTS_EMO_PITCH = { happy: 2, surprised: 3, angry: 1, sad: -2, fearful: -1, disgusted: 0, neutral: 0 };
+/* 不动音高：抬 pitch 会让本来就清亮的音色发尖，语气只交给 emotion 和标签。 */
 /* 演绎强度：0 原文直读 / 1 每句前换气 / 2 再加省略号短停与笑声叹气 */
 function ttsLevel() {
   const v = Number(ttsCfg().expr);
@@ -1724,7 +1724,7 @@ async function ttsFetch(text, voiceId, emo) {
   const hit = TTS_CACHE.get(key);
   if (hit) { TTS_CACHE.delete(key); TTS_CACHE.set(key, hit); return hit; }
   const url = ttsBase() + '/v1/t2a_v2?GroupId=' + encodeURIComponent(String(t.group || ''));
-  const vs = { voice_id: String(voiceId || ttsVoices().chou || ''), speed: ttsSpeed(), vol: 1, pitch: TTS_EMO_PITCH[emotion] || 0 };
+  const vs = { voice_id: String(voiceId || ttsVoices().chou || ''), speed: ttsSpeed(), vol: 1, pitch: 0 };
   const ask = async (withEmo) => {
     const body = {
       model: t.model || 'speech-2.8-hd',
