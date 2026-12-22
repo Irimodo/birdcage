@@ -1604,13 +1604,37 @@ function ttsKana(s) {
   if (ttsLang() !== 'Japanese') return s;
   return TTS_KANA.reduce((acc, [re, kana]) => acc.replace(re, kana), String(s || ''));
 }
+/* 取出最外层一句台词。里面还可能套着『』（比如『帅（かっこいい）』），
+   以前用正则一到里面的』就把句子截断了，读到这里就没声了。 */
+function ttsOuterQuote(s) {
+  /* 先找「」，没有「」才退而用「』」包的那一段；里面的『』不算边界 */
+  const pick = (o, c) => {
+    const i = s.indexOf(o);
+    if (i < 0) return '';
+    let depth = 0;
+    for (let j = i; j < s.length; j++) {
+      if (s[j] === o) depth++;
+      else if (s[j] === c) { depth--; if (!depth) return s.slice(i + 1, j); }
+    }
+    return '';
+  };
+  const a = pick('「', '」');
+  if (a) return a;
+  /* 只有整句就是『…』时才拿它，句中出现『词』不要切 */
+  const t = s.trim();
+  if (t.charAt(0) === '『' && t.charAt(t.length - 1) === '』') return pick('『', '』');
+  return '';
+}
 function ttsText(raw) {
   let s = String(raw || '');
+  const inner = ttsOuterQuote(s);
+  if (inner) s = inner;
+  /* 汉字后面的假名注音（帅（かっこいい）／雅楽代（うたしろ））直接按假名读 */
+  s = s.replace(/([\u4e00-\u9fff]+)\s*[（(]([\u3040-\u30ff]{2,})[）)]/g, '$2');
+  /* 剩下的括号是中文翻译，去掉 */
   s = s.replace(/（[^）]*）/g, ' ').replace(/\([^)]*\)/g, ' ');
-  const jp = s.match(/[「『]([^」』]{1,200})[」』]/);
-  if (jp) s = jp[1];
   s = s.replace(/[「」『』]/g, ' ');
-  return ttsScript(ttsKana(s.replace(/\s+/g, ' ').trim()).slice(0, 300));
+  return ttsScript(ttsKana(s.replace(/\s+/g, ' ').trim()).slice(0, 400));
 }
 /* 这一句读成什么语气：先看立绘表情，再看字面上的情绪词，都没有就平常读。 */
 const TTS_EMO_FACE = {
