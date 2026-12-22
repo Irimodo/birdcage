@@ -1555,7 +1555,7 @@ const TTS_Q = { list: [], busy: false, cur: null };
 const TTS_CACHE = new Map();
 const TTS_CACHE_MAX = 40;
 function ttsKey(text, voice, emo) {
-  return [String(text || ''), String(voice || ''), String(ttsSpeed()), String((ttsCfg().model || '')), String(emo || '')].join('|');
+  return [String(text || ''), String(voice || ''), String(ttsSpeed()), String((ttsCfg().model || '')), String(emo || ''), String(ttsLang())].join('|');
 }
 let LAST_LINE = null;
 function ttsCfg() { return (S.cfg && S.cfg.tts) || {}; }
@@ -1592,13 +1592,25 @@ function ttsBase() {
   return String(t.base || 'https://api.minimax.io').replace(/\/+$/, '');
 }
 /* 读日语原文：抓「」里的那句，括号里的中文翻译不读。 */
+/* 名字里的汉字按日语音读硬念容易串成中文读音，读之前先换成假名。
+   手帳・蚊帳这类词不换。 */
+const TTS_KANA = [
+  [/雅楽代/g, 'うたしろ'],
+  [/鏡太郎/g, 'きょうたろう'],
+  [/平井/g, 'ひらい'],
+  [/(?<![手蚊日通台裏預貯])帳/g, 'とばり'],
+];
+function ttsKana(s) {
+  if (ttsLang() !== 'Japanese') return s;
+  return TTS_KANA.reduce((acc, [re, kana]) => acc.replace(re, kana), String(s || ''));
+}
 function ttsText(raw) {
   let s = String(raw || '');
   s = s.replace(/（[^）]*）/g, ' ').replace(/\([^)]*\)/g, ' ');
   const jp = s.match(/[「『]([^」』]{1,200})[」』]/);
   if (jp) s = jp[1];
   s = s.replace(/[「」『』]/g, ' ');
-  return s.replace(/\s+/g, ' ').trim().slice(0, 300);
+  return ttsKana(s.replace(/\s+/g, ' ').trim()).slice(0, 300);
 }
 /* 这一句读成什么语气：先看立绘表情，再看字面上的情绪词，都没有就平常读。 */
 const TTS_EMO_FACE = {
@@ -1609,6 +1621,11 @@ const TTS_EMO_FACE = {
 };
 const TTS_EMO_PITCH = { happy: 2, surprised: 3, angry: 1, sad: -2, fearful: -1, disgusted: 0, neutral: 0 };
 function ttsEmoOn() { return Number(ttsCfg().emo) !== 0; }
+/* 剧场里说的是日语，汉字要按日语音读，不能让它拿中文读音硬念。 */
+function ttsLang() {
+  const v = String(ttsCfg().lang || '').trim();
+  return v || 'Japanese';
+}
 function ttsEmoOf(text, face) {
   if (!ttsEmoOn()) return '';
   const f = String(face || '');
@@ -1650,7 +1667,7 @@ async function ttsFetch(text, voiceId, emo) {
       model: t.model || 'speech-2.8-hd',
       text: text,
       stream: false,
-      language_boost: 'auto',
+      language_boost: ttsLang(),
       voice_setting: withEmo && emotion ? Object.assign({}, vs, { emotion }) : vs,
       audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'mp3', channel: 1 },
     };
@@ -1769,6 +1786,7 @@ if ($('#btnTtsTest')) {
       group: String($('#fTtsGroup').value || '').trim(),
       voices: { chou: vChou, kagami: vKag, kyoko: vKyo },
       emo: ($('#fTtsEmo') && $('#fTtsEmo').value === '0') ? 0 : 1,
+      lang: ($('#fTtsLang') || {}).value || 'Japanese',
       model: $('#fTtsModel').value || 'speech-2.8-hd',
       speed: Math.max(0.5, Math.min(2, Number($('#fTtsSpeed').value) || 1)),
       base: base || 'https://api.minimax.io',
@@ -4985,6 +5003,7 @@ function fillPanel() {
   if ($('#fTtsVoiceChou')) $('#fTtsVoiceChou').value = String(tv.chou || tt.voice || '');
   if ($('#fTtsVoiceKagami')) $('#fTtsVoiceKagami').value = String(tv.kagami || '');
   if ($('#fTtsVoiceKyoko')) $('#fTtsVoiceKyoko').value = String(tv.kyoko || '');
+  if ($('#fTtsLang')) $('#fTtsLang').value = String(tt.lang || 'Japanese');
   if ($('#fTtsEmo')) $('#fTtsEmo').value = Number(tt.emo) === 0 ? '0' : '1';
   if ($('#fTtsModel')) $('#fTtsModel').value = String(tt.model || 'speech-2.8-hd');
   if ($('#fTtsSpeed')) $('#fTtsSpeed').value = String(Number.isFinite(Number(tt.speed)) && Number(tt.speed) > 0 ? Number(tt.speed) : 1);
@@ -5194,6 +5213,7 @@ $('#btnSave').onclick = async () => {
           kyoko: ($('#fTtsVoiceKyoko') || {}).value ? $('#fTtsVoiceKyoko').value.trim() : '',
         },
         emo: ($('#fTtsEmo') && $('#fTtsEmo').value === '0') ? 0 : 1,
+        lang: ($('#fTtsLang') || {}).value || 'Japanese',
         model: ($('#fTtsModel') || {}).value || 'speech-2.8-hd',
         speed: $('#fTtsSpeed') ? Math.max(0.5, Math.min(2, Number($('#fTtsSpeed').value) || 1)) : 1,
         base: ($('#fTtsEp') && $('#fTtsEp').value === 'custom')

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="292">
+<html lang="zh-CN" data-build="293">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -481,6 +481,14 @@
           <input type="number" id="fTtsSpeed" min="0.5" max="2" step="0.05" value="1">
         </div>
         <div class="field">
+          <label>朗读语言</label>
+          <select id="fTtsLang">
+            <option value="Japanese">日语（按日文读法）</option>
+            <option value="auto">自动识别</option>
+            <option value="Chinese">中文</option>
+          </select>
+        </div>
+        <div class="field">
           <label>情绪随台词变</label>
           <select id="fTtsEmo"><option value="1">开（按台词改语气）</option><option value="0">关（平读）</option></select>
         </div>
@@ -708,7 +716,7 @@
 <script src="pure-data.js?v=86"></script>
 <script src="stickers.js?v=1"></script>
 <script src="engine.js?v=181"></script>
-<script src="app.js?v=185"></script>
+<script src="app.js?v=186"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>
