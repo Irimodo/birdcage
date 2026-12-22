@@ -2429,7 +2429,9 @@ const DREAM_ENTER_RE = /(睡(过去|着|著|下|起来|迷糊)|倒头就睡|合�
 /* 已经睡着的说法本身就是入梦：她常分两句发「（我睡着了）」+「梦见了小时候的他」，
    第一句不带「梦」字，只靠上一行永远进不去。 */
 /* 只认她自己睡着：以前这里的「我」是可选的，于是「你上次就睡着了」也会把整局切进梦里。 */
-const DREAM_SLEPT_RE = /(?:我|自己)(?:都|已经)?睡(?:着|著)了|我?睡(?:过去|著过去)|沉沉睡去/;
+const DREAM_SLEPT_RE = /(?:我|自己)?(?:刚刚|刚才|刚|都|已经|真的|这就|终于|好像|不小心|迷迷糊糊)*睡(?:着|著)了|我?睡(?:过去|著过去)|沉沉睡去/;
+/* 「只是睡着了而已」「不过小睡了一下」：轻描淡写，不算入梦 */
+const DREAM_SLEEP_HEDGE_RE = /(只是|不过)[^。！？]{0,6}睡|睡[^。！？]{0,8}(而已|罢了|罷了)/;
 /* 别人睡着（你／他／她／上次那个）不算：她说的是别人打瞌睡，不是自己入梦。 */
 const DREAM_OTHER_SLEPT_RE = /(?:你|他|她|妳)[^。！？]{0,8}睡(?:着|著)了/;
 /* 明确在讲梦见的内容：不再要求带「睡」字。 */
@@ -2455,6 +2457,7 @@ function dreamWanted(text) {
   if (DREAM_RETRO_RE.test(s) && /(梦|梦里)/.test(s)) return '';
   // 比喻、假设、轻描淡写（「我只是在梦里上课而已」「好像做梦一样」）：不是真睡，绝不进梦
   if (DREAM_HEDGE_BEFORE_RE.test(s) || DREAM_HEDGE_AFTER_RE.test(s)) return '';
+  if (DREAM_SLEEP_HEDGE_RE.test(s)) return '';
   if (/(没|沒有|没有)(做)?(过)?梦/.test(s)) return '';
   if (DREAM_ENTER_RE.test(s) || DREAM_ENTER_RE2.test(s) || DREAM_SLEPT_RE.test(s) || DREAM_DREAMT_RE.test(s)) return 'enter';
   return '';
