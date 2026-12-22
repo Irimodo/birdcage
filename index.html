@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="291">
+<html lang="zh-CN" data-build="292">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -454,7 +454,7 @@
         </div>
         <div class="field">
           <label>自动朗读他的台词</label>
-          <select id="fTtsAuto"><option value="0">关（点下面小喇叭才读）</option><option value="1">开</option></select>
+          <select id="fTtsAuto"><option value="0">关（点对话框右上角小喇叭才读）</option><option value="1">开</option></select>
         </div>
         <div class="field">
           <label>Group ID</label>
@@ -479,6 +479,10 @@
         <div class="field">
           <label>语速（0.5 慢 – 2 快）</label>
           <input type="number" id="fTtsSpeed" min="0.5" max="2" step="0.05" value="1">
+        </div>
+        <div class="field">
+          <label>情绪随台词变</label>
+          <select id="fTtsEmo"><option value="1">开（按台词改语气）</option><option value="0">关（平读）</option></select>
         </div>
         <div class="field">
           <label>模型</label>
@@ -704,7 +708,7 @@
 <script src="pure-data.js?v=86"></script>
 <script src="stickers.js?v=1"></script>
 <script src="engine.js?v=181"></script>
-<script src="app.js?v=184"></script>
+<script src="app.js?v=185"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>

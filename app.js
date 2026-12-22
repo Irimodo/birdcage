@@ -1554,8 +1554,8 @@ const TTS_Q = { list: [], busy: false, cur: null };
 /* 生成过的音频留在内存里：同一句、同一个声线、同一个语速再点，直接放这一份，不再请求。 */
 const TTS_CACHE = new Map();
 const TTS_CACHE_MAX = 40;
-function ttsKey(text, voice) {
-  return [String(text || ''), String(voice || ''), String(ttsSpeed()), String((ttsCfg().model || ''))].join('|');
+function ttsKey(text, voice, emo) {
+  return [String(text || ''), String(voice || ''), String(ttsSpeed()), String((ttsCfg().model || '')), String(emo || '')].join('|');
 }
 let LAST_LINE = null;
 function ttsCfg() { return (S.cfg && S.cfg.tts) || {}; }
@@ -1600,6 +1600,29 @@ function ttsText(raw) {
   s = s.replace(/[「」『』]/g, ' ');
   return s.replace(/\s+/g, ' ').trim().slice(0, 300);
 }
+/* 这一句读成什么语气：先看立绘表情，再看字面上的情绪词，都没有就平常读。 */
+const TTS_EMO_FACE = {
+  normal: 'neutral',
+  grin: 'fearful', grin_blush: 'happy', closed_smile: 'happy', laugh: 'happy', laugh_blush: 'happy',
+  awkward: 'surprised', surprised: 'surprised',
+  angry: 'sad', down: 'sad', sulk: 'disgusted', threat: 'angry', silhouette: 'angry',
+};
+const TTS_EMO_PITCH = { happy: 2, surprised: 3, angry: 1, sad: -2, fearful: -1, disgusted: 0, neutral: 0 };
+function ttsEmoOn() { return Number(ttsCfg().emo) !== 0; }
+function ttsEmoOf(text, face) {
+  if (!ttsEmoOn()) return '';
+  const f = String(face || '');
+  if (f && TTS_EMO_FACE[f] && TTS_EMO_FACE[f] !== 'neutral') return TTS_EMO_FACE[f];
+  const s = String(text || '');
+  if (/呜|哭|泪|泣|悲|难过|寂寞|さびし|悲し/.test(s)) return 'sad';
+  if (/可恶|混账|混蛋|够了|闭嘴|别碰|滚|畜生|ふざけ|畜生|怒/.test(s)) return 'angry';
+  if (/怕|怖|害怕|疼|痛|别过来|不要过来|やめろ|こわい/.test(s)) return 'fearful';
+  if (/咦|诶|欸|怎么会|不会吧|真的吗|！？|？！|えっ|まさか/.test(s)) return 'surprised';
+  if (/哈哈|笑|嘻嘻|开心|太好了|嬉し|たのし/.test(s)) return 'happy';
+  if (/哼|无聊|讨厌|烦|嫌|つまらな/.test(s)) return 'disgusted';
+  if (f && TTS_EMO_FACE[f]) return TTS_EMO_FACE[f];
+  return 'neutral';
+}
 function ttsBlob(audio) {
   const s = String(audio || '');
   if (!s) throw new Error('没有音频');
@@ -1614,30 +1637,46 @@ function ttsBlob(audio) {
   for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
   return new Blob([u], { type: 'audio/mpeg' });
 }
-async function ttsFetch(text, voiceId) {
+async function ttsFetch(text, voiceId, emo) {
   const t = ttsCfg();
-  const key = ttsKey(text, voiceId || ttsVoices().chou);
+  const emotion = String(emo || '');
+  const key = ttsKey(text, voiceId || ttsVoices().chou, emotion);
   const hit = TTS_CACHE.get(key);
   if (hit) { TTS_CACHE.delete(key); TTS_CACHE.set(key, hit); return hit; }
   const url = ttsBase() + '/v1/t2a_v2?GroupId=' + encodeURIComponent(String(t.group || ''));
-  const r = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + String(t.key || '') },
-    body: JSON.stringify({
+  const vs = { voice_id: String(voiceId || ttsVoices().chou || ''), speed: ttsSpeed(), vol: 1, pitch: TTS_EMO_PITCH[emotion] || 0 };
+  const ask = async (withEmo) => {
+    const body = {
       model: t.model || 'speech-2.8-hd',
       text: text,
       stream: false,
       language_boost: 'auto',
-      voice_setting: { voice_id: String(voiceId || ttsVoices().chou || ''), speed: ttsSpeed(), vol: 1, pitch: 0 },
+      voice_setting: withEmo && emotion ? Object.assign({}, vs, { emotion }) : vs,
       audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'mp3', channel: 1 },
-    }),
-  });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  const j = await r.json();
-  const audio = (j && j.data && (j.data.audio || j.data.audio_file)) || '';
-  if (!audio) {
-    const msg = (j && j.base_resp && (j.base_resp.status_msg || j.base_resp.status_code)) || '没有音频';
-    throw new Error(String(msg));
+    };
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + String(t.key || '') },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    const audio = (j && j.data && (j.data.audio || j.data.audio_file)) || '';
+    if (!audio) {
+      const msg = (j && j.base_resp && (j.base_resp.status_msg || j.base_resp.status_code)) || '没有音频';
+      const err = new Error(String(msg));
+      err.noAudio = true;
+      throw err;
+    }
+    return audio;
+  };
+  let audio = '';
+  try {
+    audio = await ask(true);
+  } catch (e) {
+    /* 这个模型/账号不认 emotion 就退回平读，别整个哑掉 */
+    if (emotion && e && e.noAudio) audio = await ask(false);
+    else throw e;
   }
   const blob = ttsBlob(audio);
   const item = { blob, url: URL.createObjectURL(blob) };
@@ -1660,7 +1699,7 @@ function ttsStop() {
   if (typeof TTS_Q.fin === 'function') { const f = TTS_Q.fin; TTS_Q.fin = null; f(); }
   ttsMark(false);
 }
-function ttsSay(text, who) {
+function ttsSay(text, who, face) {
   if (!ttsReady()) return;
   const key = ttsWho(who);
   if (!key) return;
@@ -1668,7 +1707,7 @@ function ttsSay(text, who) {
   if (!voice) return;
   const t = ttsText(text);
   if (!t || t.length < 2) return;
-  TTS_Q.list.push({ text: t, voice });
+  TTS_Q.list.push({ text: t, voice, emo: ttsEmoOf(text, face) });
   ttsPump();
 }
 async function ttsPump() {
@@ -1677,7 +1716,7 @@ async function ttsPump() {
   if (!next) return;
   TTS_Q.busy = true;
   try {
-    const item = await ttsFetch(next.text, next.voice);
+    const item = await ttsFetch(next.text, next.voice, next.emo);
     const audio = new Audio(item.url);
     TTS_Q.cur = audio;
     ttsMark(true);
@@ -1729,6 +1768,7 @@ if ($('#btnTtsTest')) {
       key: String($('#fTtsKey').value || '').trim(),
       group: String($('#fTtsGroup').value || '').trim(),
       voices: { chou: vChou, kagami: vKag, kyoko: vKyo },
+      emo: ($('#fTtsEmo') && $('#fTtsEmo').value === '0') ? 0 : 1,
       model: $('#fTtsModel').value || 'speech-2.8-hd',
       speed: Math.max(0.5, Math.min(2, Number($('#fTtsSpeed').value) || 1)),
       base: base || 'https://api.minimax.io',
@@ -1736,7 +1776,7 @@ if ($('#btnTtsTest')) {
     out.textContent = '生成中…';
     const testVoice = vChou || vKag || vKyo;
     try {
-      const blob = await ttsFetch('「……名前を呼ぶな。」', testVoice);
+      const blob = await ttsFetch('「……名前を呼ぶな。」', testVoice, ttsEmoOf('「……名前を呼ぶな。」', ''));
       const audio = new Audio(URL.createObjectURL(blob));
       audio.play().catch(() => {});
       out.textContent = '听到了吗';
@@ -4945,6 +4985,7 @@ function fillPanel() {
   if ($('#fTtsVoiceChou')) $('#fTtsVoiceChou').value = String(tv.chou || tt.voice || '');
   if ($('#fTtsVoiceKagami')) $('#fTtsVoiceKagami').value = String(tv.kagami || '');
   if ($('#fTtsVoiceKyoko')) $('#fTtsVoiceKyoko').value = String(tv.kyoko || '');
+  if ($('#fTtsEmo')) $('#fTtsEmo').value = Number(tt.emo) === 0 ? '0' : '1';
   if ($('#fTtsModel')) $('#fTtsModel').value = String(tt.model || 'speech-2.8-hd');
   if ($('#fTtsSpeed')) $('#fTtsSpeed').value = String(Number.isFinite(Number(tt.speed)) && Number(tt.speed) > 0 ? Number(tt.speed) : 1);
   if ($('#fTtsEp') && $('#fTtsEpCustom')) {
@@ -5152,6 +5193,7 @@ $('#btnSave').onclick = async () => {
           kagami: ($('#fTtsVoiceKagami') || {}).value ? $('#fTtsVoiceKagami').value.trim() : '',
           kyoko: ($('#fTtsVoiceKyoko') || {}).value ? $('#fTtsVoiceKyoko').value.trim() : '',
         },
+        emo: ($('#fTtsEmo') && $('#fTtsEmo').value === '0') ? 0 : 1,
         model: ($('#fTtsModel') || {}).value || 'speech-2.8-hd',
         speed: $('#fTtsSpeed') ? Math.max(0.5, Math.min(2, Number($('#fTtsSpeed').value) || 1)) : 1,
         base: ($('#fTtsEp') && $('#fTtsEp').value === 'custom')
