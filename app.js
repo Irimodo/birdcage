@@ -1562,6 +1562,11 @@ function ttsVoices() {
     kyoko: String(v.kyoko || v.chou || fallback || '').trim(),
   };
 }
+function ttsSpeed() {
+  const v = Number(ttsCfg().speed);
+  if (!Number.isFinite(v) || v <= 0) return 1;
+  return Math.max(0.5, Math.min(2, v));
+}
 function ttsReady() {
   const t = ttsCfg();
   const v = ttsVoices();
@@ -1614,7 +1619,7 @@ async function ttsFetch(text, voiceId) {
       text: text,
       stream: false,
       language_boost: 'auto',
-      voice_setting: { voice_id: String(voiceId || ttsVoices().chou || ''), speed: 1, vol: 1, pitch: 0 },
+      voice_setting: { voice_id: String(voiceId || ttsVoices().chou || ''), speed: ttsSpeed(), vol: 1, pitch: 0 },
       audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'mp3', channel: 1 },
     }),
   });
@@ -1699,6 +1704,7 @@ if ($('#btnTtsTest')) {
       group: String($('#fTtsGroup').value || '').trim(),
       voices: { chou: vChou, kagami: vKag, kyoko: vKyo },
       model: $('#fTtsModel').value || 'speech-2.8-hd',
+      speed: Math.max(0.5, Math.min(2, Number($('#fTtsSpeed').value) || 1)),
       base: base || 'https://api.minimax.io',
     };
     out.textContent = '生成中…';
@@ -4914,6 +4920,7 @@ function fillPanel() {
   if ($('#fTtsVoiceKagami')) $('#fTtsVoiceKagami').value = String(tv.kagami || '');
   if ($('#fTtsVoiceKyoko')) $('#fTtsVoiceKyoko').value = String(tv.kyoko || '');
   if ($('#fTtsModel')) $('#fTtsModel').value = String(tt.model || 'speech-2.8-hd');
+  if ($('#fTtsSpeed')) $('#fTtsSpeed').value = String(Number.isFinite(Number(tt.speed)) && Number(tt.speed) > 0 ? Number(tt.speed) : 1);
   if ($('#fTtsEp') && $('#fTtsEpCustom')) {
     const base = String(tt.base || 'https://api.minimax.io');
     const known = ['https://api.minimax.io', 'https://api.minimaxi.com'];
@@ -5120,6 +5127,7 @@ $('#btnSave').onclick = async () => {
           kyoko: ($('#fTtsVoiceKyoko') || {}).value ? $('#fTtsVoiceKyoko').value.trim() : '',
         },
         model: ($('#fTtsModel') || {}).value || 'speech-2.8-hd',
+        speed: $('#fTtsSpeed') ? Math.max(0.5, Math.min(2, Number($('#fTtsSpeed').value) || 1)) : 1,
         base: ($('#fTtsEp') && $('#fTtsEp').value === 'custom')
           ? (($('#fTtsEpCustom') || {}).value || '').trim().replace(/\/+$/, '')
           : (($('#fTtsEp') || {}).value || 'https://api.minimax.io'),
