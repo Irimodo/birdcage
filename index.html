@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="286">
+<html lang="zh-CN" data-build="287">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -462,8 +462,16 @@
           <input type="password" id="fTtsKey" placeholder="eyJhbGciOi..." autocomplete="off">
         </div>
         <div class="field">
-          <label>音色 ID（voice_id）</label>
-          <input type="text" id="fTtsVoice" placeholder="填你自己的 voice_id" autocomplete="off">
+          <label>帳 的音色 ID</label>
+          <input type="text" id="fTtsVoiceChou" placeholder="voice_id" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>平井 鏡太郎 的音色 ID</label>
+          <input type="text" id="fTtsVoiceKagami" placeholder="voice_id（不填就用帳的）" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>京子 的音色 ID</label>
+          <input type="text" id="fTtsVoiceKyoko" placeholder="voice_id（不填就用帳的）" autocomplete="off">
         </div>
         <div class="field">
           <label>模型</label>
@@ -689,7 +697,7 @@
 <script src="pure-data.js?v=86"></script>
 <script src="stickers.js?v=1"></script>
 <script src="engine.js?v=181"></script>
-<script src="app.js?v=179"></script>
+<script src="app.js?v=180"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>

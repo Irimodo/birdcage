@@ -1552,20 +1552,40 @@ function waitClick(ms) {
 /* ---------------- 语音（MiniMax T2A） ---------------- */
 const TTS_Q = { list: [], busy: false, cur: null };
 function ttsCfg() { return (S.cfg && S.cfg.tts) || {}; }
+function ttsVoices() {
+  const v = (ttsCfg().voices || {});
+  const fallback = String(ttsCfg().voice || '').trim();
+  return {
+    chou: String(v.chou || fallback || '').trim(),
+    kagami: String(v.kagami || v.chou || fallback || '').trim(),
+    kyoko: String(v.kyoko || v.chou || fallback || '').trim(),
+  };
+}
 function ttsReady() {
   const t = ttsCfg();
-  return Number(t.on) === 1 && !!String(t.key || '').trim() && !!String(t.voice || '').trim() && !!String(t.group || '').trim();
+  const v = ttsVoices();
+  return Number(t.on) === 1 && !!String(t.key || '').trim() && !!String(t.group || '').trim()
+    && !!(v.chou || v.kagami || v.kyoko);
+}
+/* 这句是谁说的：帳／平井 鏡太郎／京子，其余（同学、店员）不读。 */
+function ttsWho(who) {
+  const s = String(who || '');
+  if (/京子/.test(s)) return 'kyoko';
+  if (/平井|鏡太郎|镜太郎/.test(s)) return 'kagami';
+  if (/帳|帐|雅[樂乐楽]代/.test(s)) return 'chou';
+  return '';
 }
 function ttsBase() {
   const t = ttsCfg();
   return String(t.base || 'https://api.minimax.io').replace(/\/+$/, '');
 }
-/* 一行台词里如果有（中文翻译），读中文那句；日语原文不念。 */
+/* 读日语原文：抓「」里的那句，括号里的中文翻译不读。 */
 function ttsText(raw) {
   let s = String(raw || '');
-  const cn = s.match(/（([^）]{2,})）/);
-  if (cn) s = cn[1];
-  s = s.replace(/[「」『』]/g, ' ').replace(/\([^)]*\)/g, ' ');
+  s = s.replace(/（[^）]*）/g, ' ').replace(/\([^)]*\)/g, ' ');
+  const jp = s.match(/[「『]([^」』]{1,200})[」』]/);
+  if (jp) s = jp[1];
+  s = s.replace(/[「」『』]/g, ' ');
   return s.replace(/\s+/g, ' ').trim().slice(0, 300);
 }
 function ttsBlob(audio) {
@@ -1582,7 +1602,7 @@ function ttsBlob(audio) {
   for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
   return new Blob([u], { type: 'audio/mpeg' });
 }
-async function ttsFetch(text) {
+async function ttsFetch(text, voiceId) {
   const t = ttsCfg();
   const url = ttsBase() + '/v1/t2a_v2?GroupId=' + encodeURIComponent(String(t.group || ''));
   const r = await fetch(url, {
@@ -1593,7 +1613,7 @@ async function ttsFetch(text) {
       text: text,
       stream: false,
       language_boost: 'auto',
-      voice_setting: { voice_id: String(t.voice || ''), speed: 1, vol: 1, pitch: 0 },
+      voice_setting: { voice_id: String(voiceId || ttsVoices().chou || ''), speed: 1, vol: 1, pitch: 0 },
       audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'mp3', channel: 1 },
     }),
   });
@@ -1610,11 +1630,15 @@ function ttsStop() {
   TTS_Q.list.length = 0;
   if (TTS_Q.cur) { try { TTS_Q.cur.pause(); } catch (e) {} TTS_Q.cur = null; }
 }
-function ttsSay(text) {
+function ttsSay(text, who) {
   if (!ttsReady()) return;
+  const key = ttsWho(who);
+  if (!key) return;
+  const voice = ttsVoices()[key];
+  if (!voice) return;
   const t = ttsText(text);
   if (!t || t.length < 2) return;
-  TTS_Q.list.push(t);
+  TTS_Q.list.push({ text: t, voice });
   ttsPump();
 }
 async function ttsPump() {
@@ -1623,7 +1647,7 @@ async function ttsPump() {
   if (!next) return;
   TTS_Q.busy = true;
   try {
-    const blob = await ttsFetch(next);
+    const blob = await ttsFetch(next.text, next.voice);
     const audio = new Audio(URL.createObjectURL(blob));
     TTS_Q.cur = audio;
     await audio.play().catch(() => {});
@@ -1631,7 +1655,7 @@ async function ttsPump() {
       let done = false;
       const fin = () => { if (!done) { done = true; res(); } };
       audio.onended = fin; audio.onerror = fin;
-      setTimeout(fin, Math.max(6000, next.length * 400));
+      setTimeout(fin, Math.max(6000, next.text.length * 400));
     });
     try { URL.revokeObjectURL(audio.src); } catch (e) {}
   } catch (e) {
@@ -1653,17 +1677,21 @@ if ($('#btnTtsTest')) {
     const base = $('#fTtsEp').value === 'custom'
       ? String($('#fTtsEpCustom').value || '').trim().replace(/\/+$/, '')
       : $('#fTtsEp').value;
+    const vChou = String($('#fTtsVoiceChou').value || '').trim();
+    const vKag = String($('#fTtsVoiceKagami').value || '').trim();
+    const vKyo = String($('#fTtsVoiceKyoko').value || '').trim();
     S.cfg.tts = {
       on: 1, auto: 1,
       key: String($('#fTtsKey').value || '').trim(),
       group: String($('#fTtsGroup').value || '').trim(),
-      voice: String($('#fTtsVoice').value || '').trim(),
+      voices: { chou: vChou, kagami: vKag, kyoko: vKyo },
       model: $('#fTtsModel').value || 'speech-2.8-hd',
       base: base || 'https://api.minimax.io',
     };
     out.textContent = '生成中…';
+    const testVoice = vChou || vKag || vKyo;
     try {
-      const blob = await ttsFetch('这是试听。帐，叫一声我的名字。');
+      const blob = await ttsFetch('「……名前を呼ぶな。」', testVoice);
       const audio = new Audio(URL.createObjectURL(blob));
       audio.play().catch(() => {});
       out.textContent = '听到了吗';
@@ -1756,7 +1784,7 @@ async function playReply(reply) {
       const lv = impactLevelOf(it.text);
       if (lv) { hitDone = lv; stageImpact(lv); }
     }
-    if (ttsReady() && Number(ttsCfg().auto) !== 0 && (it.kind === 'say' || it.kind === 'inner')) ttsSay(it.text);
+    if (ttsReady() && Number(ttsCfg().auto) !== 0 && (it.kind === 'say' || it.kind === 'inner')) ttsSay(it.text, it.who);
     const long = it.text.length > 55;
     const pages = splitTextToPages(it.text, cls);
     for (let p = 0; p < pages.length; p++) {
@@ -4867,7 +4895,10 @@ function fillPanel() {
   if ($('#fTtsAuto')) $('#fTtsAuto').value = Number(tt.auto) === 0 ? '0' : '1';
   if ($('#fTtsGroup')) $('#fTtsGroup').value = String(tt.group || '');
   if ($('#fTtsKey')) $('#fTtsKey').value = String(tt.key || '');
-  if ($('#fTtsVoice')) $('#fTtsVoice').value = String(tt.voice || '');
+  const tv = tt.voices || {};
+  if ($('#fTtsVoiceChou')) $('#fTtsVoiceChou').value = String(tv.chou || tt.voice || '');
+  if ($('#fTtsVoiceKagami')) $('#fTtsVoiceKagami').value = String(tv.kagami || '');
+  if ($('#fTtsVoiceKyoko')) $('#fTtsVoiceKyoko').value = String(tv.kyoko || '');
   if ($('#fTtsModel')) $('#fTtsModel').value = String(tt.model || 'speech-2.8-hd');
   if ($('#fTtsEp') && $('#fTtsEpCustom')) {
     const base = String(tt.base || 'https://api.minimax.io');
@@ -5069,7 +5100,11 @@ $('#btnSave').onclick = async () => {
         auto: ($('#fTtsAuto') && $('#fTtsAuto').value === '0') ? 0 : 1,
         group: ($('#fTtsGroup') || {}).value ? $('#fTtsGroup').value.trim() : '',
         key: ($('#fTtsKey') || {}).value ? $('#fTtsKey').value.trim() : '',
-        voice: ($('#fTtsVoice') || {}).value ? $('#fTtsVoice').value.trim() : '',
+        voices: {
+          chou: ($('#fTtsVoiceChou') || {}).value ? $('#fTtsVoiceChou').value.trim() : '',
+          kagami: ($('#fTtsVoiceKagami') || {}).value ? $('#fTtsVoiceKagami').value.trim() : '',
+          kyoko: ($('#fTtsVoiceKyoko') || {}).value ? $('#fTtsVoiceKyoko').value.trim() : '',
+        },
         model: ($('#fTtsModel') || {}).value || 'speech-2.8-hd',
         base: ($('#fTtsEp') && $('#fTtsEp').value === 'custom')
           ? (($('#fTtsEpCustom') || {}).value || '').trim().replace(/\/+$/, '')
