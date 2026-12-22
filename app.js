@@ -1848,42 +1848,55 @@ if ($('#lineVoice')) {
 if ($('#fTtsEp')) {
   $('#fTtsEp').onchange = () => { $('#ttsEpWrap').hidden = $('#fTtsEp').value !== 'custom'; };
 }
-if ($('#btnTtsTest')) {
-  $('#btnTtsTest').onclick = async () => {
-    const out = $('#ttsOut');
-    const before = JSON.parse(JSON.stringify((S.cfg && S.cfg.tts) || {}));
-    const base = $('#fTtsEp').value === 'custom'
-      ? String($('#fTtsEpCustom').value || '').trim().replace(/\/+$/, '')
-      : $('#fTtsEp').value;
-    const vChou = String($('#fTtsVoiceChou').value || '').trim();
-    const vKag = String($('#fTtsVoiceKagami').value || '').trim();
-    const vKyo = String($('#fTtsVoiceKyoko').value || '').trim();
-    S.cfg.tts = {
-      on: 1, auto: 1,
-      key: String($('#fTtsKey').value || '').trim(),
-      group: String($('#fTtsGroup').value || '').trim(),
-      voices: { chou: vChou, kagami: vKag, kyoko: vKyo },
-      lang: ($('#fTtsLang') || {}).value || 'Japanese',
-      expr: Number(($('#fTtsExpr') || {}).value || 2),
-      mood: (() => { const m = Number(($('#fTtsMood') || {}).value); return m >= 0 && m <= 2 ? m : 1; })(),
-      model: $('#fTtsModel').value || 'speech-2.8-hd',
-      speed: Math.max(0.5, Math.min(2, Number($('#fTtsSpeed').value) || 1)),
-      base: base || 'https://api.minimax.io',
-    };
-    out.textContent = '生成中…';
-    const testVoice = vChou || vKag || vKyo;
-    try {
-      const blob = await ttsFetch('「……名前を呼ぶな。」', testVoice, ttsEmoOf('「……名前を呼ぶな。」', ''));
-      const audio = new Audio(URL.createObjectURL(blob));
-      audio.play().catch(() => {});
-      out.textContent = '听到了吗';
-    } catch (e) {
-      out.textContent = '失败：' + (e.message || e) + '（直连被拦时把接口地址换成中转）';
-    } finally {
-      S.cfg.tts = before;
-    }
+/* 从设置表单里凑出一份语音配置（不落盘，只为试听） */
+function ttsFormCfg() {
+  const base = $('#fTtsEp').value === 'custom'
+    ? String($('#fTtsEpCustom').value || '').trim().replace(/\/+$/, '')
+    : $('#fTtsEp').value;
+  return {
+    on: 1, auto: 1,
+    key: String($('#fTtsKey').value || '').trim(),
+    group: String($('#fTtsGroup').value || '').trim(),
+    voices: {
+      chou: String($('#fTtsVoiceChou').value || '').trim(),
+      kagami: String($('#fTtsVoiceKagami').value || '').trim(),
+      kyoko: String($('#fTtsVoiceKyoko').value || '').trim(),
+    },
+    lang: ($('#fTtsLang') || {}).value || 'Japanese',
+    expr: Number(($('#fTtsExpr') || {}).value || 2),
+    mood: (() => { const m = Number(($('#fTtsMood') || {}).value); return m >= 0 && m <= 2 ? m : 1; })(),
+    model: $('#fTtsModel').value || 'speech-2.8-hd',
+    speed: Math.max(0.5, Math.min(2, Number($('#fTtsSpeed').value) || 1)),
+    base: base || 'https://api.minimax.io',
   };
 }
+/* 每个音色后面的试听：用这一行填的那个 voice_id 说同一句，方便对比 */
+async function ttsPreview(key) {
+  const label = { chou: '帳', kagami: '平井 鏡太郎', kyoko: '京子' }[key] || key;
+  const before = JSON.parse(JSON.stringify((S.cfg && S.cfg.tts) || {}));
+  const cfg = ttsFormCfg();
+  S.cfg.tts = cfg;
+  try {
+    if (!cfg.group || !cfg.key) { toast('先填 Group ID 和 API Key'); return; }
+    const voice = String(cfg.voices[key] || cfg.voices.chou || '').trim();
+    if (!voice) { toast('这一行还没填音色 ID'); return; }
+    ttsStop();
+    const line = '「……名前を呼ぶな。」';
+    const item = await ttsFetch(ttsText(line), voice, ttsEmoOf(line, ''));
+    const audio = new Audio(item.url);
+    TTS_Q.cur = audio;
+    ttsMark(true);
+    audio.onended = () => { ttsMark(false); TTS_Q.cur = null; };
+    audio.onerror = () => { ttsMark(false); TTS_Q.cur = null; };
+    await audio.play().catch(() => {});
+    toast('试听 · ' + label);
+  } catch (e) {
+    toast('试听失败：' + (e.message || e) + '（直连被拦时把接口地址换成中转）');
+  } finally {
+    S.cfg.tts = before;
+  }
+}
+document.querySelectorAll('[data-tts]').forEach((b) => { b.onclick = () => ttsPreview(b.getAttribute('data-tts')); });
 
 async function playLines(lines, speaker, gap) {
   setSpeaker(speaker);

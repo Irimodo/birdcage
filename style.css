@@ -662,6 +662,18 @@ body.touch .seg-btn { font-size: 19px; padding: 9px 14px; }
 .field { margin: 10px 0; }
 .preset-actions { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; }
 .preset-actions .btn { margin: 0; }
+.tts-try {
+  margin-top: 8px;
+  padding: 6px 14px;
+  font-size: 14px;
+  letter-spacing: 1px;
+  color: #e8dcc2;
+  background: rgba(0,0,0,.35);
+  border: 1px solid rgba(206,186,146,.45);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.tts-try:active { background: rgba(206,186,146,.18); }
 .field label { display: block; font-size: 12px; color: #9c8f7d; margin-bottom: 4px; letter-spacing: .05em; }
 .field input[type=text], .field input[type=password], .field input[type=number], .field select, .field textarea {
   width: 100%;
