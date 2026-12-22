@@ -1644,7 +1644,6 @@ const TTS_EMO_FACE = {
   angry: 'sad', down: 'sad', sulk: 'disgusted', threat: 'angry', silhouette: 'angry',
 };
 const TTS_EMO_PITCH = { happy: 2, surprised: 3, angry: 1, sad: -2, fearful: -1, disgusted: 0, neutral: 0 };
-function ttsEmoOn() { return Number(ttsCfg().emo) !== 0; }
 /* 演绎强度：0 原文直读 / 1 每句前换气 / 2 再加省略号短停与笑声叹气 */
 function ttsLevel() {
   const v = Number(ttsCfg().expr);
@@ -1692,7 +1691,6 @@ function ttsLang() {
   return v || 'Japanese';
 }
 function ttsEmoOf(text, face) {
-  if (!ttsEmoOn()) return '';
   const f = String(face || '');
   if (f && TTS_EMO_FACE[f] && TTS_EMO_FACE[f] !== 'neutral') return TTS_EMO_FACE[f];
   const s = String(text || '');
@@ -1850,7 +1848,6 @@ if ($('#btnTtsTest')) {
       key: String($('#fTtsKey').value || '').trim(),
       group: String($('#fTtsGroup').value || '').trim(),
       voices: { chou: vChou, kagami: vKag, kyoko: vKyo },
-      emo: ($('#fTtsEmo') && $('#fTtsEmo').value === '0') ? 0 : 1,
       lang: ($('#fTtsLang') || {}).value || 'Japanese',
       expr: Number(($('#fTtsExpr') || {}).value || 2),
       model: $('#fTtsModel').value || 'speech-2.8-hd',
@@ -5070,7 +5067,6 @@ function fillPanel() {
   if ($('#fTtsVoiceKagami')) $('#fTtsVoiceKagami').value = String(tv.kagami || '');
   if ($('#fTtsVoiceKyoko')) $('#fTtsVoiceKyoko').value = String(tv.kyoko || '');
   if ($('#fTtsLang')) $('#fTtsLang').value = String(tt.lang || 'Japanese');
-  if ($('#fTtsEmo')) $('#fTtsEmo').value = Number(tt.emo) === 0 ? '0' : '1';
   if ($('#fTtsExpr')) $('#fTtsExpr').value = String([0, 1, 2].indexOf(Number(tt.expr)) >= 0 ? Number(tt.expr) : 2);
   if ($('#fTtsModel')) $('#fTtsModel').value = String(tt.model || 'speech-2.8-hd');
   if ($('#fTtsSpeed')) $('#fTtsSpeed').value = String(Number.isFinite(Number(tt.speed)) && Number(tt.speed) > 0 ? Number(tt.speed) : 1);
@@ -5279,7 +5275,6 @@ $('#btnSave').onclick = async () => {
           kagami: ($('#fTtsVoiceKagami') || {}).value ? $('#fTtsVoiceKagami').value.trim() : '',
           kyoko: ($('#fTtsVoiceKyoko') || {}).value ? $('#fTtsVoiceKyoko').value.trim() : '',
         },
-        emo: ($('#fTtsEmo') && $('#fTtsEmo').value === '0') ? 0 : 1,
         lang: ($('#fTtsLang') || {}).value || 'Japanese',
         expr: Number(($('#fTtsExpr') || {}).value || 2),
         model: ($('#fTtsModel') || {}).value || 'speech-2.8-hd',
