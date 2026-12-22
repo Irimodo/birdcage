@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="290">
+<html lang="zh-CN" data-build="291">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
 <link rel="icon" href="icon-192.png?v=22">
-<link rel="stylesheet" href="style.css?v=114">
+<link rel="stylesheet" href="style.css?v=115">
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
@@ -53,6 +53,9 @@
   <!-- 对话框（照原包：名牌在框内左上，下面一句台词） -->
   <div class="dialog" id="dialog">
     <div class="speaker" id="speaker">雅楽代 帳</div>
+    <button class="say-voice" id="lineVoice" aria-label="朗读这一句" title="朗读这一句">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 9.5h3L12 5.5v13L7 14.5H4z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" fill="none"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.6a7.6 7.6 0 0 1 0 10.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>
+    </button>
     <div class="say" id="say"></div>
     <div class="next-dot" id="nextDot"></div>
   </div>
@@ -65,9 +68,6 @@
     <button class="icon-btn" id="btnAttach" title="发图片 / 视频 / PDF / Word / Excel / txt">＋</button>
     <div class="attach-chip" id="chip"></div>
     <input type="text" id="input" placeholder="说什么" autocomplete="off">
-    <button class="icon-btn" id="lineVoice" title="朗读这一句">
-      <svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 9.5h3L12 5.5v13L7 14.5H4z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" fill="none"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.6a7.6 7.6 0 0 1 0 10.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>
-    </button>
     <button class="send ghost" id="btnRetry">重试</button>
     <button class="send ghost" id="btnFlush">回复</button>
     <button class="send" id="btnSend">发送</button>
@@ -704,7 +704,7 @@
 <script src="pure-data.js?v=86"></script>
 <script src="stickers.js?v=1"></script>
 <script src="engine.js?v=181"></script>
-<script src="app.js?v=183"></script>
+<script src="app.js?v=184"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>

@@ -1650,10 +1650,15 @@ async function ttsFetch(text, voiceId) {
   }
   return item;
 }
+function ttsMark(on) {
+  const b = $('#lineVoice');
+  if (b) b.classList.toggle('playing', !!on);
+}
 function ttsStop() {
   TTS_Q.list.length = 0;
   if (TTS_Q.cur) { try { TTS_Q.cur.pause(); } catch (e) {} TTS_Q.cur = null; }
   if (typeof TTS_Q.fin === 'function') { const f = TTS_Q.fin; TTS_Q.fin = null; f(); }
+  ttsMark(false);
 }
 function ttsSay(text, who) {
   if (!ttsReady()) return;
@@ -1675,6 +1680,7 @@ async function ttsPump() {
     const item = await ttsFetch(next.text, next.voice);
     const audio = new Audio(item.url);
     TTS_Q.cur = audio;
+    ttsMark(true);
     await audio.play().catch(() => {});
     await new Promise((res) => {
       let done = false;
@@ -1686,6 +1692,7 @@ async function ttsPump() {
   } catch (e) {
     toast('语音失败：' + (e.message || e));
   } finally {
+    ttsMark(false);
     TTS_Q.busy = false;
     TTS_Q.cur = null;
     if (TTS_Q.list.length) ttsPump();

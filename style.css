@@ -261,6 +261,22 @@ html, body {
 .say.nar { color: rgba(255,237,237,.94); padding-left: 1.1em; }   /* 旁白/动作：不显示名字，稍收一点 */
 .say.long { font-size: 21px; line-height: 1.45; }   /* 长句自动缩一点，别被框底切掉 */
 .say.me { padding-left: 2.2em; color: #a99d8b; font-size: 22px; }  /* 我说的话：金色 */
+.say-voice {
+  position: absolute;
+  right: 6px; top: 4px;
+  width: 36px; height: 36px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: rgba(206,186,146,.72);
+  cursor: pointer;
+  z-index: 2;
+  -webkit-tap-highlight-color: transparent;
+}
+.say-voice:hover, .say-voice:active { color: #f6efdd; border-color: rgba(206,186,146,.55); }
+.say-voice.playing { color: var(--gold); animation: blink 1.6s ease-in-out infinite; }
 .next-dot {
   position: absolute; right: 12px; bottom: 8px;
   color: var(--gold); font-size: 15px;
