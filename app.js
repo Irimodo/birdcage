@@ -1551,6 +1551,7 @@ function waitClick(ms) {
 
 /* ---------------- 语音（MiniMax T2A） ---------------- */
 const TTS_Q = { list: [], busy: false, cur: null };
+let LAST_LINE = null;
 function ttsCfg() { return (S.cfg && S.cfg.tts) || {}; }
 function ttsVoices() {
   const v = (ttsCfg().voices || {});
@@ -1666,6 +1667,18 @@ async function ttsPump() {
     if (TTS_Q.list.length) ttsPump();
   }
 }
+/* 输入框边上的小喇叭：只读当前这一句，不点就不生成 */
+if ($('#lineVoice')) {
+  $('#lineVoice').onclick = () => {
+    if (TTS_Q.busy || TTS_Q.cur) { ttsStop(); toast('停了'); return; }
+    if (!ttsReady()) { toast('先去设置里填语音的 Key、Group 和音色'); return; }
+    const line = LAST_LINE || { text: sayEl().textContent, who: NAME_HIM };
+    const who = String(line.who || '').trim() || NAME_HIM;
+    if (!ttsText(line.text)) { toast('这句没什么可读的'); return; }
+    ttsSay(line.text, who);
+  };
+}
+
 /* 语音设置：切换自定义地址、试听 */
 if ($('#fTtsEp')) {
   $('#fTtsEp').onchange = () => { $('#ttsEpWrap').hidden = $('#fTtsEp').value !== 'custom'; };
@@ -1784,7 +1797,8 @@ async function playReply(reply) {
       const lv = impactLevelOf(it.text);
       if (lv) { hitDone = lv; stageImpact(lv); }
     }
-    if (ttsReady() && Number(ttsCfg().auto) !== 0 && (it.kind === 'say' || it.kind === 'inner')) ttsSay(it.text, it.who);
+    LAST_LINE = { text: it.text, who: it.who || (it.kind === 'say' || it.kind === 'inner' ? NAME_HIM : '') };
+    if (ttsReady() && Number(ttsCfg().auto) === 1 && (it.kind === 'say' || it.kind === 'inner')) ttsSay(it.text, it.who);
     const long = it.text.length > 55;
     const pages = splitTextToPages(it.text, cls);
     for (let p = 0; p < pages.length; p++) {
@@ -4892,7 +4906,7 @@ function fillPanel() {
   if ($('#fIdleMin')) $('#fIdleMin').value = Number.isFinite(Number(pr.idle_min)) ? Number(pr.idle_min) : 10;
   const tt = (S.cfg && S.cfg.tts) || {};
   if ($('#fTtsOn')) $('#fTtsOn').value = Number(tt.on) === 1 ? '1' : '0';
-  if ($('#fTtsAuto')) $('#fTtsAuto').value = Number(tt.auto) === 0 ? '0' : '1';
+  if ($('#fTtsAuto')) $('#fTtsAuto').value = Number(tt.auto) === 1 ? '1' : '0';
   if ($('#fTtsGroup')) $('#fTtsGroup').value = String(tt.group || '');
   if ($('#fTtsKey')) $('#fTtsKey').value = String(tt.key || '');
   const tv = tt.voices || {};
@@ -5097,7 +5111,7 @@ $('#btnSave').onclick = async () => {
       },
       tts: {
         on: ($('#fTtsOn') && $('#fTtsOn').value === '1') ? 1 : 0,
-        auto: ($('#fTtsAuto') && $('#fTtsAuto').value === '0') ? 0 : 1,
+        auto: ($('#fTtsAuto') && $('#fTtsAuto').value === '1') ? 1 : 0,
         group: ($('#fTtsGroup') || {}).value ? $('#fTtsGroup').value.trim() : '',
         key: ($('#fTtsKey') || {}).value ? $('#fTtsKey').value.trim() : '',
         voices: {
