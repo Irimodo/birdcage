@@ -2436,7 +2436,12 @@ const DREAM_OTHER_SLEPT_RE = /(?:你|他|她|妳)[^。！？]{0,8}睡(?:着|著)
 const DREAM_DREAMT_RE = /(梦见了|梦到了|做了个梦|我梦见)/;
 /* 光说「睡」只是休息，不算进梦；必须有「梦里」这层意思才算。
    「我现在在梦里」「在梦里我…」这种明确站在梦里说话的，也进。 */
-const DREAM_ENTER_RE2 = /(我现在在梦里|我(已经)?进(到|入)?(了)?梦(里|中)|在梦(里|中)|梦里我|梦境里)/;
+/* 只认她自己**当下**站进梦里：必须「我＋在梦里／我进了梦里」紧挨着说。
+   以前「在梦里」三个字单独就算，于是「我只是在梦里上课而已」这种比喻也被判成入梦。 */
+const DREAM_ENTER_RE2 = /(我(现在|这会儿)?(就)?在梦(里|中)|我已经在梦(里|中)|我(已经)?(进|掉进|坠入|回到)(到|入)?(了)?梦(里|中))/;
+/* 比喻／假设／轻描淡写：这些一律不是真睡着 */
+const DREAM_HEDGE_BEFORE_RE = /(只是|不过|好像|像是|仿佛|彷彿|好比|当作|当成|跟|像)[^。！？]{0,6}(梦|夢)/;
+const DREAM_HEDGE_AFTER_RE = /(梦|夢)[^。！？]{0,10}(一样|一樣|似的|而已|罢了|罷了)/;
 const DREAM_RETRO_RE = /(刚刚|刚才|昨晚|昨天|昨夜|前天|之前|上次|那天|以前|前几天)/;
 const DREAM_EXIT_RE = /(我醒(了|过来|来)|醒过来|从梦里醒|梦醒了|我睁开眼(睛)?)/;
 const DREAM_CHILD_RE = /(小时候|小(的)?时候|幼(儿|年)|童年|八岁|小(小)?的(他|帳|帐)|回到(了)?(那(一)?年|从前))/;
@@ -2448,6 +2453,9 @@ function dreamWanted(text) {
   if (DREAM_OTHER_SLEPT_RE.test(s) && !/(?:我|自己)(?:都|已经)?睡(?:着|著)了/.test(s)) return '';
   // 讲的是「刚刚／昨晚」那场已经结束的梦：先进这一条，不然「刚睡醒／昨晚梦见」会被当成入梦。
   if (DREAM_RETRO_RE.test(s) && /(梦|梦里)/.test(s)) return '';
+  // 比喻、假设、轻描淡写（「我只是在梦里上课而已」「好像做梦一样」）：不是真睡，绝不进梦
+  if (DREAM_HEDGE_BEFORE_RE.test(s) || DREAM_HEDGE_AFTER_RE.test(s)) return '';
+  if (/(没|沒有|没有)(做)?(过)?梦/.test(s)) return '';
   if (DREAM_ENTER_RE.test(s) || DREAM_ENTER_RE2.test(s) || DREAM_SLEPT_RE.test(s) || DREAM_DREAMT_RE.test(s)) return 'enter';
   return '';
 }
