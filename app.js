@@ -1610,7 +1610,7 @@ function ttsText(raw) {
   const jp = s.match(/[「『]([^」』]{1,200})[」』]/);
   if (jp) s = jp[1];
   s = s.replace(/[「」『』]/g, ' ');
-  return ttsKana(s.replace(/\s+/g, ' ').trim()).slice(0, 300);
+  return ttsScript(ttsKana(s.replace(/\s+/g, ' ').trim()).slice(0, 300));
 }
 /* 这一句读成什么语气：先看立绘表情，再看字面上的情绪词，都没有就平常读。 */
 const TTS_EMO_FACE = {
@@ -1621,6 +1621,47 @@ const TTS_EMO_FACE = {
 };
 const TTS_EMO_PITCH = { happy: 2, surprised: 3, angry: 1, sad: -2, fearful: -1, disgusted: 0, neutral: 0 };
 function ttsEmoOn() { return Number(ttsCfg().emo) !== 0; }
+/* 演绎强度：0 原文直读 / 1 每句前换气 / 2 再加省略号短停与笑声叹气 */
+function ttsLevel() {
+  const v = Number(ttsCfg().expr);
+  return Number.isFinite(v) ? Math.max(0, Math.min(2, v)) : 2;
+}
+function ttsScript(s) {
+  const lv = ttsLevel();
+  let x = String(s || '').replace(/[「」『』]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!x) return '';
+  if (lv >= 2) {
+    /* 拟声词换成声音事件标签；屏幕上的字不动 */
+    x = x.replace(/哈{2,}|呵{2,}|嘿{2,}|はは+|ふふ+|くすくす/g, ' (laughs) ');
+    x = x.replace(/咳[、,]?\s*咳|げほげほ|ごほっ|ゴホッ/g, ' (clear-throat) ');
+    x = x.replace(/[唉哎](?=[，。…！？]|$)|ふぅ(?=[。、…]|$)|はぁ(?=[。、…]|$)/g, ' (sighs) ');
+    /* 省略号改成短停；后面紧跟「っ」这种吞音时不改，首尾和连续的不留 */
+    x = x.replace(/…{2,}|\.{3,}/g, (m, off, all) => (/^[っッー]/.test(all.slice(off + m.length)) ? m : '<#0.4#>'));
+    /* 标签后面紧跟的顿号逗号是多余的，删掉 */
+    x = x.replace(/(\((?:laughs|chuckle|sighs|clear-throat|coughs|emm|breath|sniffs|gasps)\))\s*[、，,]\s*/g, '$1 ');
+    x = x.replace(/(<#[\d.]+#>)(\s*<#[\d.]+#>)+/g, '$1');
+    x = x.replace(/^(<#[\d.]+#>\s*)+/, '').replace(/(\s*<#[\d.]+#>)+$/, '');
+  }
+  if (lv >= 1) {
+    /* 按句号分句，每句开头一次换气；句首原有的停顿挪到换气之后 */
+    const parts = x.split('。');
+    const out = [];
+    parts.forEach((raw, i) => {
+      const tail = i < parts.length - 1 ? '。' : '';
+      let p = String(raw || '').trim();
+      if (!p) { if (tail && out.length) out[out.length - 1] += tail; return; }
+      /* 只剩标签或停顿的空句（比如整句就是「咳、咳。」）不要留一个孤零零的句号 */
+      if (/^(?:<#[\d.]+#>|\([a-z-]+\)|[\s、，,])+$/.test(p)) return;
+      let pause = '';
+      const m = p.match(/^(<#[\d.]+#>\s*)+/);
+      if (m) { pause = m[0].trim(); p = p.slice(m[0].length); }
+      if (!/^\(breath\)/.test(p)) p = '(breath)' + pause + p;
+      out.push(p + tail);
+    });
+    x = out.join('');
+  }
+  return x.replace(/\s+/g, ' ').trim().slice(0, 600);
+}
 /* 剧场里说的是日语，汉字要按日语音读，不能让它拿中文读音硬念。 */
 function ttsLang() {
   const v = String(ttsCfg().lang || '').trim();
@@ -1668,7 +1709,7 @@ async function ttsFetch(text, voiceId, emo) {
       text: text,
       stream: false,
       language_boost: ttsLang(),
-      voice_setting: withEmo && emotion ? Object.assign({}, vs, { emotion }) : vs,
+      voice_setting: withEmo && emotion && emotion !== 'neutral' ? Object.assign({}, vs, { emotion }) : vs,
       audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'mp3', channel: 1 },
     };
     const r = await fetch(url, {
@@ -1787,6 +1828,7 @@ if ($('#btnTtsTest')) {
       voices: { chou: vChou, kagami: vKag, kyoko: vKyo },
       emo: ($('#fTtsEmo') && $('#fTtsEmo').value === '0') ? 0 : 1,
       lang: ($('#fTtsLang') || {}).value || 'Japanese',
+      expr: Number(($('#fTtsExpr') || {}).value || 2),
       model: $('#fTtsModel').value || 'speech-2.8-hd',
       speed: Math.max(0.5, Math.min(2, Number($('#fTtsSpeed').value) || 1)),
       base: base || 'https://api.minimax.io',
@@ -5005,6 +5047,7 @@ function fillPanel() {
   if ($('#fTtsVoiceKyoko')) $('#fTtsVoiceKyoko').value = String(tv.kyoko || '');
   if ($('#fTtsLang')) $('#fTtsLang').value = String(tt.lang || 'Japanese');
   if ($('#fTtsEmo')) $('#fTtsEmo').value = Number(tt.emo) === 0 ? '0' : '1';
+  if ($('#fTtsExpr')) $('#fTtsExpr').value = String([0, 1, 2].indexOf(Number(tt.expr)) >= 0 ? Number(tt.expr) : 2);
   if ($('#fTtsModel')) $('#fTtsModel').value = String(tt.model || 'speech-2.8-hd');
   if ($('#fTtsSpeed')) $('#fTtsSpeed').value = String(Number.isFinite(Number(tt.speed)) && Number(tt.speed) > 0 ? Number(tt.speed) : 1);
   if ($('#fTtsEp') && $('#fTtsEpCustom')) {
@@ -5214,6 +5257,7 @@ $('#btnSave').onclick = async () => {
         },
         emo: ($('#fTtsEmo') && $('#fTtsEmo').value === '0') ? 0 : 1,
         lang: ($('#fTtsLang') || {}).value || 'Japanese',
+        expr: Number(($('#fTtsExpr') || {}).value || 2),
         model: ($('#fTtsModel') || {}).value || 'speech-2.8-hd',
         speed: $('#fTtsSpeed') ? Math.max(0.5, Math.min(2, Number($('#fTtsSpeed').value) || 1)) : 1,
         base: ($('#fTtsEp') && $('#fTtsEp').value === 'custom')
