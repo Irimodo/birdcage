@@ -3610,7 +3610,8 @@ function openDelSheet(row) {
   document.querySelectorAll('#lineBody .brow.sel').forEach((n) => n.classList.remove('sel'));
   row.classList.add('sel');
   const delBtn = $('#dsDel');
-  if (delBtn) delBtn.style.display = row.classList.contains('me') ? '' : 'none';
+  // 他的气泡也能删：文字气泡只删那一句，不会把整段带走
+  if (delBtn) delBtn.style.display = '';
   const raw = (row.dataset.raw || row.textContent || '').trim();
   $('#dsText').textContent = raw.length > 28 ? raw.slice(0, 28) + '…' : raw;
   const sheet = $('#delSheet');
@@ -3667,9 +3668,9 @@ function msPaint() {
     row.classList.toggle('picked', S.msSel.has(row.dataset.sel));
   });
   const n = S.msSel.size;
-  const c = $('#msCount');
+  const c = $('#msBarCount');
   if (c) c.textContent = n ? '已选 ' + n + ' 条' : '选几条要删的';
-  const d = $('#msDel');
+  const d = $('#msBarDel');
   if (d) d.disabled = n === 0;
 }
 
@@ -4335,8 +4336,8 @@ $('#dsMore').onclick = () => {
   const row = delTarget;
   msEnter(row);
 };
-$('#msCancel').onclick = () => msExit();
-$('#msDel').onclick = () => msDelete();
+$('#msBarCancel').onclick = () => msExit();
+$('#msBarDel').onclick = () => msDelete();
 $('#lineBody').addEventListener('click', (e) => {
   if (!S.msSel) return;
   const row = e.target && e.target.closest ? e.target.closest('.brow') : null;
@@ -4639,7 +4640,7 @@ bindHistLongPress();
 /* ---------------- 记忆抽屉：看得见、能改、能单条删 ---------------- */
 const MEM_KIND = { fact: '事实', event: '事件', prefer: '偏好', promise: '约定', mood: '心情', dream: '梦里', recollect: '回忆', user: '她' };
 function closeMemory() {
-  if (S.memSel) msExit();
+  if (S.memSel) memMsExit();
   $('#memDrawer').classList.remove('open');
   syncScrim();
 }
@@ -4685,7 +4686,7 @@ function renderDiary() {
     return;
   }
   list.forEach((it) => box.appendChild(memoryRow(it)));
-  if (S.memSel) msPaint();
+  if (S.memSel) memMsPaint();
 }
 async function loadMemory() {
   const box = $('#memLog');
@@ -4837,7 +4838,7 @@ async function removeMemoryItem(it) {
 }
 /* ── 记忆抽屉：长按多选删除（build 256）──────────────────
    长按一条进选中态，之后点哪条勾哪条；底部一条把「已选 N 条」和删除摆出来。 */
-function msPaint() {
+function memMsPaint() {
   const log = $('#memLog');
   if (!log || !S.memSel) return;
   log.querySelectorAll('.mrow').forEach((r) => {
@@ -4849,7 +4850,7 @@ function msPaint() {
   const d = $('#msDel');
   if (d) d.disabled = n === 0;
 }
-function msEnter(seedId) {
+function memMsEnter(seedId) {
   const log = $('#memLog');
   if (!log) return;
   S.memSel = new Set();
@@ -4859,9 +4860,9 @@ function msEnter(seedId) {
   const bar = $('#memBar');
   if (bar) bar.classList.add('on');
   if (seedId) S.memSel.add(String(seedId));
-  msPaint();
+  memMsPaint();
 }
-function msExit() {
+function memMsExit() {
   S.memSel = null;
   const log = $('#memLog');
   if (log) {
@@ -4873,7 +4874,7 @@ function msExit() {
   const bar = $('#memBar');
   if (bar) bar.classList.remove('on');
 }
-async function msDelete() {
+async function memMsDelete() {
   if (!S.memSel || !S.memSel.size) return;
   const ids = [...S.memSel];
   if (!confirm('删掉选中的 ' + ids.length + ' 条记忆？删了就找不回来了。')) return;
@@ -4886,7 +4887,7 @@ async function msDelete() {
     });
     if (!r.ok) { toast(r.error || '删除失败'); return; }
     S.memory = r.memory || [];
-    msExit();
+    memMsExit();
     renderMemory();
     renderDiary();
     toast('删掉了 ' + (r.removed || ids.length) + ' 条');
@@ -4908,7 +4909,7 @@ function setupMemoryMultiSelect() {
     timer = setTimeout(() => {
       timer = 0;
       if (!seed) return;
-      msEnter(seed.dataset.mid);
+      memMsEnter(seed.dataset.mid);
       swallow = Date.now() + 600;
       try { if (navigator.vibrate) navigator.vibrate(8); } catch (_) {}
     }, 460);
@@ -4950,12 +4951,12 @@ function setupMemoryMultiSelect() {
     e.stopPropagation();
     const id = String(row.dataset.mid || '');
     if (S.memSel.has(id)) S.memSel.delete(id); else S.memSel.add(id);
-    msPaint();
+    memMsPaint();
   }, true);
   const del = $('#msDel');
-  if (del) del.onclick = msDelete;
+  if (del) del.onclick = memMsDelete;
   const cancel = $('#msCancel');
-  if (cancel) cancel.onclick = msExit;
+  if (cancel) cancel.onclick = memMsExit;
 }
 function syncDreamUI() {
   const btn = $('#btnDream'), out = $('#dreamOut');
