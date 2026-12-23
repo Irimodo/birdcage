@@ -1927,6 +1927,60 @@ function ttsFormCfg() {
     base: base || 'https://api.minimax.io',
   };
 }
+/* 直接照表单取值（试听那份会强行把 on/auto 打开，不能拿来存） */
+function ttsCfgFromForm() {
+  const base = $('#fTtsEp') && $('#fTtsEp').value === 'custom'
+    ? String(($('#fTtsEpCustom') || {}).value || '').trim().replace(/\/+$/, '')
+    : (($('#fTtsEp') || {}).value || 'https://api.minimax.io');
+  return {
+    on: ($('#fTtsOn') && $('#fTtsOn').value === '1') ? 1 : 0,
+    auto: ($('#fTtsAuto') && $('#fTtsAuto').value === '1') ? 1 : 0,
+    group: String(($('#fTtsGroup') || {}).value || '').trim(),
+    key: String(($('#fTtsKey') || {}).value || '').trim(),
+    voices: {
+      chou: String(($('#fTtsVoiceChou') || {}).value || '').trim(),
+      kagami: String(($('#fTtsVoiceKagami') || {}).value || '').trim(),
+      kyoko: String(($('#fTtsVoiceKyoko') || {}).value || '').trim(),
+    },
+    lang: ($('#fTtsLang') || {}).value || 'Japanese',
+    expr: Number(($('#fTtsExpr') || {}).value || 2),
+    mood: (() => { const m = Number(($('#fTtsMood') || {}).value); return m >= 0 && m <= 2 ? m : 1; })(),
+    read: String(($('#fTtsRead') || {}).value || '').trim(),
+    model: ($('#fTtsModel') || {}).value || 'speech-2.8-hd',
+    speed: $('#fTtsSpeed') ? Math.max(0.5, Math.min(2, Number($('#fTtsSpeed').value) || 1)) : 1,
+    base: base || 'https://api.minimax.io',
+  };
+}
+/* 语音这些格子改完就存，别等点「保存」——不然导出备份里会是空的 */
+let ttsSaveTimer = 0;
+function ttsAutoSave() {
+  clearTimeout(ttsSaveTimer);
+  ttsSaveTimer = setTimeout(async () => {
+    const tts = ttsCfgFromForm();
+    if (S.cfg) S.cfg.tts = Object.assign({}, (S.cfg && S.cfg.tts) || {}, tts);
+    try {
+      const r = await getJSON('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ config: { tts } }),
+      });
+      if (r && r.ok) {
+        S.cfg = r.config;
+        const st = $('#saveStatus');
+        if (st) { st.textContent = '语音设置已存'; setTimeout(() => { if (st.textContent === '语音设置已存') st.textContent = ''; }, 1500); }
+      }
+    } catch (e) {}
+  }, 400);
+}
+['#fTtsOn', '#fTtsAuto', '#fTtsGroup', '#fTtsKey', '#fTtsVoiceChou', '#fTtsVoiceKagami', '#fTtsVoiceKyoko',
+ '#fTtsSpeed', '#fTtsLang', '#fTtsExpr', '#fTtsMood', '#fTtsRead', '#fTtsModel', '#fTtsEp', '#fTtsEpCustom']
+  .forEach((sel) => {
+    const el = $(sel);
+    if (!el) return;
+    el.addEventListener('change', ttsAutoSave);
+    if (el.tagName === 'INPUT') el.addEventListener('input', ttsAutoSave);
+  });
+
 /* 每个音色后面的试听：用这一行填的那个 voice_id 说同一句，方便对比 */
 async function ttsPreview(key) {
   const label = { chou: '帳', kagami: '平井 鏡太郎', kyoko: '京子' }[key] || key;
@@ -5534,7 +5588,7 @@ $('#btnExport').onclick = async () => {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1200);
-  $('#backupOut').textContent = '已导出：' + name + '（含 API Key 与预设，别外传）';
+  $('#backupOut').textContent = '已导出：' + name + '（含 API Key、语音配置与预设，别外传）';
   toast('已导出数据');
 };
 
