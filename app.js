@@ -265,7 +265,7 @@ async function boot() {
   const ui = S.cfg.ui || {};
   setSpeed(ui.typing_speed ?? 30);
   setFont(ui.font_size ?? 24);
-  audio.volume = (ui.bgm_volume ?? 0.6);
+  applyBgmVolume(ui.bgm_volume ?? 0.6);
 
   $('#splash').classList.add('hide');
   setTimeout(() => $('#splash').remove(), 700);
@@ -506,6 +506,37 @@ function prefetchBgm(id) {
   try { bgmBlobUrl(url).catch(() => {}); } catch (e) {}
 }
 let bgmSeq = 0;
+/* iOS Safari 里 <audio>.volume 基本是摆设，改了听不出变化；
+   走 WebAudio 的 GainNode 才能真正调大小。 */
+let bgmCtx = null, bgmGain = null, bgmSrcNode = null;
+function ensureBgmGain() {
+  if (bgmGain) {
+    if (bgmCtx && bgmCtx.state === 'suspended') bgmCtx.resume().catch(() => {});
+    return true;
+  }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return false;
+  try {
+    bgmCtx = new AC();
+    bgmSrcNode = bgmCtx.createMediaElementSource(audio);
+    bgmGain = bgmCtx.createGain();
+    bgmSrcNode.connect(bgmGain);
+    bgmGain.connect(bgmCtx.destination);
+    const v = Number(($('#fVol') && $('#fVol').value) || 60) / 100;
+    bgmGain.gain.value = Math.max(0, Math.min(1, v));
+    return true;
+  } catch (e) {
+    bgmCtx = null; bgmGain = null; bgmSrcNode = null;
+    return false;
+  }
+}
+function applyBgmVolume(v) {
+  const vol = Math.max(0, Math.min(1, Number.isFinite(Number(v)) ? Number(v) : 0.6));
+  if (ensureBgmGain()) {
+    try { bgmGain.gain.value = vol; } catch (e) {}
+  }
+  try { audio.volume = vol; } catch (e) {}
+}
 function setBgm(id) {
   if (id === 'auto') { autoBgm(); return; }
   const it = bgmItem(id);
@@ -5150,7 +5181,7 @@ function fillPanel() {
 
 $('#fVol').oninput = () => {
   $('#volHint').textContent = $('#fVol').value + '%';
-  audio.volume = Number($('#fVol').value) / 100;
+  applyBgmVolume(Number($('#fVol').value) / 100);
 };
 $('#fSpeed').oninput = () => setSpeed(Number($('#fSpeed').value));
 $('#fFont').oninput = () => setFont(Number($('#fFont').value));
@@ -5578,6 +5609,7 @@ async function stopAllSound() {
 }
 function startAudio() {
   S.bgmStarted = true;
+  ensureBgmGain();
   if (!audio.src && S.state && S.state.bgm) setBgm(S.state.bgm);
   if (!audio.muted) audio.play().catch(() => {});
   syncKeepAlive();
