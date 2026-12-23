@@ -1596,13 +1596,27 @@ function ttsBase() {
    手帳・蚊帳这类词不换。 */
 const TTS_KANA = [
   [/雅楽代/g, 'うたしろ'],
+  [/実雪/g, 'みゆき'],
   [/鏡太郎/g, 'きょうたろう'],
   [/平井/g, 'ひらい'],
   [/(?<![手蚊日通台裏預貯])帳/g, 'とばり'],
 ];
+/* 设置里自己加的读音：実雪=みゆき；香穗=かほ */
+function ttsReadPairs() {
+  const raw = String(ttsCfg().read || '');
+  if (!raw.trim()) return [];
+  return raw.split(/[;；,，、\n]+/).map((one) => {
+    const m = one.split(/[=＝]/);
+    const k = (m[0] || '').trim();
+    const v = (m[1] || '').trim();
+    return k && v ? [k, v] : null;
+  }).filter(Boolean);
+}
 function ttsKana(s) {
   if (ttsLang() !== 'Japanese') return s;
-  return TTS_KANA.reduce((acc, [re, kana]) => acc.replace(re, kana), String(s || ''));
+  let out = TTS_KANA.reduce((acc, [re, kana]) => acc.replace(re, kana), String(s || ''));
+  ttsReadPairs().forEach(([k, v]) => { out = out.split(k).join(v); });
+  return out;
 }
 /* 取出最外层一句台词。里面还可能套着『』（比如『帅（かっこいい）』），
    以前用正则一到里面的』就把句子截断了，读到这里就没声了。 */
@@ -5104,6 +5118,7 @@ function fillPanel() {
   if ($('#fTtsVoiceKagami')) $('#fTtsVoiceKagami').value = String(tv.kagami || '');
   if ($('#fTtsVoiceKyoko')) $('#fTtsVoiceKyoko').value = String(tv.kyoko || '');
   if ($('#fTtsLang')) $('#fTtsLang').value = String(tt.lang || 'Japanese');
+  if ($('#fTtsRead')) $('#fTtsRead').value = String(tt.read || '');
   if ($('#fTtsMood')) { const mv = Number(tt.mood); $('#fTtsMood').value = String(Number.isFinite(mv) && mv >= 0 && mv <= 2 ? mv : 1); }
   if ($('#fTtsExpr')) $('#fTtsExpr').value = String([0, 1, 2].indexOf(Number(tt.expr)) >= 0 ? Number(tt.expr) : 2);
   if ($('#fTtsModel')) $('#fTtsModel').value = String(tt.model || 'speech-2.8-hd');
@@ -5316,6 +5331,8 @@ $('#btnSave').onclick = async () => {
         lang: ($('#fTtsLang') || {}).value || 'Japanese',
         expr: Number(($('#fTtsExpr') || {}).value || 2),
         mood: (() => { const m = Number(($('#fTtsMood') || {}).value); return m >= 0 && m <= 2 ? m : 1; })(),
+      read: String(($('#fTtsRead') || {}).value || '').trim(),
+        read: String(($('#fTtsRead') || {}).value || '').trim(),
         model: ($('#fTtsModel') || {}).value || 'speech-2.8-hd',
         speed: $('#fTtsSpeed') ? Math.max(0.5, Math.min(2, Number($('#fTtsSpeed').value) || 1)) : 1,
         base: ($('#fTtsEp') && $('#fTtsEp').value === 'custom')
