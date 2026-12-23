@@ -598,10 +598,37 @@ function syncGuestSolo() {
   el.classList.toggle('solo', !!g && !spriteShouldShow());
 }
 
+/* 立绘图没取到就重试几次（GitHub Pages 偶尔 503 / 手机上一时网络抽风，
+   以前失败就一直挂着浏览器的「?」破图）。三次都失败才收起来，不留问号。 */
+function guestImgGuard(img) {
+  if (!img || img.__guard) return;
+  img.__guard = 1;
+  img.addEventListener('error', () => {
+    const src = img.getAttribute('src');
+    if (!src) return;
+    const n = (img.__try = (img.__try || 0) + 1);
+    const base = src.replace(/([?&])r=\d+_\d+/g, '').replace(/[?&]$/, '');
+    if (n <= 3) {
+      setTimeout(() => {
+        if (img.getAttribute('src') === null) return;
+        img.src = base + (base.includes('?') ? '&' : '?') + 'r=' + n + '_' + Date.now();
+      }, 220 * n);
+    } else {
+      img.removeAttribute('src');
+      img.style.opacity = '0';
+    }
+  });
+  img.addEventListener('load', () => {
+    img.__try = 0;
+    if (img.style.opacity === '0') img.style.opacity = '';
+  });
+}
+
 function setGuest(id, faceKey, instant) {
   const el = $('#sprite2');
   const img = $('#sprite2img');
   const bust = $('#sprite');
+  guestImgGuard(img);
   const g = (S.manifest.guests || {})[id];
   if (!g) {
     if (el.classList.contains('show') || el.classList.contains('leaving')) {
