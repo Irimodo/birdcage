@@ -5368,7 +5368,6 @@ $('#btnSave').onclick = async () => {
         lang: ($('#fTtsLang') || {}).value || 'Japanese',
         expr: Number(($('#fTtsExpr') || {}).value || 2),
         mood: (() => { const m = Number(($('#fTtsMood') || {}).value); return m >= 0 && m <= 2 ? m : 1; })(),
-      read: String(($('#fTtsRead') || {}).value || '').trim(),
         read: String(($('#fTtsRead') || {}).value || '').trim(),
         model: ($('#fTtsModel') || {}).value || 'speech-2.8-hd',
         speed: $('#fTtsSpeed') ? Math.max(0.5, Math.min(2, Number($('#fTtsSpeed').value) || 1)) : 1,
@@ -5419,6 +5418,28 @@ $('#btnSave').onclick = async () => {
     $('#saveStatus').textContent = '保存失败';
   }
 };
+
+/* 一键清空接口与密钥：换设备、或者加了桌面图标想重新填的时候用 */
+if ($('#btnClearApi')) {
+  $('#btnClearApi').onclick = async () => {
+    if (!confirm('把 Base URL、API Key、模型名、全部预设、语音的 Key 都清掉？清完要重新填才能说话。')) return;
+    const cfg = JSON.parse(JSON.stringify(S.cfg || {}));
+    cfg.api = { base_url: '', model: '', key: '', has_key: false };
+    cfg.tts = Object.assign({}, cfg.tts || {}, { key: '', on: 0 });
+    const r = await getJSON('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ config: cfg }),
+    });
+    if (!r || !r.ok) { toast('清空失败，稍后再试'); return; }
+    S.cfg = r.config;
+    try { localStorage.removeItem(PRESET_KEY); } catch (e) {}
+    ['#fBase', '#fKey', '#fModel', '#fTtsKey'].forEach((sel) => { const el = $(sel); if (el) el.value = ''; });
+    if ($('#fTtsOn')) $('#fTtsOn').value = '0';
+    if ($('#fPreset')) { renderPresetSelect(''); }
+    toast('已清空接口与密钥');
+  };
+}
 
 $('#btnClearHist').onclick = async () => {
   if (!confirm('只删掉对话上下文（他不再记得刚才聊过什么），长期记忆保留。继续？')) return;
