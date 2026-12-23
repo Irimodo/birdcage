@@ -1857,10 +1857,16 @@ if ($('#lineVoice')) {
     if (e) { e.stopPropagation(); e.preventDefault(); }
     if (TTS_Q.busy || TTS_Q.cur) { ttsStop(); toast('停了'); return; }
     if (!ttsReady()) { toast('先去设置里填语音的 Key、Group 和音色'); return; }
-    const line = LAST_LINE || { text: sayEl().textContent, who: NAME_HIM };
-    const who = String(line.who || '').trim() || NAME_HIM;
-    if (!ttsText(line.text)) { toast('这句没什么可读的'); return; }
-    ttsSay(line.text, who);
+    /* 以屏幕上现在这句为准。翻过历史、删过上下文之后，LAST_LINE 可能已经过期，
+       拿它去读就会读出别处的文字。 */
+    const shown = String((sayEl() && sayEl().textContent) || '').trim();
+    const spkName = String((($('#speaker') || {}).textContent) || '').trim();
+    const sameAsLast = !!(LAST_LINE && shown && String(LAST_LINE.text || '').trim() === shown);
+    const text = shown || String((LAST_LINE && LAST_LINE.text) || '');
+    const who = spkName || (sameAsLast ? String(LAST_LINE.who || '') : '') || NAME_HIM;
+    if (!ttsText(text)) { toast('这句没什么可读的'); return; }
+    LAST_LINE = { text, who };
+    ttsSay(text, who);
   };
 }
 
