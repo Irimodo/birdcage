@@ -1804,12 +1804,56 @@ function ttsBlob(audio) {
   for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
   return new Blob([u], { type: 'audio/mpeg' });
 }
+/* 同一句合过的音频存在 Cache Storage 里：刷新页面、隔天再点同一句都不再计费。
+   内存缓存只管当前这一页，一刷新就没了，这是重复花钱的主因之一。 */
+const TTS_DISK = 'tobari-tts-v1';
+function ttsDiskUrl(key) {
+  return location.origin + '/__tts__/' + encodeURIComponent(key) + '.mp3';
+}
+async function ttsDiskGet(key) {
+  try {
+    if (!window.caches) return null;
+    const c = await caches.open(TTS_DISK);
+    const r = await c.match(ttsDiskUrl(key));
+    if (!r) return null;
+    const blob = await r.blob();
+    if (!blob || !blob.size) return null;
+    return { blob, url: URL.createObjectURL(blob) };
+  } catch (e) { return null; }
+}
+async function ttsDiskPut(key, blob) {
+  try {
+    if (!window.caches || !blob || !blob.size) return;
+    const c = await caches.open(TTS_DISK);
+    await c.put(ttsDiskUrl(key), new Response(blob, { headers: { 'Content-Type': 'audio/mpeg' } }));
+    const keys = await c.keys();
+    for (let i = 0; i < keys.length - 240; i++) { try { await c.delete(keys[i]); } catch (e) {} }
+  } catch (e) {}
+}
+
+/* 这个模型/账号要是不认 emotion，每句都会先失败再重发一次，等于双倍扣字。
+   试到一次不支持就记下来，以后不再带情绪。 */
+const TTS_EMO_KEY = 'tobari_tts_emo_ok_v1';
+function ttsEmoTag() { return String(ttsCfg().model || '') + '|' + String(ttsCfg().group || ''); }
+function ttsEmoBlocked() {
+  try {
+    const j = JSON.parse(localStorage.getItem(TTS_EMO_KEY) || '{}');
+    return !!j && Number(j.ok) === 0 && String(j.tag || '') === ttsEmoTag();
+  } catch (e) { return false; }
+}
+function ttsEmoRemember(ok) {
+  try { localStorage.setItem(TTS_EMO_KEY, JSON.stringify({ ok: ok ? 1 : 0, tag: ttsEmoTag() })); } catch (e) {}
+}
+
 async function ttsFetch(text, voiceId, emo) {
   const t = ttsCfg();
-  const emotion = ttsEmoAllowed(emo) ? String(emo || '') : '';
+  let emotion = ttsEmoAllowed(emo) ? String(emo || '') : '';
+  if (emotion && ttsEmoBlocked()) emotion = '';
   const key = ttsKey(text, voiceId || ttsVoices().chou, emotion);
   const hit = TTS_CACHE.get(key);
   if (hit) { TTS_CACHE.delete(key); TTS_CACHE.set(key, hit); return hit; }
+  const disk = await ttsDiskGet(key);
+  if (disk) { TTS_CACHE.set(key, disk); return disk; }
   const url = ttsBase() + '/v1/t2a_v2?GroupId=' + encodeURIComponent(String(t.group || ''));
   const vs = { voice_id: String(voiceId || ttsVoices().chou || ''), speed: ttsSpeed(), vol: 1, pitch: 0 };
   const ask = async (withEmo) => {
@@ -1818,7 +1862,7 @@ async function ttsFetch(text, voiceId, emo) {
       text: text,
       stream: false,
       language_boost: ttsLang(),
-      voice_setting: withEmo && ttsEmoAllowed(emotion) ? Object.assign({}, vs, { emotion }) : vs,
+      voice_setting: (withEmo && emotion) ? Object.assign({}, vs, { emotion }) : vs,
       audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'mp3', channel: 1 },
     };
     const r = await fetch(url, {
@@ -1839,15 +1883,18 @@ async function ttsFetch(text, voiceId, emo) {
   };
   let audio = '';
   try {
-    audio = await ask(true);
+    audio = await ask(!!emotion);
+    if (emotion) ttsEmoRemember(true);
   } catch (e) {
-    /* 这个模型/账号不认 emotion 就退回平读，别整个哑掉 */
-    if (emotion && e && e.noAudio) audio = await ask(false);
+    /* 这个模型/账号不认 emotion 就退回平读，别整个哑掉；
+       同时把「不支持」记下来，下一句不再白打一次 */
+    if (emotion && e && e.noAudio) { ttsEmoRemember(false); audio = await ask(false); }
     else throw e;
   }
   const blob = ttsBlob(audio);
   const item = { blob, url: URL.createObjectURL(blob) };
   TTS_CACHE.set(key, item);
+  ttsDiskPut(key, blob);
   while (TTS_CACHE.size > TTS_CACHE_MAX) {
     const first = TTS_CACHE.keys().next().value;
     const old = TTS_CACHE.get(first);
