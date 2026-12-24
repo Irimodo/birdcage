@@ -2531,6 +2531,7 @@ async function sendChat(payload) {
     }
     // 线上按气泡逐条通知（在 playOnlineReply 里发），这里只处理线下
     if (!isOnlineCh(channel)) showReplyNotification(res.reply || '');
+    if (res.aff) { S.state.aff = res.aff; renderAff(); }
     if (isOnlineCh(channel)) {
       if (S.chatView === 'chat' && channel === curChannel()) await playOnlineReply(res.reply || '');
       else renderChatList();
@@ -4660,6 +4661,7 @@ function syncScrim() {
     || $('#drawer').classList.contains('open')
     || $('#memDrawer').classList.contains('open')
     || ($('#diaryDrawer') && $('#diaryDrawer').classList.contains('open'))
+    || ($('#affDrawer') && $('#affDrawer').classList.contains('open'))
     || ($('#letterStage') && !$('#letterStage').hidden);
   $('#scrim').classList.toggle('on', any);
 }
@@ -4667,6 +4669,7 @@ function openPanel() {
   closeDrawer();
   closeMemory();
   closeDiary();
+  closeAff();
   fillPanel();
   $('#panel').classList.add('open');
   syncScrim();
@@ -4700,6 +4703,7 @@ function openMemory() {
   closePanel();
   closeDrawer();
   closeDiary();
+  closeAff();
   $('#memDrawer').classList.add('open');
   syncScrim();
   loadMemory();
@@ -4755,13 +4759,84 @@ async function loadMemory() {
     box.classList.remove('loading');
   }
 }
+/* 好感度：三个人。没存过的按初始值算（帳 100、平井 50、京子 50）。 */
+const AFF_LIST = [
+  { k: 'chou', name: '帳', init: 100 },
+  { k: 'kagami', name: '平井 鏡太郎', init: 50 },
+  { k: 'kyoko', name: '京子', init: 50 },
+];
+function affNow() {
+  const a = (S.state && S.state.aff) || {};
+  const out = {};
+  AFF_LIST.forEach((it) => {
+    const v = a[it.k];
+    const n = (v === undefined || v === null || v === '') ? it.init : Number(v);
+    out[it.k] = Math.max(0, Math.min(100, Number.isFinite(n) ? n : it.init));
+  });
+  return out;
+}
 function renderAff() {
-  const el = $('#affOut');
-  if (!el) return;
-  const aff = (S.state && S.state.aff) || {};
-  const names = { kagami: '平井', kyoko: '京子' };
-  const parts = Object.keys(names).filter((k) => Number(aff[k]) > 0).map((k) => names[k] + ' ' + Math.round(Number(aff[k])));
-  el.textContent = parts.length ? '好感 · ' + parts.join(' · ') : '';
+  const aff = affNow();
+  const foot = $('#affOut');
+  if (foot) foot.textContent = '好感 · ' + AFF_LIST.map((it) => it.name.replace(' ', '') + ' ' + Math.round(aff[it.k])).join(' · ');
+  const box = $('#affLog');
+  if (box) {
+    box.innerHTML = '';
+    AFF_LIST.forEach((it) => {
+      const v = Math.round(aff[it.k]);
+      const row = document.createElement('div');
+      row.className = 'aff-row';
+      row.innerHTML = '<div class="aff-name"></div>'
+        + '<div class="aff-bar"><i class="aff-fill" style="width:' + v + '%"></i></div>'
+        + '<div class="aff-val">' + v + '</div>'
+        + '<div class="aff-step"><button class="aff-btn" data-aff="' + it.k + '" data-d="-5">−</button>'
+        + '<button class="aff-btn" data-aff="' + it.k + '" data-d="5">＋</button></div>';
+      row.querySelector('.aff-name').textContent = it.name;
+      box.appendChild(row);
+    });
+    box.querySelectorAll('.aff-btn').forEach((b) => {
+      b.onclick = () => affBump(b.getAttribute('data-aff'), Number(b.getAttribute('data-d')));
+    });
+  }
+  const cnt = $('#affCount');
+  if (cnt) cnt.textContent = '0 – 100';
+}
+async function affBump(key, d) {
+  if (!key || !d) return;
+  const cur = affNow();
+  cur[key] = Math.max(0, Math.min(100, Math.round((cur[key] + d) * 10) / 10));
+  S.state = Object.assign({}, S.state, { aff: cur });
+  renderAff();
+  await pushState({ aff: cur });
+}
+function openAff() {
+  closePanel();
+  closeDrawer();
+  closeMemory();
+  closeDiary();
+  const d = $('#affDrawer');
+  if (!d) return;
+  d.classList.add('open');
+  renderAff();
+  syncScrim();
+}
+function closeAff() {
+  const d = $('#affDrawer');
+  if (d) d.classList.remove('open');
+  if (typeof syncScrim === 'function') syncScrim();
+}
+if ($('#affClose')) $('#affClose').onclick = closeAff;
+if ($('#affOut')) { $('#affOut').style.cursor = 'pointer'; $('#affOut').onclick = openAff; }
+if ($('#memAff')) $('#memAff').onclick = openAff;
+if ($('#affReset')) {
+  $('#affReset').onclick = async () => {
+    const init = {};
+    AFF_LIST.forEach((it) => { init[it.k] = it.init; });
+    S.state = Object.assign({}, S.state, { aff: init });
+    renderAff();
+    await pushState({ aff: init });
+    toast('好感度已重置');
+  };
 }
 
 function renderMemory() {
