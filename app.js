@@ -1011,6 +1011,7 @@ const NAME_ME = '九重 実雪';
 const GUEST_NAMES = {
   kagami: '平井 鏡太郎',
   kyoko: '京子',
+  sayuri: '小百合',
   father: '雅樂代 暁',
   mother: '雅樂代 香穗留',
 };
@@ -1036,13 +1037,13 @@ function ambientSpeaker(scan) {
 /* 一行是谁说的：`鏡太郎[cold]：「…」` 归配角；「…」归帳；括号里是心声；其余是旁白/动作（不显示名字） */
 function parseLine(line) {
   const raw = String(line);
-  const m = raw.match(/^(?:(?:平井|雅[樂乐楽]代)\s*)?(鏡太郎|镜太郎|京子|暁|香[穗穂]留|かほる)\s*(?:\[([A-Za-z_]+)\])?\s*[：:]\s*/);
+  const m = raw.match(/^(?:(?:平井|雅[樂乐楽]代)\s*)?(鏡太郎|镜太郎|京子|小百合|暁|香[穗穂]留|かほる)\s*(?:\[([A-Za-z_]+)\])?\s*[：:]\s*/);
   if (m) {
     // 正则只有两个捕获组：组1＝名字，组2＝表情键。之前写成 m[2]/m[3]，
     // 名字永远取到 undefined，于是连正确的「鏡太郎：」都被解析成 mother。
     const n = m[1];
     const gid = (n === '鏡太郎' || n === '镜太郎') ? 'kagami'
-      : (n === '京子' ? 'kyoko' : (n === '暁' ? 'father' : 'mother'));
+      : (n === '京子' ? 'kyoko' : (n === '小百合' ? 'sayuri' : (n === '暁' ? 'father' : 'mother')));
     return { who: GUEST_NAMES[gid], guest: gid, face: (m[2] || 'calm').toLowerCase(),
       text: raw.slice(m[0].length), kind: 'say' };
   }
@@ -1624,6 +1625,7 @@ function ttsVoices() {
     chou: String(v.chou || fallback || '').trim(),
     kagami: String(v.kagami || v.chou || fallback || '').trim(),
     kyoko: String(v.kyoko || v.chou || fallback || '').trim(),
+    sayuri: String(v.sayuri || v.chou || fallback || '').trim(),
   };
 }
 function ttsSpeed() {
@@ -1635,12 +1637,13 @@ function ttsReady() {
   const t = ttsCfg();
   const v = ttsVoices();
   return Number(t.on) === 1 && !!String(t.key || '').trim() && !!String(t.group || '').trim()
-    && !!(v.chou || v.kagami || v.kyoko);
+    && !!(v.chou || v.kagami || v.kyoko || v.sayuri);
 }
 /* 这句是谁说的：帳／平井 鏡太郎／京子，其余（同学、店员）不读。 */
 function ttsWho(who) {
   const s = String(who || '');
   if (/京子/.test(s)) return 'kyoko';
+  if (/小百合/.test(s)) return 'sayuri';
   if (/平井|鏡太郎|镜太郎/.test(s)) return 'kagami';
   if (/帳|帐|雅[樂乐楽]代/.test(s)) return 'chou';
   return '';
@@ -1992,6 +1995,7 @@ function ttsFormCfg() {
       chou: String($('#fTtsVoiceChou').value || '').trim(),
       kagami: String($('#fTtsVoiceKagami').value || '').trim(),
       kyoko: String($('#fTtsVoiceKyoko').value || '').trim(),
+      sayuri: String(($('#fTtsVoiceSayuri') || {}).value || '').trim(),
     },
     lang: ($('#fTtsLang') || {}).value || 'Japanese',
     expr: Number(($('#fTtsExpr') || {}).value || 2),
@@ -2015,6 +2019,7 @@ function ttsCfgFromForm() {
       chou: String(($('#fTtsVoiceChou') || {}).value || '').trim(),
       kagami: String(($('#fTtsVoiceKagami') || {}).value || '').trim(),
       kyoko: String(($('#fTtsVoiceKyoko') || {}).value || '').trim(),
+      sayuri: String(($('#fTtsVoiceSayuri') || {}).value || '').trim(),
     },
     lang: ($('#fTtsLang') || {}).value || 'Japanese',
     expr: Number(($('#fTtsExpr') || {}).value || 2),
@@ -2046,7 +2051,7 @@ function ttsAutoSave() {
     } catch (e) {}
   }, 400);
 }
-['#fTtsOn', '#fTtsAuto', '#fTtsGroup', '#fTtsKey', '#fTtsVoiceChou', '#fTtsVoiceKagami', '#fTtsVoiceKyoko',
+['#fTtsOn', '#fTtsAuto', '#fTtsGroup', '#fTtsKey', '#fTtsVoiceChou', '#fTtsVoiceKagami', '#fTtsVoiceKyoko', '#fTtsVoiceSayuri',
  '#fTtsSpeed', '#fTtsLang', '#fTtsExpr', '#fTtsMood', '#fTtsRead', '#fTtsModel', '#fTtsEp', '#fTtsEpCustom']
   .forEach((sel) => {
     const el = $(sel);
@@ -2057,7 +2062,7 @@ function ttsAutoSave() {
 
 /* 每个音色后面的试听：用这一行填的那个 voice_id 说同一句，方便对比 */
 async function ttsPreview(key) {
-  const label = { chou: '帳', kagami: '平井 鏡太郎', kyoko: '京子' }[key] || key;
+  const label = { chou: '帳', kagami: '平井 鏡太郎', kyoko: '京子', sayuri: '小百合' }[key] || key;
   const before = JSON.parse(JSON.stringify((S.cfg && S.cfg.tts) || {}));
   const cfg = ttsFormCfg();
   S.cfg.tts = cfg;
@@ -5283,6 +5288,7 @@ function fillPanel() {
   if ($('#fTtsVoiceChou')) $('#fTtsVoiceChou').value = String(tv.chou || tt.voice || '');
   if ($('#fTtsVoiceKagami')) $('#fTtsVoiceKagami').value = String(tv.kagami || '');
   if ($('#fTtsVoiceKyoko')) $('#fTtsVoiceKyoko').value = String(tv.kyoko || '');
+  if ($('#fTtsVoiceSayuri')) $('#fTtsVoiceSayuri').value = String(tv.sayuri || '');
   if ($('#fTtsLang')) $('#fTtsLang').value = String(tt.lang || 'Japanese');
   if ($('#fTtsRead')) $('#fTtsRead').value = String(tt.read || '');
   if ($('#fTtsMood')) { const mv = Number(tt.mood); $('#fTtsMood').value = String(Number.isFinite(mv) && mv >= 0 && mv <= 2 ? mv : 1); }
@@ -5493,6 +5499,7 @@ $('#btnSave').onclick = async () => {
           chou: ($('#fTtsVoiceChou') || {}).value ? $('#fTtsVoiceChou').value.trim() : '',
           kagami: ($('#fTtsVoiceKagami') || {}).value ? $('#fTtsVoiceKagami').value.trim() : '',
           kyoko: ($('#fTtsVoiceKyoko') || {}).value ? $('#fTtsVoiceKyoko').value.trim() : '',
+          sayuri: ($('#fTtsVoiceSayuri') || {}).value ? $('#fTtsVoiceSayuri').value.trim() : '',
         },
         lang: ($('#fTtsLang') || {}).value || 'Japanese',
         expr: Number(($('#fTtsExpr') || {}).value || 2),
