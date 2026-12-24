@@ -530,12 +530,43 @@ function ensureBgmGain() {
     return false;
   }
 }
+function bgmVol() {
+  const raw = Number(($('#fVol') && $('#fVol').value) || 60) / 100;
+  return Math.max(0, Math.min(1, Number.isFinite(raw) ? raw : 0.6));
+}
 function applyBgmVolume(v) {
   const vol = Math.max(0, Math.min(1, Number.isFinite(Number(v)) ? Number(v) : 0.6));
   if (ensureBgmGain()) {
-    try { bgmGain.gain.value = vol; } catch (e) {}
+    // 静音期间增益钉在 0：不然调音量、换场景都会把声音漏回来
+    try { bgmGain.gain.value = audio.muted ? 0 : vol; } catch (e) {}
   }
   try { audio.volume = vol; } catch (e) {}
+}
+/* 静音开关真正落地的地方：iOS 上 <audio>.muted 走 WebAudio 那条链有时要等一拍才生效，
+   所以同时把增益拉到 0（或还原），做到按下就断。 */
+function setMuted(m, instant) {
+  audio.muted = !!m;
+  const btn = $('#btnMute');
+  if (btn) btn.style.opacity = m ? '.4' : '1';
+  if (ensureBgmGain()) {
+    try {
+      const t = bgmCtx.currentTime;
+      bgmGain.gain.cancelScheduledValues(t);
+      if (instant) {
+        bgmGain.gain.setValueAtTime(m ? 0 : bgmVol(), t);
+      } else {
+        // 30ms 的短斜坡，避免爆音
+        bgmGain.gain.setValueAtTime(bgmGain.gain.value, t);
+        bgmGain.gain.linearRampToValueAtTime(m ? 0 : bgmVol(), t + 0.03);
+      }
+    } catch (e) {
+      try { bgmGain.gain.value = m ? 0 : bgmVol(); } catch (e2) {}
+    }
+  }
+  try {
+    if (m) audio.pause();               // 静音就真停，iOS 上比只改 muted 更干脆
+    else audio.play().catch(() => {});
+  } catch (e) {}
 }
 function setBgm(id) {
   if (id === 'auto') { autoBgm(); return; }
@@ -933,7 +964,8 @@ async function applyState(patch, instant) {
   await preloadStateImages(patch);
   // 先把静音状态放好，再决定要不要加载 BGM
   if (patch.muted !== undefined) {
-    audio.muted = !!patch.muted;
+    // 走同一个开关：静音要当场断，不能只改 element 的 muted（WebAudio 链路里会漏音）
+    setMuted(!!patch.muted);
   }
   if (patch.background) setBackground(patch.background, instant);
   const nextApart = (patch.apart === undefined ? !!(S.state && S.state.apart) : !!patch.apart)
@@ -5772,8 +5804,7 @@ $('#importFile').onchange = async (ev) => {
 /* ---------------- 静音 / 首次播放 ---------------- */
 $('#btnMute').onclick = () => {
   const m = !audio.muted;
-  audio.muted = m;
-  $('#btnMute').style.opacity = m ? '.4' : '1';
+  setMuted(m);
   if (!m) startAudio();
   else syncKeepAlive(); // 关 BGM 的瞬间就接管保活，不等下一次定时器
   getJSON('/api/state', {
