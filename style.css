@@ -2241,3 +2241,26 @@ body.touch .group .acc-h { min-height: 64px; padding: 18px 6px 16px; }
 .mrow.picked::after {
   content: "✓"; float: right; color: var(--gold); font-size: 14px; line-height: 1;
 }
+
+/* 好感度面板（build 311）：一行一个人，名字／刻度条／数值／加减 */
+.afflog { padding: 4px 2px 0; }
+.aff-row { display: flex; align-items: center; gap: 10px; padding: 12px 6px; border-bottom: 1px solid rgba(214,186,138,.14); }
+.aff-row:last-child { border-bottom: 0; }
+.aff-name { flex: 0 0 92px; font-size: 15px; color: #f0e2c8; letter-spacing: .04em; }
+.aff-bar { position: relative; flex: 1 1 auto; height: 8px; border-radius: 4px; background: rgba(240,226,200,.12); overflow: hidden; }
+.aff-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, #b9895a, #e8c98d); transition: width .35s ease; }
+.aff-val { flex: 0 0 42px; text-align: right; font-variant-numeric: tabular-nums; font-size: 15px; color: #e8c98d; }
+.aff-step { display: flex; gap: 6px; flex: 0 0 auto; }
+.aff-btn { width: 30px; height: 30px; border-radius: 15px; border: 1px solid rgba(214,186,138,.45); background: rgba(20,16,14,.6); color: #e8c98d; font-size: 16px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.aff-btn:active { background: rgba(232,201,141,.2); }
+
+/* 好感度面板：从底部升起来的窄条，不占满整屏、不挡画面 */
+#affDrawer {
+  top: auto; left: 0; right: 0; bottom: 0;
+  width: 100%; height: auto; max-height: 66%;
+  border-left: 0;
+  border-top: 1px solid rgba(200,169,122,.3);
+  box-shadow: 0 -18px 40px rgba(0,0,0,.55);
+}
+#affDrawer h3 { letter-spacing: .3em; }
+#affLog.afflog { flex: 0 0 auto; max-height: 46vh; overflow-y: auto; }
