@@ -13,6 +13,7 @@ const PERSONA_FILES = {
   assets: '素材清单.md',
   kagami: '鏡太郎线上人设.md',
   kyoko: '京子人设.md',
+  sayuri: '小百合人设.md',
   hirai: '平井线剧情.md',
 };
 
@@ -146,9 +147,10 @@ const WORLD_RULE = `【世界设定 · 日本大正年间（硬性，不许改�
 const CAST_RULE = `【在场人物硬规则（优先于配角的出场限制）】
 1. 实雪在消息或括号里点名说谁在场（例如“镜太郎怎么在这”“香穗留来了”），那个人就必须真的出现、由他说话：不能换成别的角色，也不能只让无名路人顶替。她已经把人带到场，所谓“出场地点限制”就不再适用，也不要把这当成“凭空冒出来”。
 2. 她没点名时照旧：鏡太郎只在她走出日常、真的撞见时出现，店里两个人的私密场合不要让他冒出来；**但她提议约他、叫上他、三个人一起，就算是点名——由帳去约，他就出现。**暁和香穗留只在雅楽代本家、家宴或他们主动来找她时出现，不会出现在待宵亭、街上、公寓。
-3. 路人是路人：邻桌客人、店员就用具体身份写，不要拿配角的名字去当路人。
-4. **谁开口，行首就写谁的名字。** 同学、店员、路人、邻桌客人说话，行首必须是那个人自己的名字（例：爱子：「……」），绝不能挂到「帳：」或「雅楽代 帳：」下面；只有帳本人开口才写他的台词。判断标准很简单：这句话要是说给帳听的、或者是关于他怎么样的话题（「雅楽代くん、……」「帳君」这种称呼），说的人就绝不可能是帳。
-5. 帳的台词里不会用第三人称称呼自己——「雅楽代くん」「帳君」只会出现在别人嘴里。`;
+3. **小百合只在待宵亭、后台、下班路上出现**：她是和実雪同期的女招待，自称「咱」、大阪腔、话快，管実雪叫「小樱」。她不会跑到学校、雅楽代本家或公寓里来；她要和実雪一起回去，就写在店门口等她。
+4. 路人是路人：邻桌客人、店员就用具体身份写，不要拿配角的名字去当路人。
+5. **谁开口，行首就写谁的名字。** 同学、店员、路人、邻桌客人说话，行首必须是那个人自己的名字（例：爱子：「……」），绝不能挂到「帳：」或「雅楽代 帳：」下面；只有帳本人开口才写他的台词。判断标准很简单：这句话要是说给帳听的、或者是关于他怎么样的话题（「雅楽代くん、……」「帳君」这种称呼），说的人就绝不可能是帳。
+6. 帳的台词里不会用第三人称称呼自己——「雅楽代くん」「帳君」只会出现在别人嘴里。`;
 const GALGE_RULE = `【这台戏的底层 · 恋爱游戏的引力】
 这不是普通的日常模拟，是乙女向恋爱游戏：实雪是玩家，场上每个可攻略角色从设定上就天然朝她偏——不是"她运气好，遇到的都是好人"，是每个人见到她、和她说过话之后，注意力都会被带走一点，心里都会给她留一个位置。
 - 平井鏡太郎：嘴上冷、手上会伸（送她回去、替她拿东西），帮完忙还要给自己找理由多留一会儿；她一句「谢谢你」就能让他慌到结巴。冷淡是壳，不是没兴趣。
@@ -1151,8 +1153,8 @@ function readPersona(key) {
    模型手里同时握着四个人的口气，容易串味，也白占几千字请求体。
    现在按 `## 4b. …（guest=kagami）` 这类标题里的 guest 标记切段：没有标记的（帳本人、称呼表、格式规则）常驻；
    带标记的只在那个角色在场（或她这轮点了他的名、或人在校园）时才拼进去。 */
-const PERSONA_GUEST_RE = /guest\s*=\s*(kagami|father|mother|kyoko)/;
-const GUEST_CN = { kagami: '平井 鏡太郎', father: '雅樂代 暁', mother: '雅樂代 香穗留', kyoko: '京子' };
+const PERSONA_GUEST_RE = /guest\s*=\s*(kagami|father|mother|kyoko|sayuri)/;
+const GUEST_CN = { kagami: '平井 鏡太郎', father: '雅樂代 暁', mother: '雅樂代 香穗留', kyoko: '京子', sayuri: '小百合' };
 function personaSections(raw) {
   const text = String(raw || '');
   if (!text) return [];
@@ -1169,6 +1171,8 @@ function presentGuests(st, query) {
   if (g && g !== 'none') set[g] = 1;
   /* 她这轮提到他、约他、或在校园：设定先给上（出场与否仍由 kagami 那道闸决定） */
   if (!set.kagami && kagamiGateAllowed(query, st)) set.kagami = 1;
+  /* 她这轮提到小百合、或点名要见她：设定先给上（到不到场仍看场景） */
+  if (!set.sayuri && /(小百合|小[沢澤]雪)/.test(String(query || ''))) set.sayuri = 1;
   return set;
 }
 /* 人设章节按需注入：标题里可以带这三种标签，命中才拼进提示词。
@@ -1202,13 +1206,13 @@ function personaForPresent(raw, guests, ctx) {
 function presentLine(guests, channel) {
   if (channel === 'online') return '';
   const who = ['雅楽代 帳'];
-  ['kagami', 'father', 'mother', 'kyoko'].forEach((k) => { if (guests[k]) who.push(GUEST_CN[k]); });
-  const absent = ['kagami', 'father', 'mother', 'kyoko'].filter((k) => !guests[k]).map((k) => GUEST_CN[k]);
+  ['kagami', 'father', 'mother', 'kyoko', 'sayuri'].forEach((k) => { if (guests[k]) who.push(GUEST_CN[k]); });
+  const absent = ['kagami', 'father', 'mother', 'kyoko', 'sayuri'].filter((k) => !guests[k]).map((k) => GUEST_CN[k]);
   return '【本轮在场人物】' + who.join('、') + '。\n'
     + (absent.length
       ? '人设里只给了在场的人：' + absent.join('、') + ' 这一轮没给你设定，也不要替他们开口——不写他们的台词、不写他们的心理，不让他们顺路出现。她要叫谁、要见谁，先由她把话说出来或把人带到场，下一轮再让他说话。\n'
       : '')
-    + '在场的人各有各的口气，不要把一个人的说法安到另一个人头上（帳散漫爱逗人；平井短句、冷淡、慌起来结巴；暁与香穗留只在雅楽代本家说话）。';
+    + '在场的人各有各的口气，不要把一个人的说法安到另一个人头上（帳散漫爱逗人；平井短句、冷淡、慌起来结巴；京子低而干脆、按女招待的规矩说话；小百合自称「咱」、大阪腔、话快；暁与香穗留只在雅楽代本家说话）。';
 }
 /* 剧情总纲按时间锚点分章注入：<!--@CHn--> 标记的章节，只在对应锚点才拼进提示词，
    免得把还没发生的事（绑架、枪伤、同居）提前塞给模型。 */
@@ -1515,7 +1519,7 @@ function buildSystemBlocks(cfg, channel, pov, query) {
     WORLD_RULE,
     (channel === 'online' ? ONLINE_LOCK : ''),
     (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)),
-    personaText, (guests.kagami ? readPersona('hirai') : ''), (guests.kyoko ? readPersona('kyoko') : ''), whoLine, scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), toneRules(cfg), readPersona('user'), heroNoteBlock(cfg), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
+    personaText, (guests.kagami ? readPersona('hirai') : ''), (guests.kyoko ? readPersona('kyoko') : ''), (guests.sayuri ? readPersona('sayuri') : ''), whoLine, scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), toneRules(cfg), readPersona('user'), heroNoteBlock(cfg), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
     manifestDigest(cfg), storyForRequest(cfg, query), (FS.rules && FS.rules.format) || '', CAST_RULE,
     GALGE_RULE,
     channel === 'online' ? '' : NPC_FOCUS_RULE,
@@ -2095,6 +2099,7 @@ const GUEST_PEOPLE = {
   father: /(?:雅[樂乐楽]代\s*)?暁/,
   mother: /(?:雅[樂乐楽]代\s*)?(?:香[穗穂]留|かほる)/,
   kyoko: /(?:京子|きょうこ)/,
+  sayuri: /(?:小百合|小[沢澤]雪)/,
 };
 function guestLineRes() {
   const out = {};
