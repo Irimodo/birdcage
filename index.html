@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="310">
+<html lang="zh-CN" data-build="311">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
 <link rel="icon" href="icon-192.png?v=22">
-<link rel="stylesheet" href="style.css?v=117">
+<link rel="stylesheet" href="style.css?v=118">
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
@@ -96,6 +96,7 @@
   <!-- 记忆：长期记忆逐条查看、编辑、删除 -->
   <div class="drawer memdrawer" id="memDrawer">
     <h3><span>记 忆</span><span class="mini" id="memCount"></span>
+      <button class="drawer-x" id="memAff">好感</button>
       <button class="drawer-x" id="memClose">关闭</button></h3>
     <div class="log memlog" id="memLog"></div>
     <div class="hs-bar" id="memBar">
@@ -133,7 +134,18 @@
     </div>
   </div>
 
-<!-- 信：写信 / 收件箱（纸张 + 信封，和画面同一套暖褐色调） -->
+<!-- 好感度：三个人的数值，能看能调，剧情里会自己动 -->
+  <div class="drawer memdrawer" id="affDrawer">
+    <h3><span>好 感 度</span><span class="mini" id="affCount"></span>
+      <button class="drawer-x" id="affClose">关闭</button></h3>
+    <div class="log memlog afflog" id="affLog"></div>
+    <div class="memfoot">
+      <button class="mini-btn" id="affReset">重置为初始（100 / 50 / 50）</button>
+      <div class="mini">数值只影响他对你的态度和松紧：你让他高兴就升，让他扫兴就降，一轮最多动一条。</div>
+    </div>
+  </div>
+
+  <!-- 信：写信 / 收件箱（纸张 + 信封，和画面同一套暖褐色调） -->
   <div class="letter" id="letterStage" hidden>
     <div class="lt-head">
       <span class="lt-brand">信</span>
@@ -738,8 +750,8 @@
 </div>
 <script src="pure-data.js?v=87"></script>
 <script src="stickers.js?v=1"></script>
-<script src="engine.js?v=182"></script>
-<script src="app.js?v=202"></script>
+<script src="engine.js?v=183"></script>
+<script src="app.js?v=203"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>
