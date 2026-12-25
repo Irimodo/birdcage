@@ -2283,3 +2283,15 @@ body.touch .group .acc-h { min-height: 64px; padding: 18px 6px 16px; }
   line-height: 16px;
   letter-spacing: 0;
 }
+
+/* 好感度面板顶部：两个人的关系（交往这类既定事实，注在 state 里不会丢） */
+.aff-rel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px 4px;
+}
+.aff-rel-k { color: #9a8b6d; letter-spacing: 2px; font-size: 13px; }
+.aff-rel-v { color: #e6d3a8; font-size: 15px; }
+.aff-rel .mini-btn { margin-left: auto; }
+.mbadge.pin { border-color: rgba(214,150,120,.9); color: #e0a887; }
