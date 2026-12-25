@@ -311,7 +311,8 @@ APART=%APART%
 %TRANSCRIPT%`;
 
 const SUMMARY_PROMPT = `【记忆整理 · 第三人称】你是长期记忆的整理员。下面是一段雅楽代 帳（下称帳）与九重 実雪（下称実雪）的对话。
-请把这段对话里所有值得记住的事写成 2 到 5 条长期记忆，一条一行，格式严格为 \`kind|weight|text\`；不要编号、不要小标题、不要解释、不要写前言或结尾。
+请把这段对话里所有值得记住的事写成长期记忆，一条一行，格式严格为 \`kind|weight|text\`；不要编号、不要小标题、不要解释、不要写前言或结尾。
+条数按内容来，最多 12 条：这一段里事多就多写（常见 4 到 8 条），宁可多列一条，也不要把两件不同的事并成一句、更不要只挑“重要的”而把其余略过。只写两条以内，只允许在这段确实没什么事的时候。
 kind 取 event / mood / promise / prefer / fact / dream / recollect；weight 1-5（越重要越高）。
 转写里标着〔回忆〕的段落是过去的事（不是现在发生的）；这部分 kind 写 recollect，正文用「那时候」开头，只写回忆里的事，不要混进现在的进度。
 转写里标着〔梦〕的段落是梦。梦里的内容 kind 一律写 dream，正文开头写「梦里」两个字；现实里没有发生过的事，绝对不能写成现实。
@@ -322,7 +323,8 @@ kind 取 event / mood / promise / prefer / fact / dream / recollect；weight 1-5
 - 正例：「帳答应放学后在园艺社门前等実雪」「実雪拆穿帳去足球部只是凑热闹」「鏡太郎把伞塞给実雪，実雪有点慌」
 - 帳不在场的事同样要写清楚是谁和谁：正例「鏡太郎和実雪在待宵亭后巷说了很久」「京子在走廊上把帳叫住」；不要写成「我们一起」「我们两个人」这种分不清是谁的说法。
 - 台词里的「我」是说话人本人、「你」是听话的人，落笔时换回名字。
-text 每条 50-160 个汉字，短句，写实际发生了什么；不要总结陈词、不要分析关系、不要写「她让他明白」这种升华。日期和时间由界面显示，正文不要重复年月日。
+text 每条 45-150 个汉字，一句到两句，写实际发生了什么；不要总结陈词、不要分析关系、不要写「她让他明白」这种升华。日期和时间由界面显示，正文不要重复年月日。
+漏掉的代价比多写一条大得多：拿不准值不值得记的，就记下来。
 【不要漏】下面这几类必须各占一条，哪怕看起来很小：
 1. 具体事件：去了哪里、做了什么、谁在场、谁说了哪句关键的话。
 2. 承诺与约定：谁答应了什么、约好什么时候、什么条件。
@@ -572,8 +574,11 @@ function bgLabel(id) { const it = bgItem(id); return it ? (it.label || '') : '';
 function loadMemory() { const m = readRaw(MEM_KEY, []); return Array.isArray(m) ? m : []; }
 /* 重复检查：同一件事被总结两遍（尤其「补整理」之后）就会在列表里看到两条几乎一样的。
    这里按去掉标点后的前 18 个字做指纹，已经有的就不再写。 */
+/* 指纹用整句（去掉标点空白）：以前只取前 18 个字，
+   同一场景里不同的事开头常常一样（「実雪在待宵亭被客人拉住，…」），
+   后一条就被当成重复静默丢掉了。 */
 function memFingerprint(s) {
-  return String(s || '').replace(/[\s，。、！？…「」『』（）()【】\[\]·—\-~〜]/g, '').slice(0, 18);
+  return String(s || '').replace(/[\s，。、！？…「」『』（）()【】\[\]·—\-~〜]/g, '').slice(0, 400);
 }
 function addMemory(items) {
   if (!items || !items.length) return 0;
@@ -882,7 +887,7 @@ function historyLinesForSummary(since, channel, stage = 'A') {
       if (!text) return;
       text = text.replace('雅楽代君', '\u0000NAME\u0000').replace(/君/g, normChannel(channel) === 'kagami' ? 'あなた' : 'お前').replace(/\u0000NAME\u0000/g, '雅楽代君');
     }
-    lines.push({ role: obj.role, content: text, dream: !!obj.dream, flash: !!obj.flash });
+    lines.push({ role: obj.role, content: text, dream: !!obj.dream, flash: !!obj.flash, idx: i });
   });
   return { lines, total: raw.length };
 }
@@ -1769,7 +1774,7 @@ function shrinkPayloadToFit(payload, limit) {
   }
   return bytes;
 }
-async function callModel(cfg, messages, timeout, temperature) {
+async function callModel(cfg, messages, timeout, temperature, maxTokens) {
   const api = cfg.api || {};
   const base = String(api.base_url || '').trim();
   const key = String(api.key || '').trim();
@@ -1779,7 +1784,7 @@ async function callModel(cfg, messages, timeout, temperature) {
   const payload = {
     model: model || 'gpt-4o-mini', messages,
     temperature: Number(temperature == null ? (api.temperature == null ? 0.85 : api.temperature) : temperature),
-    max_tokens: Number(api.max_tokens || 1200),
+    max_tokens: Number(maxTokens || api.max_tokens || 1200),
   };
   let bytes = jsonByteSize(payload);
   if (bytes > REQ_BODY_LIMIT) bytes = shrinkPayloadToFit(payload, REQ_BODY_LIMIT);
@@ -2377,7 +2382,7 @@ function setSummaryCursor(channel, v) {
 function parseMemoLines(raw) {
   const items = [];
   String(raw || '').split('\n').forEach((line) => {
-    line = line.trim().replace(/^[-*·]\s*/, '').replace(/`/g, '').trim();
+    line = line.trim().replace(/^[-*·]\s*/, '').replace(/`/g, '').replace(/[｜丨]/g, '|').trim();
     if (!line || !line.includes('|')) return;
     const parts = line.split('|').map((x) => x.trim());
     if (parts.length < 3) return;
@@ -2393,7 +2398,7 @@ function parseMemoLines(raw) {
       weight: Number.isFinite(weight) ? Math.max(1, Math.min(5, weight)) : 3, text,
     });
   });
-  return items.slice(0, 12);
+  return items.slice(0, 20);
 }
 async function summarizeRecent(cfg, turns, channel) {
   const stage = relationStage(cfg);
@@ -2408,17 +2413,27 @@ async function summarizeRecent(cfg, turns, channel) {
     since = 0;
   }
   if (!box.lines.length) { setSummaryCursor(channel, box.total); return 0; }
-  const transcript = '【现在】' + nowText() + '\n' + box.lines
-    .map((m) => (m.dream ? '〔梦〕' : (m.flash ? '〔回忆〕' : '')) + (m.role === 'user' ? '実雪：' : '帳：') + m.content).join('\n');
-  const transcript2 = applyHeroName(transcript, cfg);
-  const known = pickMemory(20).map((x) => '- ' + (x.text || '')).join('\n');
-  const userMsg = (known ? '【已经记过的（这些不要重复写）】\n' + known + '\n\n' : '') + transcript2;
-  try {
-    const raw = await callModel(cfg, [{ role: 'system', content: applyHeroName(SUMMARY_PROMPT, cfg) }, { role: 'user', content: userMsg }], 90000);
-    const added = addMemory(parseMemoLines(raw));
-    setSummaryCursor(channel, box.total);   // 只有真的总结成了才前移，失败下轮重来
-    return added;
-  } catch (e) { return 0; }
+  /* 一大段一次性交给模型，它只会写出三五条，剩下的就永远丢了（游标已经前移）。
+     这里按 12 条一段分开总结，每段都要「有多少事写多少条」，成功一段才推进一段游标。 */
+  const CHUNK = Math.max(8, Math.min(16, Math.round((Number((cfg.prompt || {}).summary_chunk) || 12))));
+  const known = pickMemory(16).map((x) => '- ' + (x.text || '')).join('\n');
+  let added = 0;
+  for (let i = 0; i < box.lines.length; i += CHUNK) {
+    const part = box.lines.slice(i, i + CHUNK);
+    const transcript = '【现在】' + nowText() + '\n' + part
+      .map((m) => (m.dream ? '〔梦〕' : (m.flash ? '〔回忆〕' : '')) + (m.role === 'user' ? '実雪：' : '帳：') + m.content).join('\n');
+    const userMsg = (known ? '【已经记过的（只用来避免重复，别因为眼熟就跳过新进展）】\n' + known + '\n\n' : '') + applyHeroName(transcript, cfg);
+    try {
+      const raw = await callModel(cfg, [{ role: 'system', content: applyHeroName(SUMMARY_PROMPT, cfg) }, { role: 'user', content: userMsg }], 120000, 0.4, 3600);
+      added += addMemory(parseMemoLines(raw));
+      const lastIdx = part.length ? part[part.length - 1].idx : null;
+      if (lastIdx != null) setSummaryCursor(channel, lastIdx + 1);
+    } catch (e) {
+      // 这一段失败就停在这儿，下次从这一段重新整理，别把没记的跳过去
+      break;
+    }
+  }
+  return added;
 }
 function tickSummary(cfg, channel) {
   let every = Number((cfg.prompt || {}).summary_every || 0);
@@ -3563,7 +3578,7 @@ async function request(url, opt) {
         raw = await callModel(cfg, [
           { role: 'system', content: applyHeroName(MERGE_PROMPT.replace('%N%', String(limit)), cfg) },
           { role: 'user', content: applyHeroName('【要合并的记忆】\n' + list, cfg) },
-        ], 120000);
+        ], 120000, 0.4, 4200);
       } catch (e) {
         return { ok: false, error: '合并失败：' + (e && e.message ? e.message : '接口没回应') };
       }
