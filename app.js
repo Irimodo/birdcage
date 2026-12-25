@@ -2696,7 +2696,7 @@ async function sendChat(payload) {
     // 线上按气泡逐条通知（在 playOnlineReply 里发），这里只处理线下
     if (!isOnlineCh(channel)) showReplyNotification(res.reply || '');
     if (res.aff) { S.state.aff = res.aff; renderAff(); }
-    if (res.relation !== undefined) { S.state.relation = res.relation; S.state.relation_day = res.relation_day || ''; renderAff(); }
+    if (res.relations) { S.state.relations = res.relations; renderAff(); }
     if (isOnlineCh(channel)) {
       if (S.chatView === 'chat' && channel === curChannel()) await playOnlineReply(res.reply || '');
       else renderChatList();
@@ -2705,7 +2705,7 @@ async function sendChat(payload) {
       await playReply(res.reply || '');
       showChoices(res.choices);
       if (res.aff) { S.state.aff = res.aff; renderAff(); }
-    if (res.relation !== undefined) { S.state.relation = res.relation; S.state.relation_day = res.relation_day || ''; renderAff(); }
+    if (res.relations) { S.state.relations = res.relations; renderAff(); }
     }
   } catch (e) {
     typingBubble(false);
@@ -4967,30 +4967,64 @@ function renderAff() {
   }
   const cnt = $('#affCount');
   if (cnt) cnt.textContent = '0 – 100';
-  const rv = $('#affRelVal');
-  if (rv) {
-    const r = String((S.state && S.state.relation) || '').trim();
-    const d = String((S.state && S.state.relation_day) || '').trim();
-    rv.textContent = r ? (r + (d ? '（' + d + ' 起）' : '')) : '未确定';
-  }
+  renderAffRel();
 }
-if ($('#affRelEdit')) {
-  $('#affRelEdit').onclick = async () => {
-    const cur = String((S.state && S.state.relation) || '');
-    const v = prompt('现在是什么关系？留空就是不写（例：交往中 / 同居 / 只是朋友）', cur);
-    if (v === null) return;
-    const rel = v.trim().slice(0, 12);
-    let day = String((S.state && S.state.relation_day) || '').trim();
-    if (rel && !day) {
-      const dt = new Date();
-      day = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
-    }
-    if (!rel) day = '';
-    S.state = Object.assign({}, S.state, { relation: rel, relation_day: day });
-    renderAff();
-    await pushState({ relation: rel, relation_day: day });
-    toast(rel ? '关系改成：' + rel : '关系状态已清空');
-  };
+
+/* 关系：三个人各一条，谁和谁交往分开记 */
+function relMap() {
+  const src = (S.state && S.state.relations) || {};
+  const out = {};
+  AFF_LIST.forEach((it) => {
+    const v = src[it.k];
+    const st = String((v && v.s) || (typeof v === 'string' ? v : '') || '').trim();
+    if (st) out[it.k] = { s: st, d: String((v && v.d) || '').trim() };
+  });
+  /* 老存档只有一个总 relation（那时还分不清是谁），算帳的 */
+  const legacy = String((S.state && S.state.relation) || '').trim();
+  if (legacy && !out.chou) out.chou = { s: legacy, d: String((S.state && S.state.relation_day) || '').trim() };
+  return out;
+}
+function renderAffRel() {
+  const box = $('#affRelList');
+  if (!box) return;
+  const map = relMap();
+  box.innerHTML = '';
+  AFF_LIST.forEach((it) => {
+    const cur = map[it.k];
+    const row = document.createElement('div');
+    row.className = 'aff-rel-row';
+    const k = document.createElement('span');
+    k.className = 'aff-rel-k';
+    k.textContent = it.name.replace(' ', '');
+    const v = document.createElement('span');
+    v.className = 'aff-rel-v';
+    v.textContent = cur ? (cur.s + (cur.d ? '（' + cur.d + ' 起）' : '')) : '未确定';
+    const b = document.createElement('button');
+    b.className = 'mini-btn';
+    b.textContent = '改';
+    b.onclick = () => editRelation(it);
+    row.append(k, v, b);
+    box.appendChild(row);
+  });
+}
+async function editRelation(item) {
+  const map = relMap();
+  const cur = map[item.k] ? map[item.k].s : '';
+  const v = prompt('実雪 和 ' + item.name + ' 现在是什么关系？留空就是不写\n（例：交往中 / 同居 / 只是朋友）', cur);
+  if (v === null) return;
+  const stage = v.trim().slice(0, 12);
+  let day = map[item.k] ? map[item.k].d : '';
+  if (stage && !day) {
+    const dt = new Date();
+    day = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+  }
+  if (!stage) day = '';
+  const next = Object.assign({}, (S.state && S.state.relations) || {});
+  next[item.k] = stage ? { s: stage, d: day } : null;
+  S.state = Object.assign({}, S.state, { relations: next, relation: '', relation_day: '' });
+  renderAff();
+  await pushState({ relations: next, relation: '', relation_day: '' });
+  toast(stage ? item.name + '：' + stage : item.name + '的关系已清空');
 }
 async function affBump(key, d) {
   if (!key || !d) return;
@@ -5015,6 +5049,7 @@ async function openAff() {
     const st = await getJSON('/api/state?t=' + Date.now());
     if (st && st.state) {
       if (st.state.aff) S.state.aff = st.state.aff;
+      if (st.state.relations) S.state.relations = st.state.relations;
       if (st.state.relation !== undefined) {
         S.state.relation = st.state.relation;
         S.state.relation_day = st.state.relation_day || '';
