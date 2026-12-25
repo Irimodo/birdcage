@@ -284,20 +284,21 @@ html, body {
 }
 .say-voice:hover, .say-voice:active { color: #f6efdd; border-color: rgba(206,186,146,.55); }
 .say-voice.playing { color: var(--gold); animation: blink 1.6s ease-in-out infinite; }
-.say-back {
-  position: absolute; right: 34px; bottom: 4px;
-  width: 34px; height: 26px; padding: 0;
-  display: flex; align-items: center; justify-content: center;
-  background: transparent;
-  border: 1px solid transparent; border-radius: 4px;
-  color: rgba(206,186,146,.88); font-size: 20px; line-height: 1;
-  border-color: rgba(206,186,146,.24);
+#btnBack {
+  width: 78px; height: 42px;
+  line-height: 1;
+  color: var(--gold);
+  background: rgba(200,169,122,.14);
+  border: 1px solid rgba(200,169,122,.50);
+  border-radius: 6px;
   cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
 }
-.say-back:hover, .say-back:active { color: #f6efdd; border-color: rgba(206,186,146,.55); }
-.say-back:disabled { opacity: .22; cursor: default; }
-.say-back:disabled:hover { color: rgba(206,186,146,.72); border-color: rgba(206,186,146,.24); }
-body.touch .say-back { right: 38px; bottom: 4px; width: 44px; height: 34px; font-size: 26px; }
+#btnBack:hover, #btnBack:active { background: rgba(200,169,122,.26); color: #fff6e2; border-color: rgba(200,169,122,.8); }
+#btnBack:disabled { opacity: .32; cursor: default; }
+#btnBack:disabled:hover { background: rgba(200,169,122,.14); border-color: rgba(200,169,122,.50); color: var(--gold); }
+body.touch #btnBack { width: 104px; height: 56px; }
+#btnBack svg { width: 26px; height: 26px; }
+body.touch #btnBack svg { width: 34px; height: 34px; }
 .next-dot {
   position: absolute; right: 12px; bottom: 8px;
   color: var(--gold); font-size: 15px;
@@ -2209,6 +2210,8 @@ body.portrait .guest-sprite.solo {
   body.touch .composerbar { height: 44px; bottom: calc(6px + var(--safe-bottom-local, 0px)); gap: 6px; }
   body.touch .composerbar input[type=text] { font-size: 18px; padding: 7px 10px; }
   body.touch .icon-btn { width: 38px; height: 38px; font-size: 18px; }
+  body.touch #btnBack { width: 88px; height: 38px; }
+  body.touch #btnBack svg { width: 26px; height: 26px; }
   body.touch .send { font-size: 17px; padding: 7px 13px; }
   body.touch .attach-chip { font-size: 15px; max-width: 150px; }
   body.touch .toast { bottom: 232px; font-size: 18px; }
