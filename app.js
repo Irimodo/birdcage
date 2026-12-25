@@ -363,7 +363,7 @@ function bgLabelOf(id) {
   const it = bgItem(id);
   return (it && it.label) || '';
 }
-/* 设置里的「默认背景」跟着当前场景走：剧情里换过背景，打开设置看到的就是现在这一张，
+/* 设置里的「场景背景」跟着当前场景走：剧情里换过背景，打开设置看到的就是现在这一张，
    保存时也不会把它写回默认的那张。场景不在精选列表里就临时插一条。 */
 function syncBgSelectWithScene(cur) {
   const sel = $('#fBg');
