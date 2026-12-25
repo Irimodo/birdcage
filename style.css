@@ -2326,3 +2326,10 @@ body.touch .group .acc-h { min-height: 64px; padding: 18px 6px 16px; }
 body.touch .hmenu button { font-size: 19px; padding: 11px 20px; }
 /* 历史行的系统长按菜单（选择/拷贝气泡）会让位给我们自己的小菜单 */
 #histLog .hrow { -webkit-touch-callout: none; }
+
+/* 关系：三个人各一行（帳 / 平井 / 京子），各自独立的交往状态 */
+.aff-rel { flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 18px 6px; }
+.aff-rel-row { display: flex; align-items: baseline; gap: 10px; }
+.aff-rel-row .aff-rel-k { flex: 0 0 auto; min-width: 84px; }
+.aff-rel-row .aff-rel-v { flex: 1 1 auto; color: #e6d3a8; font-size: 14px; }
+.aff-rel-row .mini-btn { flex: 0 0 auto; }
