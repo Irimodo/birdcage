@@ -2314,13 +2314,46 @@ function patGuest(zone) {
 }
 (function () {
   const g2 = document.getElementById('sprite2');
-  if (g2) g2.addEventListener('click', (e) => patGuest(hitZone(e, g2, 'bust')));
+  if (g2) bindPat(g2, 'bust', (z) => patGuest(z));
 })();
 
-/* 单击就是“拍一拍／摸一下”：只记录动作，不呼叫模型 */
-function tapPat(zone) { if (zone) pat(zone); }
-$('#sprite').addEventListener('click', (e) => tapPat(hitZone(e, $('#sprite'), 'bust')));
-$('#near').addEventListener('click', (e) => { if ($('#near').classList.contains('show')) tapPat(hitZone(e, $('#near'), 'near')); });
+/* 碰他之前的防误触：轻扫、滑屏、点错位置都不该算“我碰了他”。
+   press＝按住 320ms 才算（默认），tap＝松手就算（旧手感），off＝彻底关掉。 */
+function tapPatMode() {
+  const m = (S.cfg && S.cfg.ui && S.cfg.ui.tap_pat) || 'press';
+  return (m === 'tap' || m === 'off') ? m : 'press';
+}
+function bindPat(el, kind, fire) {
+  if (!el) return;
+  let zone = null, t0 = 0, sx = 0, sy = 0, timer = 0, done = false;
+  const clear = () => { if (timer) { clearTimeout(timer); timer = 0; } };
+  el.addEventListener('pointerdown', (e) => {
+    const mode = tapPatMode();
+    if (mode === 'off' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    done = false;
+    zone = hitZone(e, el, kind);
+    if (!zone) return;
+    t0 = Date.now(); sx = e.clientX; sy = e.clientY;
+    if (mode === 'press') {
+      clear();
+      timer = setTimeout(() => { timer = 0; done = true; fire(zone); }, 320);
+    }
+  }, { passive: true });
+  el.addEventListener('pointermove', (e) => {
+    if (!zone || done) return;
+    if (Math.abs(e.clientX - sx) > 14 || Math.abs(e.clientY - sy) > 14) { clear(); zone = null; }
+  }, { passive: true });
+  const end = (e) => {
+    clear();
+    if (!zone || done) { zone = null; return; }
+    if (tapPatMode() === 'tap' && Date.now() - t0 < 700) fire(zone);
+    zone = null;
+  };
+  el.addEventListener('pointerup', end, { passive: true });
+  el.addEventListener('pointercancel', () => { clear(); zone = null; }, { passive: true });
+}
+bindPat($('#sprite'), 'bust', (z) => pat(z));
+bindPat($('#near'), 'near', (z) => { if ($('#near').classList.contains('show')) pat(z); });
 
 /* 线下对话框长按改字的状态（单击要留给翻页，不能被抢） */
 var sayHold = { timer: 0, fired: false, firedAt: 0, x: 0, y: 0 };
@@ -5406,6 +5439,27 @@ function fillPanel() {
   $('#fFace').value = (S.state && S.state.expression) || c.ui.expression || 'normal';
   $('#fDist').value = ((S.state && S.state.dist) || c.ui.dist) === 'near' ? 'near' : 'far';
   $('#fBgm').value = c.ui.bgm || 'auto';
+  if ($('#fTapPat')) {
+    const tm = c.ui.tap_pat === 'tap' || c.ui.tap_pat === 'off' ? c.ui.tap_pat : 'press';
+    $('#fTapPat').value = tm;
+    $('#fTapPat').onchange = async () => {
+      const v = $('#fTapPat').value;
+      if (!S.cfg.ui) S.cfg.ui = {};
+      S.cfg.ui.tap_pat = v;
+      try {
+        const r = await getJSON('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ config: { ui: Object.assign({}, S.cfg.ui, { tap_pat: v }) } }),
+        });
+        if (r && r.ok) {
+          S.cfg = r.config;
+          const st = $('#saveStatus');
+          if (st) { st.textContent = '已保存'; setTimeout(() => { if (st.textContent === '已保存') st.textContent = ''; }, 1500); }
+        }
+      } catch (e) {}
+    };
+  }
   const pr = c.prompt || {};
   if ($('#fTimeMode')) $('#fTimeMode').value = pr.time_mode === 'fiction' ? 'fiction' : 'sync';
   if ($('#fIdleMin')) $('#fIdleMin').value = Number.isFinite(Number(pr.idle_min)) ? Number(pr.idle_min) : 10;
@@ -5619,6 +5673,7 @@ $('#btnSave').onclick = async () => {
         multi_send_delay: Math.max(0, Number($('#fDelay').value) || 0),
         autoplay: Number($('#fAuto').value) === 0 ? 0 : 1,
         auto_retry: Math.max(0, Math.min(5, Number($('#fRetry').value) || 0)),
+        tap_pat: ($('#fTapPat') && ['tap','off'].indexOf($('#fTapPat').value) >= 0) ? $('#fTapPat').value : 'press',
       },
       tts: {
         on: ($('#fTtsOn') && $('#fTtsOn').value === '1') ? 1 : 0,
