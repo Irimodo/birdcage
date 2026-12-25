@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="321">
+<html lang="zh-CN" data-build="322">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
 <link rel="icon" href="icon-192.png?v=22">
-<link rel="stylesheet" href="style.css?v=124">
+<link rel="stylesheet" href="style.css?v=125">
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
@@ -56,7 +56,6 @@
     <button class="say-voice" id="lineVoice" aria-label="朗读这一句" title="朗读这一句">
       <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 9.5h3L12 5.5v13L7 14.5H4z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" fill="none"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.6a7.6 7.6 0 0 1 0 10.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>
     </button>
-    <button class="say-back" id="btnBack" aria-label="回上一页" title="回上一页">‹</button>
     <div class="say" id="say"></div>
     <div class="next-dot" id="nextDot"></div>
   </div>
@@ -66,6 +65,7 @@
 
   <!-- 输入行（放在框外，保持框内只有台词） -->
   <div class="composerbar">
+    <button class="icon-btn back-btn" id="btnBack" aria-label="回上一页" title="回上一页"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M15 4.5 7.5 12 15 19.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button class="icon-btn" id="btnAttach" title="发图片 / 视频 / PDF / Word / Excel / txt">＋</button>
     <div class="attach-chip" id="chip"></div>
     <input type="text" id="input" placeholder="说什么" autocomplete="off">
@@ -765,7 +765,7 @@
 <script src="pure-data.js?v=88"></script>
 <script src="stickers.js?v=1"></script>
 <script src="engine.js?v=188"></script>
-<script src="app.js?v=211"></script>
+<script src="app.js?v=212"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>
