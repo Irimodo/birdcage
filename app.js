@@ -359,6 +359,27 @@ function buildSelects() {
 
 /* ---------------- 画面状态 ---------------- */
 function bgItem(id) { return (S.manifest.bg || []).find((x) => x.id === id); }
+function bgLabelOf(id) {
+  const it = bgItem(id);
+  return (it && it.label) || '';
+}
+/* 设置里的「默认背景」跟着当前场景走：剧情里换过背景，打开设置看到的就是现在这一张，
+   保存时也不会把它写回默认的那张。场景不在精选列表里就临时插一条。 */
+function syncBgSelectWithScene(cur) {
+  const sel = $('#fBg');
+  if (!sel) return;
+  const now = String(cur || (S.state && S.state.background) || '');
+  Array.prototype.slice.call(sel.options || []).forEach((o) => { if (o.dataset && o.dataset.tmp) o.remove(); });
+  if (now && !Array.prototype.some.call(sel.options, (o) => o.value === now)) {
+    const o = document.createElement('option');
+    o.value = now;
+    o.dataset.tmp = '1';
+    const lb = bgLabelOf(now);
+    o.textContent = lb ? ('当前场景 · ' + lb) : ('当前场景 · ' + now);
+    sel.appendChild(o);
+  }
+  if (now) sel.value = now;
+}
 function bgmItem(id) { return (S.manifest.bgm || []).find((x) => x.id === id); }
 function cgItem(id) { return (S.manifest.cg || []).find((x) => x.id === id); }
 
@@ -5380,8 +5401,10 @@ function fillPanel() {
   if ($('#fRetry')) $('#fRetry').value = String(Math.max(0, Math.min(5, Number(c.ui.auto_retry ?? 0) || 0)));
   $('#fAuto').value = String(Number(c.ui.autoplay === undefined ? 1 : c.ui.autoplay));
   $('#fBg').value = c.ui.background || 'bg_010';
-  $('#fFace').value = c.ui.expression || 'normal';
-  $('#fDist').value = c.ui.dist === 'near' ? 'near' : 'far';
+  syncBgSelectWithScene((S.state && S.state.background) || c.ui.background || 'bg_010');
+  // 表情／距离也跟着当前画面走：保存时不要把它们打回配置里的默认值
+  $('#fFace').value = (S.state && S.state.expression) || c.ui.expression || 'normal';
+  $('#fDist').value = ((S.state && S.state.dist) || c.ui.dist) === 'near' ? 'near' : 'far';
   $('#fBgm').value = c.ui.bgm || 'auto';
   const pr = c.prompt || {};
   if ($('#fTimeMode')) $('#fTimeMode').value = pr.time_mode === 'fiction' ? 'fiction' : 'sync';
