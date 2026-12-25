@@ -45,7 +45,7 @@ const STATE_DEFAULT = {
   cg: '', bgm: 'bgm_01', muted: false, guest: '', guestSilent: 0, pov: 'user', apart: false, self_out: false,
   dream: false, dream_timeline: '', dream_pre: null, dream_just: '', dream_form: '',
   flashback: false, flashback_timeline: '', story_time: '',
-  relation: '', relation_day: '',
+  relation: '', relation_day: '', relations: { chou: null, kagami: null, kyoko: null },
 };
 
 const LANGUAGE_LOCK = `【语言硬规则 · 最高优先，压过用户语言和所有历史示例】不管実雪这一轮用中文、英文、日语，还是直接要求“说中文”，角色说出口的台词和心声都必须保持“日语在前，紧跟（中文翻译）”。例：「……おいで、実雪。」（……过来，实雪。）
@@ -531,6 +531,12 @@ function tempConfig(patch) {
 
 function loadState() {
   const st = deepMerge(STATE_DEFAULT, readRaw(STATE_KEY, {}));
+  if (!st.relations || typeof st.relations !== 'object') st.relations = { chou: null, kagami: null, kyoko: null };
+  /* 老存档只有一条总的 relation（那时还没分清是谁），默认算帳的 */
+  const legacy = String(st.relation || '').trim();
+  if (legacy && !(st.relations.chou && st.relations.chou.s)) {
+    st.relations.chou = { s: legacy, d: String(st.relation_day || '').trim() };
+  }
   if (!bgItem(st.background)) st.background = STATE_DEFAULT.background;
   if (!bgItem(st.bg_user)) st.bg_user = st.background;
   if (!bgItem(st.bg_char)) st.bg_char = st.background;
@@ -2599,26 +2605,54 @@ function pullAff(raw) {
 /* ── 两个人的关系（build 316）─────────────────────────
    交往这种事记在 state 里，不靠记忆条目：记忆条数有上限、还会被合并，
    「已经在交往」这种既定事实一旦被挤掉，他就会像失忆一样重新犹豫。 */
-function relationBlock(st) {
-  const r = String((st && st.relation) || '').trim();
-  if (!r) return '';
-  const since = String((st && st.relation_day) || '').trim();
-  return `【两个人的关系 · 已经是这样了，不许倒退】
-现在是：帳 与 実雪 ${r}${since ? '（' + since + ' 起）' : ''}。
-这是既成事实，不是正在考虑的事：不许再写成还没确定、还在犹豫要不要说出口、怕被拒绝；不许问「我们算什么关系」「这样算交往吗」；不许重新自我介绍、重新试探能不能牵手或靠近。称呼、亲密度、允许碰到哪里，一律按这个关系来。
-只有実雪自己明确说要分开／退回去，这个状态才会变。`;
+function relationsOf(st) {
+  const src = (st && st.relations) || {};
+  const out = {};
+  Object.keys(AFF_NAMES).forEach((k) => {
+    const it = src[k];
+    if (!it) return;
+    const s = String((it && it.s) || it || '').trim();
+    if (!s) return;
+    out[k] = { s, d: String((it && it.d) || '').trim() };
+  });
+  return out;
 }
-const REL_RULE = `【关系状态怎么写 · 只在真的变化时写】
-- 剧情里第一次确定关系（告白成功、答应交往、说出「在一起」「女朋友」这类），在回复最末尾另起一行写 \`@@REL 交往中\`；关系真的推进了（同居、订婚之类）就换成新的 2-4 个字。
+function relationBlock(st) {
+  const rel = relationsOf(st);
+  const keys = Object.keys(rel);
+  if (!keys.length) return '';
+  const lines = keys.map((k) => '- 実雪 与 ' + AFF_NAMES[k] + '：' + rel[k].s + (rel[k].d ? '（' + rel[k].d + ' 起）' : ''));
+  return `【两个人的关系 · 已经是这样了，不许倒退】
+${lines.join('\n')}
+上面写到的就是既成事实，不是正在考虑的事：对这个人不许再写成还没确定、还在犹豫要不要说出口、怕被拒绝；不许问「我们算什么关系」「这样算交往吗」；不许重新自我介绍、重新试探能不能牵手或靠近。称呼、亲密度、允许碰到哪里，一律按这个关系来。
+没有写到的角色＝还没到那一步，别自作主张替谁推进；只有実雪自己明确说要分开／退回去，某一条才会变。
+几个人同时在场的，各按各的那条来，不要张冠李戴。`;
+}
+const REL_RULE = `【关系状态怎么写 · 只在真的变化时写，而且要写清是谁】
+- 格式：\`@@REL 名字 状态\`，名字只能是 帳／平井／京子 里的一个，状态 2-4 个字（交往中、同居、订婚、交往第3个月……）。
+- 谁和她把关系定下来了，就写谁：和帳确定关系写 \`@@REL 帳 交往中\`；和鏡太郎的写 \`@@REL 平井 交往中\`；京子同理。不许把一个人的进展记到别人头上。
 - 一轮最多一行，没变化就不写；不确定就不写。这行不进正文，不要念出来，也不要解释。
 - 写了之后，之后每一轮都要按这个关系相处，不许退回去。`;
 
 function pullRel(raw) {
-  let rel = '';
+  let rel = null;
   const text = String(raw || '').split(/\r?\n/).filter((ln) => {
     const m = ln.trim().match(/^@@REL\s*[:：]?\s*(.+)$/i);
     if (!m) return true;
-    rel = m[1].replace(/[。．.\s]+$/, '').trim().slice(0, 12);
+    const body = m[1].replace(/[。．.]+$/, '').trim();
+    const parts = body.split(/[\s，,]+/).filter(Boolean);
+    /* 认名字：第一段是名字、后面是状态；只写状态没写名字时，只有一个人有进展才敢猜 */
+    let key = '';
+    let stage = '';
+    if (parts.length >= 2) {
+      key = normAffKey(parts[0]);
+      stage = parts.slice(1).join(' ').trim();
+    } else {
+      stage = body;
+    }
+    if (!key) key = 'chou';
+    stage = stage.replace(/[。．.\s]+$/, '').trim().slice(0, 12);
+    if (key && stage) rel = { key, stage };
     return false;
   }).join('\n');
   return { text, rel };
@@ -2951,11 +2985,16 @@ async function chat(body) {
   }
   if (relOut.rel) {
     const stNow = loadState();
-    const cur = String(stNow.relation || '').trim();
-    if (relOut.rel !== cur) {
+    const k = relOut.rel.key;
+    const stage = relOut.rel.stage;
+    const rels = Object.assign({}, relationsOf(stNow));
+    const curStage = rels[k] ? rels[k].s : '';
+    if (stage && stage !== curStage) {
       const day = String(stNow.story_time || '').trim() || String(stamp(false)).slice(0, 10);
-      saveState({ relation: relOut.rel, relation_day: day });
-      addMemory([{ kind: 'promise', weight: 5, text: '帳与実雪的关系：' + relOut.rel + '（' + day + ' 起）' }]);
+      const next = Object.assign({}, (stNow.relations || {}));
+      next[k] = { s: stage, d: day };
+      saveState({ relations: next, relation: '', relation_day: '' });
+      addMemory([{ kind: 'promise', weight: 5, text: '実雪与' + AFF_NAMES[k] + '的关系：' + stage + '（' + day + ' 起）' }]);
     }
   }
   let affNow = null;
@@ -3204,7 +3243,7 @@ async function chat(body) {
     Object.assign({ pov }, inDream ? { dream: true } : (inFlash ? { flash: true } : {}), Object.keys(applied).length ? { state: applied } : null, choices.length ? { ch: choices } : null), channel);
   if (channel === 'offline') { clearTouches(); clearScene(); clearJoin(); }
   if (!isOnlineChannel(channel)) tickSummary(cfg, channel);
-  return { ok: true, reply, choices, aff: affNow || affOf(loadState()), relation: String(loadState().relation || ''), relation_day: String(loadState().relation_day || ''), state: applied, memo: parsed.memos.length, dream: loadState().dream, dream_timeline: loadState().dream_timeline || '', dream_form: loadState().dream_form || '', dream_changed: dreamChanged,
+  return { ok: true, reply, choices, aff: affNow || affOf(loadState()), relations: relationsOf(loadState()), state: applied, memo: parsed.memos.length, dream: loadState().dream, dream_timeline: loadState().dream_timeline || '', dream_form: loadState().dream_form || '', dream_changed: dreamChanged,
     flashback: !!loadState().flashback, flash_changed: flashChanged, flash_child: flashChild, sticker: stickerName, model: (cfg.api || {}).model || '' };
 }
 
