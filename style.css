@@ -284,6 +284,20 @@ html, body {
 }
 .say-voice:hover, .say-voice:active { color: #f6efdd; border-color: rgba(206,186,146,.55); }
 .say-voice.playing { color: var(--gold); animation: blink 1.6s ease-in-out infinite; }
+.say-back {
+  position: absolute; right: 34px; bottom: 4px;
+  width: 34px; height: 26px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: transparent;
+  border: 1px solid transparent; border-radius: 4px;
+  color: rgba(206,186,146,.88); font-size: 20px; line-height: 1;
+  border-color: rgba(206,186,146,.24);
+  cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.say-back:hover, .say-back:active { color: #f6efdd; border-color: rgba(206,186,146,.55); }
+.say-back:disabled { opacity: .22; cursor: default; }
+.say-back:disabled:hover { color: rgba(206,186,146,.72); border-color: rgba(206,186,146,.24); }
+body.touch .say-back { right: 38px; bottom: 4px; width: 44px; height: 34px; font-size: 26px; }
 .next-dot {
   position: absolute; right: 12px; bottom: 8px;
   color: var(--gold); font-size: 15px;
