@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="314">
+<html lang="zh-CN" data-build="315">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
 <link rel="icon" href="icon-192.png?v=22">
-<link rel="stylesheet" href="style.css?v=119">
+<link rel="stylesheet" href="style.css?v=120">
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
@@ -106,6 +106,8 @@
     </div>
     <div class="memfoot">
       <button class="btn" id="btnSumNow">整理最近对话</button>
+      <button class="btn" id="memMerge">合并成大记忆</button>
+      <button class="btn" id="memRestore" hidden>撤回合并</button>
       <div id="sumOut" class="hint"></div>
       <div id="affOut" class="mini"></div>
       这些是每次对话都会带给他的长期记忆，按第三人称记（帳 / 実雪 / 鏡太郎）。改一条、删一条都只影响那一条。
@@ -755,8 +757,8 @@
 </div>
 <script src="pure-data.js?v=87"></script>
 <script src="stickers.js?v=1"></script>
-<script src="engine.js?v=183"></script>
-<script src="app.js?v=206"></script>
+<script src="engine.js?v=184"></script>
+<script src="app.js?v=207"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>
