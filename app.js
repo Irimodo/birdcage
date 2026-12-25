@@ -4770,24 +4770,24 @@ function ltRenderRead(it) {
   if (!box) return;
   box.innerHTML = '';
   const paper = document.createElement('div');
-  paper.className = 'lt-sheet';
+  paper.className = 'lt-paperr';
   const head = document.createElement('div');
-  head.className = 'lt-sheet-head';
+  head.className = 'lt-paperr-head';
   const nm = document.createElement('span');
   nm.textContent = WHO_FROM[it.who] || WHO_FROM.tobari;
   const dt = document.createElement('span');
-  dt.className = 'lp-date';
+  dt.className = 'lt-paper-date';
   dt.textContent = letterStamp(it.ts);
   head.appendChild(nm);
   head.appendChild(dt);
   const body = document.createElement('div');
-  body.className = 'lt-sheet-body';
+  body.className = 'lt-paperr-body';
   body.textContent = it.his || '（这封信是空的）';
   paper.appendChild(head);
   paper.appendChild(body);
   if (it.mine) {
     const mine = document.createElement('div');
-    mine.className = 'lt-sheet-mine';
+    mine.className = 'lt-paperr-mine';
     const tag = document.createElement('b');
     tag.textContent = '你写的';
     mine.appendChild(tag);
@@ -4795,7 +4795,7 @@ function ltRenderRead(it) {
     paper.appendChild(mine);
   }
   const foot = document.createElement('div');
-  foot.className = 'lt-sheet-foot';
+  foot.className = 'lt-paperr-foot';
   const bDel = document.createElement('button');
   bDel.className = 'warn';
   bDel.textContent = '撕掉';
