@@ -2618,6 +2618,7 @@ async function sendChat(payload) {
     // 线上按气泡逐条通知（在 playOnlineReply 里发），这里只处理线下
     if (!isOnlineCh(channel)) showReplyNotification(res.reply || '');
     if (res.aff) { S.state.aff = res.aff; renderAff(); }
+    if (res.relation !== undefined) { S.state.relation = res.relation; S.state.relation_day = res.relation_day || ''; renderAff(); }
     if (isOnlineCh(channel)) {
       if (S.chatView === 'chat' && channel === curChannel()) await playOnlineReply(res.reply || '');
       else renderChatList();
@@ -2626,6 +2627,7 @@ async function sendChat(payload) {
       await playReply(res.reply || '');
       showChoices(res.choices);
       if (res.aff) { S.state.aff = res.aff; renderAff(); }
+    if (res.relation !== undefined) { S.state.relation = res.relation; S.state.relation_day = res.relation_day || ''; renderAff(); }
     }
   } catch (e) {
     typingBubble(false);
@@ -4887,6 +4889,30 @@ function renderAff() {
   }
   const cnt = $('#affCount');
   if (cnt) cnt.textContent = '0 – 100';
+  const rv = $('#affRelVal');
+  if (rv) {
+    const r = String((S.state && S.state.relation) || '').trim();
+    const d = String((S.state && S.state.relation_day) || '').trim();
+    rv.textContent = r ? (r + (d ? '（' + d + ' 起）' : '')) : '未确定';
+  }
+}
+if ($('#affRelEdit')) {
+  $('#affRelEdit').onclick = async () => {
+    const cur = String((S.state && S.state.relation) || '');
+    const v = prompt('现在是什么关系？留空就是不写（例：交往中 / 同居 / 只是朋友）', cur);
+    if (v === null) return;
+    const rel = v.trim().slice(0, 12);
+    let day = String((S.state && S.state.relation_day) || '').trim();
+    if (rel && !day) {
+      const dt = new Date();
+      day = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+    }
+    if (!rel) day = '';
+    S.state = Object.assign({}, S.state, { relation: rel, relation_day: day });
+    renderAff();
+    await pushState({ relation: rel, relation_day: day });
+    toast(rel ? '关系改成：' + rel : '关系状态已清空');
+  };
 }
 async function affBump(key, d) {
   if (!key || !d) return;
@@ -4896,7 +4922,7 @@ async function affBump(key, d) {
   renderAff();
   await pushState({ aff: cur });
 }
-function openAff() {
+async function openAff() {
   closePanel();
   closeDrawer();
   closeMemory();
@@ -4906,6 +4932,18 @@ function openAff() {
   d.classList.add('open');
   renderAff();
   syncScrim();
+  /* 关系可能是在剧情里改的，也可能是在另一台设备上改的：打开面板时对齐一次后端状态 */
+  try {
+    const st = await getJSON('/api/state?t=' + Date.now());
+    if (st && st.state) {
+      if (st.state.aff) S.state.aff = st.state.aff;
+      if (st.state.relation !== undefined) {
+        S.state.relation = st.state.relation;
+        S.state.relation_day = st.state.relation_day || '';
+      }
+      renderAff();
+    }
+  } catch (e) {}
 }
 function closeAff() {
   const d = $('#affDrawer');
@@ -4930,7 +4968,7 @@ function renderMemory() {
   const box = $('#memLog');
   // 「关于她」的条目归日记那边，这里只放帳自己的记忆，避免同一件事两处重复。
   const list = (S.memory || []).filter((x) => x.kind !== 'user')
-    .sort((a, b) => String(b.t || '').localeCompare(String(a.t || '')));
+    .sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || String(b.t || '').localeCompare(String(a.t || '')));
   $('#memCount').textContent = list.length ? list.length + ' 条' : '';
   box.innerHTML = '';
   if (!list.length) {
@@ -4971,6 +5009,12 @@ function memoryRow(it) {
   weight.className = 'mweight';
   weight.textContent = '★'.repeat(Math.max(1, Math.min(5, Number(it.weight) || 3)));
   head.append(kind, time, weight);
+  if (it.pin) {
+    const pb = document.createElement('span');
+    pb.className = 'mbadge pin';
+    pb.textContent = '重要';
+    head.appendChild(pb);
+  }
   if (it.big) {
     const bg = document.createElement('span');
     bg.className = 'mbadge';
@@ -4991,11 +5035,15 @@ function memoryRow(it) {
   tagBtn.textContent = '现实→梦里→回忆';
   tagBtn.title = '点一下换一种：现实 / 梦里 / 回忆';
   tagBtn.onclick = () => cycleMemoryTag(it);
+  const pin = document.createElement('button');
+  pin.className = 'mini-btn';
+  pin.textContent = it.pin ? '取消置顶' : '置顶';
+  pin.onclick = () => toggleMemoryPin(it);
   const del = document.createElement('button');
   del.className = 'mini-btn danger';
   del.textContent = '删除';
   del.onclick = () => removeMemoryItem(it);
-  acts.append(tagBtn, edit, del);
+  acts.append(pin, tagBtn, edit, del);
   row.append(head, text, acts);
   return row;
 }
@@ -5043,6 +5091,19 @@ async function cycleMemoryTag(it) {
   renderMemory();
   renderDiary();
   toast(next === 'dream' ? '已标成梦里的事' : (next === 'recollect' ? '已标成回忆里的过去' : '已标成现实里的事'));
+}
+/* 置顶：这条永远排在长期记忆最前面，超量裁剪和「合并成大记忆」都不会动它 */
+async function toggleMemoryPin(it) {
+  const want = !it.pin;
+  const r = await getJSON('/api/memory/pin', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: it.id, pin: want }),
+  });
+  if (!r.ok) { toast(r.error || '没改成'); return; }
+  S.memory = r.memory || [];
+  renderMemory();
+  renderDiary();
+  toast(want ? '已置顶，这条不会再被挤掉' : '已取消置顶');
 }
 async function removeMemoryItem(it) {
   if (!confirm('删掉这条记忆？\n\n' + (it.text || ''))) return;
@@ -5327,8 +5388,8 @@ if ($('#memMerge')) {
   $('#memMerge').onclick = async () => {
     const btn = $('#memMerge');
     if (btn.disabled) return;
-    const n = (S.memory || []).filter((x) => x.kind !== 'user' && String(x.text || '').trim()).length;
-    if (n < 4) { toast('记忆还太少，至少攒到 4 条再合'); return; }
+    const n = (S.memory || []).filter((x) => x.kind !== 'user' && !x.pin && String(x.text || '').trim()).length;
+    if (n < 3) { toast('记忆还太少，至少攒到 3 条（不算置顶的）再合'); return; }
     if (!confirm('把这 ' + n + ' 条记忆合并成几条大记忆？\n原来的会留一份备份，合完可以撤回。')) return;
     btn.disabled = true;
     const old = btn.textContent;
