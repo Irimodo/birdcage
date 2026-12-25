@@ -4793,6 +4793,7 @@ function openMemory() {
   $('#memDrawer').classList.add('open');
   syncScrim();
   loadMemory();
+  mergeState();
 }
 
 /* ---------------- 日记抽屉：只放実雪自己的喜好与信息 ---------------- */
@@ -4965,11 +4966,17 @@ function memoryRow(it) {
   if (it.kind === 'user') kind.classList.add('user');
   const time = document.createElement('span');
   time.className = 'mtime';
-  time.textContent = memoryTime(it.t);
+  time.textContent = it.big ? '长期' : memoryTime(it.t);
   const weight = document.createElement('span');
   weight.className = 'mweight';
   weight.textContent = '★'.repeat(Math.max(1, Math.min(5, Number(it.weight) || 3)));
   head.append(kind, time, weight);
+  if (it.big) {
+    const bg = document.createElement('span');
+    bg.className = 'mbadge';
+    bg.textContent = '大';
+    head.appendChild(bg);
+  }
   const text = document.createElement('div');
   text.className = 'mtext';
   text.textContent = it.text || '';
@@ -5304,6 +5311,71 @@ if ($('#diaryClearAll')) {
   };
 }
 $('#memClose').onclick = closeMemory;
+
+/* ---------------- 记忆合并成大记忆 ---------------- */
+async function mergeState() {
+  const btn = $('#memRestore');
+  if (!btn) return;
+  try {
+    const r = await getJSON('/api/memory/merge_state?t=' + Date.now());
+    const has = !!(r && r.ok && r.has);
+    btn.hidden = !has;
+    if (has) btn.textContent = '撤回合并';
+  } catch (e) { btn.hidden = true; }
+}
+if ($('#memMerge')) {
+  $('#memMerge').onclick = async () => {
+    const btn = $('#memMerge');
+    if (btn.disabled) return;
+    const n = (S.memory || []).filter((x) => x.kind !== 'user' && String(x.text || '').trim()).length;
+    if (n < 4) { toast('记忆还太少，至少攒到 4 条再合'); return; }
+    if (!confirm('把这 ' + n + ' 条记忆合并成几条大记忆？\n原来的会留一份备份，合完可以撤回。')) return;
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.textContent = '合并中…';
+    const out = $('#sumOut');
+    if (out) out.textContent = '正在把 ' + n + ' 条压成几条，可能要几十秒。';
+    try {
+      const r = await getJSON('/api/memory/merge', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ limit: 6 }),
+      });
+      if (!r.ok) { toast(r.error || '合并失败'); if (out) out.textContent = r.error || '合并失败'; return; }
+      S.memory = r.memory || [];
+      renderMemory();
+      renderDiary();
+      if (out) out.textContent = '把 ' + (r.folded || n) + ' 条合成了 ' + r.added + ' 条大记忆。';
+      toast('合并完成：' + r.added + ' 条大记忆');
+      mergeState();
+    } catch (e) {
+      toast('合并失败：' + e.message);
+      if (out) out.textContent = '合并失败：' + e.message;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  };
+}
+if ($('#memRestore')) {
+  $('#memRestore').onclick = async () => {
+    if (!confirm('撤回上一次合并，把合并前的记忆恢复回来？')) return;
+    const btn = $('#memRestore');
+    btn.disabled = true;
+    try {
+      const r = await getJSON('/api/memory/merge_restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      if (!r.ok) { toast(r.error || '撤回失败'); return; }
+      S.memory = r.memory || [];
+      renderMemory();
+      renderDiary();
+      toast('已恢复 ' + (r.n || 0) + ' 条');
+      mergeState();
+    } catch (e) {
+      toast('撤回失败：' + e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+}
 setupMemoryMultiSelect();
 
 if ($('#btnSumNow')) {
