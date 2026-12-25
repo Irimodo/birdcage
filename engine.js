@@ -45,6 +45,7 @@ const STATE_DEFAULT = {
   cg: '', bgm: 'bgm_01', muted: false, guest: '', guestSilent: 0, pov: 'user', apart: false, self_out: false,
   dream: false, dream_timeline: '', dream_pre: null, dream_just: '', dream_form: '',
   flashback: false, flashback_timeline: '', story_time: '',
+  relation: '', relation_day: '',
 };
 
 const LANGUAGE_LOCK = `【语言硬规则 · 最高优先，压过用户语言和所有历史示例】不管実雪这一轮用中文、英文、日语，还是直接要求“说中文”，角色说出口的台词和心声都必须保持“日语在前，紧跟（中文翻译）”。例：「……おいで、実雪。」（……过来，实雪。）
@@ -340,6 +341,7 @@ const MERGE_PROMPT = `【记忆合并 · 第三人称】你是长期记忆的整
 - 时间顺序要清楚：一条里按先后写，用「后来」「那之后」衔接，不要写年月日（日期由界面显示）。
 - 每条 120-260 个汉字，短句，只写发生过的事；不要升华、不要分析关系、不要写「她让他明白」。
 - 人称一律第三人称：帳写「帳」，実雪写「実雪」，其他人写名字（鏡太郎、京子、香穗留、暁、小百合）。不许出现「我」「你」。
+- 关系节点单独成条：谁先在什么时候开的口、关系从哪一步走到哪一步、称呼什么时候改的、两个人现在是什么关系（交往／同居／只是朋友）。这类记忆就算原文很短，也不许合并掉或写模糊，必须写清「从什么时候起是什么关系」。
 - 梦和回忆分开：梦里的事 kind 写 dream、正文开头写「梦里」；过去回忆 kind 写 recollect、正文开头写「那时候」；现实里的事 kind 写 event / promise / fact / prefer / mood 之一。
 - 只合并上面列出的东西，不要补写没出现过的内容，也不要为了凑条数硬拆。
 weight 一律 4 到 5（这些都已经是长期留下来的事）。`;
@@ -594,7 +596,7 @@ function addMemory(items) {
     added++;
   });
   if (mem.length > 400) {
-    const byW = mem.slice().sort((a, b) => (Number(a.weight) || 3) - (Number(b.weight) || 3) || String(a.t || '').localeCompare(String(b.t || '')));
+    const byW = mem.filter((x) => !x.pin).sort((a, b) => (Number(a.weight) || 3) - (Number(b.weight) || 3) || String(a.t || '').localeCompare(String(b.t || '')));
     const drop = byW.slice(0, mem.length - 400);
     const dropIds = new Set(drop.map((x) => x.id));
     const rest = mem.filter((x) => !dropIds.has(x.id)).sort((a, b) => String(a.t || '').localeCompare(String(b.t || '')));
@@ -631,7 +633,7 @@ function pickMemory(limit) {
   const n = Math.max(Number(limit) || 12, 24);
   // 「关于実雪」的条目走单独的日记块，不在这里重复一遍。
   return loadMemory().filter((x) => x.kind !== 'user')
-    .sort((a, b) => (b.big ? 1 : 0) - (a.big ? 1 : 0)
+    .sort((a, b) => ((b.pin ? 2 : (b.big ? 1 : 0)) - (a.pin ? 2 : (a.big ? 1 : 0)))
       || (Number(b.weight) || 3) - (Number(a.weight) || 3)
       || String(b.t || '').localeCompare(String(a.t || ''))).slice(0, n);
 }
@@ -1534,6 +1536,7 @@ function buildSystemBlocks(cfg, channel, pov, query) {
     WORLD_RULE,
     (channel === 'online' ? ONLINE_LOCK : ''),
     (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)),
+    relationBlock(st), REL_RULE,
     personaText, (guests.kagami ? readPersona('hirai') : ''), (guests.kyoko ? readPersona('kyoko') : ''), (guests.sayuri ? readPersona('sayuri') : ''), whoLine, scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), toneRules(cfg), readPersona('user'), heroNoteBlock(cfg), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
     manifestDigest(cfg), storyForRequest(cfg, query), (FS.rules && FS.rules.format) || '', CAST_RULE,
     GALGE_RULE,
@@ -2593,6 +2596,33 @@ function pullAff(raw) {
   }).join('\n');
   return { text, aff };
 }
+/* ── 两个人的关系（build 316）─────────────────────────
+   交往这种事记在 state 里，不靠记忆条目：记忆条数有上限、还会被合并，
+   「已经在交往」这种既定事实一旦被挤掉，他就会像失忆一样重新犹豫。 */
+function relationBlock(st) {
+  const r = String((st && st.relation) || '').trim();
+  if (!r) return '';
+  const since = String((st && st.relation_day) || '').trim();
+  return `【两个人的关系 · 已经是这样了，不许倒退】
+现在是：帳 与 実雪 ${r}${since ? '（' + since + ' 起）' : ''}。
+这是既成事实，不是正在考虑的事：不许再写成还没确定、还在犹豫要不要说出口、怕被拒绝；不许问「我们算什么关系」「这样算交往吗」；不许重新自我介绍、重新试探能不能牵手或靠近。称呼、亲密度、允许碰到哪里，一律按这个关系来。
+只有実雪自己明确说要分开／退回去，这个状态才会变。`;
+}
+const REL_RULE = `【关系状态怎么写 · 只在真的变化时写】
+- 剧情里第一次确定关系（告白成功、答应交往、说出「在一起」「女朋友」这类），在回复最末尾另起一行写 \`@@REL 交往中\`；关系真的推进了（同居、订婚之类）就换成新的 2-4 个字。
+- 一轮最多一行，没变化就不写；不确定就不写。这行不进正文，不要念出来，也不要解释。
+- 写了之后，之后每一轮都要按这个关系相处，不许退回去。`;
+
+function pullRel(raw) {
+  let rel = '';
+  const text = String(raw || '').split(/\r?\n/).filter((ln) => {
+    const m = ln.trim().match(/^@@REL\s*[:：]?\s*(.+)$/i);
+    if (!m) return true;
+    rel = m[1].replace(/[。．.\s]+$/, '').trim().slice(0, 12);
+    return false;
+  }).join('\n');
+  return { text, rel };
+}
 function affectionBlock(st) {
   const aff = affOf(st);
   const line = Object.keys(AFF_NAMES).map((k) => AFF_NAMES[k] + ' ' + aff[k]).join(' · ');
@@ -2909,7 +2939,8 @@ async function chat(body) {
   }
   // 选项 / 好感：在 splitReply 之前摘出来（它会把 @@ 开头的行当指令删掉）
   const affOut = pullAff(raw);
-  const choiceOut = pullChoices(affOut.text);
+  const relOut = pullRel(affOut.text);
+  const choiceOut = pullChoices(relOut.text);
   const rawText = choiceOut.text;
   let choices = choiceOut.choices;
   // 上一两轮刚给过选项，这一轮就不再给，免得每句话都在问
@@ -2917,6 +2948,15 @@ async function chat(body) {
     const hNow = loadHistory()[channel] || [];
     const lastAssist = hNow.filter((x) => x && x.role === 'assistant').slice(-3);
     if (lastAssist.some((x) => Array.isArray(x.ch) && x.ch.length)) choices = [];
+  }
+  if (relOut.rel) {
+    const stNow = loadState();
+    const cur = String(stNow.relation || '').trim();
+    if (relOut.rel !== cur) {
+      const day = String(stNow.story_time || '').trim() || String(stamp(false)).slice(0, 10);
+      saveState({ relation: relOut.rel, relation_day: day });
+      addMemory([{ kind: 'promise', weight: 5, text: '帳与実雪的关系：' + relOut.rel + '（' + day + ' 起）' }]);
+    }
   }
   let affNow = null;
   if (Object.keys(affOut.aff).length) {
@@ -3164,7 +3204,7 @@ async function chat(body) {
     Object.assign({ pov }, inDream ? { dream: true } : (inFlash ? { flash: true } : {}), Object.keys(applied).length ? { state: applied } : null, choices.length ? { ch: choices } : null), channel);
   if (channel === 'offline') { clearTouches(); clearScene(); clearJoin(); }
   if (!isOnlineChannel(channel)) tickSummary(cfg, channel);
-  return { ok: true, reply, choices, aff: affNow || affOf(loadState()), state: applied, memo: parsed.memos.length, dream: loadState().dream, dream_timeline: loadState().dream_timeline || '', dream_form: loadState().dream_form || '', dream_changed: dreamChanged,
+  return { ok: true, reply, choices, aff: affNow || affOf(loadState()), relation: String(loadState().relation || ''), relation_day: String(loadState().relation_day || ''), state: applied, memo: parsed.memos.length, dream: loadState().dream, dream_timeline: loadState().dream_timeline || '', dream_form: loadState().dream_form || '', dream_changed: dreamChanged,
     flashback: !!loadState().flashback, flash_changed: flashChanged, flash_child: flashChild, sticker: stickerName, model: (cfg.api || {}).model || '' };
 }
 
@@ -3425,6 +3465,15 @@ async function request(url, opt) {
       addMemory([{ kind: 'user', tag: body.tag, text, weight: Number(body.weight) || 4 }]);
       return { ok: true, memory: loadMemory() };
     }
+    if (path === '/api/memory/pin') {
+      const id = String(body.id || '').trim();
+      const mem = loadMemory();
+      const it = mem.find((x) => x.id === id);
+      if (!it) return { ok: false, error: '这条记忆不在了' };
+      if (body.pin === false || body.pin === 0) delete it.pin; else it.pin = 1;
+      writeRaw(MEM_KEY, mem);
+      return { ok: true, memory: mem, pin: !!it.pin };
+    }
     if (path === '/api/memory/tag') {
       const id = String(body.id || '').trim();
       const mem = loadMemory();
@@ -3450,8 +3499,9 @@ async function request(url, opt) {
       const cfg = loadConfig();
       const limit = Math.max(3, Math.min(10, Number(body.limit) || 6));
       const all = loadMemory();
-      const detail = all.filter((x) => x.kind !== 'user' && String(x.text || '').trim());
-      if (detail.length < 4) return { ok: false, error: '记忆还太少，至少攒到 4 条再合' };
+      const detail = all.filter((x) => x.kind !== 'user' && !x.pin && String(x.text || '').trim());
+      const pinned = all.filter((x) => x.pin);
+      if (detail.length < 3) return { ok: false, error: '记忆还太少，至少攒到 3 条（不算置顶的）再合' };
       const list = detail.map((x, i) => (i + 1) + '. '
         + (x.dream || x.kind === 'dream' ? '〔梦〕' : '') + (x.recolect || x.kind === 'recollect' ? '〔回忆〕' : '')
         + String(x.text || '')).join('\n');
@@ -3476,7 +3526,7 @@ async function request(url, opt) {
         kind: it.kind || 'fact', dream: it.dream || undefined, recolect: it.recolect || undefined,
         text: it.text, weight: Math.max(4, Number(it.weight) || 4), big: 1, covers: detail.length,
       }));
-      writeRaw(MEM_KEY, merged.concat(all.filter((x) => x.kind === 'user')));
+      writeRaw(MEM_KEY, merged.concat(pinned, all.filter((x) => x.kind === 'user')));
       return { ok: true, added: merged.length, folded: detail.length, memory: loadMemory() };
     }
     if (path === '/api/memory/merge_restore') {
