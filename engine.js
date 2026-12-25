@@ -2140,7 +2140,7 @@ function splitReply(raw) {
 
 /* ---------------- 配角 / 状态校验 ---------------- */
 const GUEST_PEOPLE = {
-  kagami: /(?:平井\s*)?(?:鏡太郎|镜太郎)/,
+  kagami: /(?:平井(?:\s*鏡太郎|\s*镜太郎)?|鏡太郎|镜太郎)/,
   father: /(?:雅[樂乐楽]代\s*)?暁/,
   mother: /(?:雅[樂乐楽]代\s*)?(?:香[穗穂]留|かほる)/,
   kyoko: /(?:京子|きょうこ)/,
@@ -3140,33 +3140,47 @@ async function chat(body) {
     }
   }
   /* 帳在不在画面：模型忘了写 self_out 时，看这一轮他到底露没露面。
-     客人（鏡太郎）在场、她没点帳、回复里既没有「帳：」行也没有不带名字的「」台词——
-     连续两轮这样，就当他不在画面里，立绘收起来（已经在场的照旧等他回来）。 */
+     他开口、或者被点了名字 = 在场；整段写的都是平井、他一个字都没出现 = 当场收立绘；
+     两头都没提到（只有她的动作、或者旁白含糊）就沿用上一轮，别让他消失一轮又自己冒出来。 */
   if (channel === 'offline' && Object.keys(FS.manifest.guests || {}).length) {
     const before2 = loadState();
+    const lines2 = String(reply || '').split('\n').map((x) => x.trim());
+    const tobariSpoke = /^(?:雅[樂乐楽]代\s*)?(?:帳|帐)\s*(?:\[[^\]]*\])?\s*[：:]/.test(lines2.join('\n'))
+      || lines2.some((ln) => /^「[^」]*」\s*$/.test(ln));
+    const heroNamed = /(帳|帐|雅[樂乐楽]代)/.test(String(text || '')) || /(帳|帐|雅[樂乐楽]代)/.test(stripQuoted(String(reply || '')));
+    const narr2 = stripQuoted(String(reply || ''));
+    const kagamiHere = /(平井|鏡太郎|镜太郎)/.test(String(reply || ''));
     if (!('self_out' in applied)) {
-      const tobariSpoke = /^(?:雅[樂乐楽]代\s*)?(?:帳|帐)\s*(?:\[[^\]]*\])?\s*[：:]/.test(String(reply || '').split('\n').map((x) => x.trim()).join('\n'))
-        || String(reply || '').split('\n').some((ln) => /^「[^」]*」\s*$/.test(ln.trim()));
-      const heroNamed = /(帳|帐|雅[樂乐楽]代)/.test(String(text || '')) || /(帳|帐|雅[樂乐楽]代)/.test(stripQuoted(String(reply || '')));
-      const guestNow = ('guest' in applied) ? applied.guest : before2.guest;
-      const narr2 = stripQuoted(String(reply || ''));
-      if (guestNow === 'kagami' && !before2.dream && tobariLeftStage(narr2)) {
-        // 他这轮走出去了（冲出教室门、先回去），她留在原地跟客人说话：立绘当场收
-        applied.self_out = true;
-        applied.selfSilent = 9;
-      } else if (guestNow === 'kagami' && !tobariSpoke && !heroNamed && !before2.dream
-                 && /(平井|鏡太郎|镜太郎)/.test(narr2)) {
-        /* 只有「这一场确实在写平井、而他连着三轮都没露面」才算他不在。
-           他只有动作没有说话、旁白用「他」代指，都不算缺席——立绘留在画面上。 */
-        const n = (Number(before2.selfSilent) || 0) + 1;
-        applied.self_out = n >= 3 ? true : !!before2.self_out;
-        applied.selfSilent = n;
-      } else {
-        applied.self_out = false;
-        applied.selfSilent = 0;
+      if (!before2.dream) {
+        if (tobariSpoke || heroNamed) {
+          // 他这轮说话了，或者被人叫到：人在画面上
+          applied.self_out = false;
+          applied.selfSilent = 0;
+        } else if (tobariLeftStage(narr2)) {
+          // 他这轮走出去了（冲出教室门、先回去）：立绘当场收
+          applied.self_out = true;
+          applied.selfSilent = 9;
+        } else if (kagamiHere) {
+          // 整段写的都是平井，他没露脸也没开口：立绘当场收，不等到第三轮
+          applied.self_out = true;
+          applied.selfSilent = 9;
+        } else if (before2.self_out) {
+          // 上一轮他已经不在画面上了，这轮也没写他回来：继续保持收起
+          applied.self_out = true;
+          applied.selfSilent = 9;
+        } else {
+          applied.self_out = false;
+          applied.selfSilent = 0;
+        }
       }
     } else if (applied.self_out === false) {
       applied.selfSilent = 0;
+      /* 模型自己写了 self_out=false，可整段只在写平井、帳一句话一个字都没有：
+         那不是「他在旁边」，是他根本不在，别让立绘凭空杵着。 */
+      if (!before2.dream && !tobariSpoke && !heroNamed && kagamiHere) {
+        applied.self_out = true;
+        applied.selfSilent = 9;
+      }
     }
   }
   /* 逻辑矛盾兜底：模型写了 apart=true，可同一段里他正抱着她、握着她的手——
