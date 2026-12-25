@@ -1994,7 +1994,13 @@ html.in-online, html:has(body.in-online) { background: #FFFFFF !important; }
   width: 100%; max-width: 700px; min-height: 0;
   display: flex; flex-direction: column; gap: 10px;
 }
-.lt-write, .lt-read { justify-content: center; }
+.lt-write { justify-content: center; }
+/* 读信：长信要在信纸里能上下滑（信纸本身撑到容器高度，正文自己滚） */
+/* 读信：整张信纸随内容长高，由这一层上下滚（不再套一个内层滚动框，手指划哪儿都能滚） */
+.lt-read { justify-content: flex-start; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.lt-read .lt-paperr { flex: 0 0 auto; aspect-ratio: auto; max-height: none; min-height: 60%; }
+.lt-read .lt-paperr-body { flex: 0 0 auto; min-height: auto; overflow: visible; }
+.lt-read .lt-paperr-mine { max-height: none; overflow: visible; }
 .lt-screen[hidden] { display: none; }
 
 /* 写给谁 */
