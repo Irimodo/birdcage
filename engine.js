@@ -1046,6 +1046,14 @@ function presenceRules(st) {
     '**只有动作、没有说话，也仍然在场**：他在旁边笑、拍了拍谁的肩膀、抬手压帽檐——这种时候绝对不要写 `self_out=true`，立绘要一直在。\n' +
     '**他走出去也算不在场**：他冲出教室门、先回去了、把她留在原地跟别人说话——这一轮结束时就写 `@@STATE self_out=true`，别让他的人还站在画面上（这种情况不要写 apart，他不是跟她分开两地，只是退出了这一场）。';
 }
+/* 远近是一次特写，不是常驻镜头。以前模型只写过一次 dist=near，
+   之后再也不写 far，整段剧情就永远贴在她脸上。 */
+const DIST_RULE = '【远近（dist）· 特写用完要收回】默认是半身（far）。近景（near）只用在需要看清脸的那一下：凑得很近、盯着看、脸红、快要亲上去、受伤、压低声音说一句。\n' +
+  '1. 要近景，就在这一轮回复最后单独一行写 `@@STATE dist=near`；这一行只管这一轮。\n' +
+  '2. 近景不会自己留在画面上：下一轮你没再写，就自动回到半身。要连着两三轮都近景，就得每一轮都再写一次。\n' +
+  '3. 场面一松开（退开一步、坐下、说回日常的话、旁边有人插话、换地方、时间跳到下一段），这一轮就写 `@@STATE dist=far` 把画面收回半身。不要整段剧情一直停在特写上。\n' +
+  '4. dist 只跟这一轮的画面有关，跟关系亲不亲无关：刚亲近过也照样回到半身。';
+
 function ambientRules(bgLabel) {
   const publicScene = /(咖啡|喫茶|店|街|车站|公園|公园|市场|餐廳|餐厅|食堂|教会|教室|学园|学園|等待室|大厅)/.test(bgLabel || '');
   if (!publicScene) return '【路人／环境声｜可选】当前不是公共场所，不要为了热闹硬加路人；把注意力留在两人的对话上。';
@@ -1501,7 +1509,7 @@ function buildSystemBlocks(cfg, channel, pov, query) {
     ? timeBlock(cfg) + '\n' +
       '【当前距离】你们现在不在同一个地方。她在她那边看手机，你在你这边发消息；你看不见她的表情，她也不在你身边。'
     : timeBlock(cfg) + '\n' +
-      '【当前场景】画面背景=' + st.background + '（' + bg + '）；表情=' + st.expression + '；BGM=' + st.bgm + '；CG=' + (st.cg || '无') + '\n' +
+      '【当前场景】画面背景=' + st.background + '（' + bg + '）；表情=' + st.expression + '；画面=' + (st.dist === 'near' ? '近景特写（这一轮不写 dist 就自动收回半身）' : '半身') + '；BGM=' + st.bgm + '；CG=' + (st.cg || '无') + '\n' +
       '【地点只认这一行】你现在就在「' + bg + '」。台词里出现“去学校／上课／出门”不等于已经换了地方，也不等于画面变成街上——除非旁白真的写出了到达的动作，否则照这个地点写。\n' +
       '【当前各自位置】実雪=' + userBg + '（' + userLabel + '）；帳=' + charBg + '（' + charLabel + '）；' +
       (st.apart ? '两人现在分开，不在同一地点。' : '两人现在在同一地点。') + '\n' +
@@ -1550,6 +1558,7 @@ function buildSystemBlocks(cfg, channel, pov, query) {
     channel === 'online' ? '' : CONFLICT_RULE,
     channel === 'online' ? '' : APART_RULE,
     channel === 'online' ? '' : AWAY_RULE,
+    channel === 'online' ? '' : DIST_RULE,
     channel === 'online' ? '' : NARRATION_RULE,
     channel === 'online' ? '' : CHOICE_RULE,
     channel === 'online' ? '' : affectionBlock(st),
@@ -3226,6 +3235,11 @@ async function chat(body) {
         if (!applied.background) applied.bg_user = applied.bg_char = stNow.background;
       }
     }
+  }
+  /* 近景只活一轮：上一轮是特写、这一轮模型没再点明远近，就自动收回半身。
+     否则 dist=near 会一直挂着，画面永远贴在脸上。 */
+  if (channel === 'offline' && !applied.dist) {
+    if (loadState().dist === 'near') applied.dist = 'far';
   }
   if (channel === 'offline' && Object.keys(applied).length) saveState(applied);
   // 记忆只由每 30 轮的自动总结写入；忽略模型偶尔漏出的 @@MEMO，避免又变成一句话一条。
