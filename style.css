@@ -127,6 +127,13 @@ html, body {
   filter: drop-shadow(0 8px 20px rgba(0, 0, 0, .55));
 }
 .sprite { cursor: pointer; touch-action: manipulation; }
+/* 长按碰他：别让 iOS 弹出“存储图像／复制”菜单，也禁止选中 */
+.sprite, .sprite img, .near, .near img, .guest-sprite, .guest-sprite img {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
 .near { touch-action: manipulation; }
 .sprite.pat { animation: pat .45s ease; }
 @keyframes pat {
