@@ -2271,3 +2271,15 @@ body.touch .group .acc-h { min-height: 64px; padding: 18px 6px 16px; }
 }
 #affDrawer h3 { letter-spacing: .3em; }
 #affLog.afflog { flex: 0 0 auto; max-height: 46vh; overflow-y: auto; }
+
+/* 大记忆角标（记忆合并后只有几条，标个「大」认得出） */
+.mbadge {
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid rgba(203,176,120,.85);
+  border-radius: 3px;
+  color: #d9c08a;
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0;
+}
