@@ -1051,6 +1051,12 @@ function presenceRules(st) {
     '**只有动作、没有说话，也仍然在场**：他在旁边笑、拍了拍谁的肩膀、抬手压帽檐——这种时候绝对不要写 `self_out=true`，立绘要一直在。\n' +
     '**他走出去也算不在场**：他冲出教室门、先回去了、把她留在原地跟别人说话——这一轮结束时就写 `@@STATE self_out=true`，别让他的人还站在画面上（这种情况不要写 apart，他不是跟她分开两地，只是退出了这一场）。';
 }
+/* 线下是当面说话：同音词在声音里没有区别，靠字形才成立的梗不能搬到台词里。 */
+const HOMOPHONE_RULE = '【同音字 · 只在线上的文字里成立】线下是当面说话，声音里分不出同音词：「雅楽代」和「歌代」、「帳」和「帷」，念出来一样，写下来才有差别。\n' +
+  '1. 不许用同音字、同音名字制造误会或玩笑——她耳朵里听到的就是同一个音，人物也不可能知道对方心里写的是哪个汉字。\n' +
+  '2. 真要写「听岔了」，必须把听到的音当场重复出来，让人物自己说出他以为的那个词（例：帳：「……かよ？誰だ、それ。」（……歌代？那是谁。）），再写她反应过来是自己听错了。不许只在旁白里写「他把名字听错了」就算完。\n' +
+  '3. 线上打字、写信可以用字形梗（错别字、同音字玩笑），因为那是文字，看得见。';
+
 /* 远近是一次特写，不是常驻镜头。以前模型只写过一次 dist=near，
    之后再也不写 far，整段剧情就永远贴在她脸上。 */
 const DIST_RULE = '【远近（dist）· 特写用完要收回】默认是半身（far）。近景（near）只用在需要看清脸的那一下：凑得很近、盯着看、脸红、快要亲上去、受伤、压低声音说一句。\n' +
@@ -1564,6 +1570,7 @@ function buildSystemBlocks(cfg, channel, pov, query) {
     channel === 'online' ? '' : APART_RULE,
     channel === 'online' ? '' : AWAY_RULE,
     channel === 'online' ? '' : DIST_RULE,
+    channel === 'online' ? '' : HOMOPHONE_RULE,
     channel === 'online' ? '' : NARRATION_RULE,
     channel === 'online' ? '' : CHOICE_RULE,
     channel === 'online' ? '' : affectionBlock(st),
