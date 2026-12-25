@@ -2295,3 +2295,34 @@ body.touch .group .acc-h { min-height: 64px; padding: 18px 6px 16px; }
 .aff-rel-v { color: #e6d3a8; font-size: 15px; }
 .aff-rel .mini-btn { margin-left: auto; }
 .mbadge.pin { border-color: rgba(214,150,120,.9); color: #e0a887; }
+
+/* 历史里长按一句弹出的小菜单：复制 / 删除这句 / 多选 */
+.hmenu {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(74px + var(--safe-bottom-local, 0px));
+  z-index: 3;
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px;
+  background: rgba(20,16,12,.97);
+  border: 1px solid rgba(203,176,120,.5);
+  border-radius: 9px;
+  box-shadow: 0 12px 30px rgba(0,0,0,.62);
+}
+.hmenu[hidden] { display: none; }
+.hmenu button {
+  font: inherit;
+  font-size: 14px;
+  letter-spacing: .08em;
+  padding: 8px 16px;
+  border-radius: 4px;
+  background: none;
+  border: 1px solid rgba(200,169,122,.38);
+  color: #eadcbe;
+  cursor: pointer;
+}
+body.touch .hmenu button { font-size: 19px; padding: 11px 20px; }
+/* 历史行的系统长按菜单（选择/拷贝气泡）会让位给我们自己的小菜单 */
+#histLog .hrow { -webkit-touch-callout: none; }
