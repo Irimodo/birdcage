@@ -332,6 +332,18 @@ text 每条 50-160 个汉字，短句，写实际发生了什么；不要总结�
 不要把几条不同的事压成一条概括；一条只写一件事。同一件事的前后两半如果都重要，就分成两条写。
 只写这段对话里真实出现过的事，不要补写、不要推测动机；实在没有值得留下的内容时，只输出 \`fact|1|-\`。`;
 
+const MERGE_PROMPT = `【记忆合并 · 第三人称】你是长期记忆的整理员。下面是帳（雅楽代 帳）与実雪（九重 実雪）相处这么久以来攒下的一堆零碎记忆。
+请把它们合并成最多 %N% 条「大记忆」，一条一行，格式严格为 \`kind|weight|text\`；不要编号、不要小标题、不要解释、不要前言结尾。
+合并的要求：
+- 按主题合：同一件事的前后、同一段关系的变化、同一类约定，合成一条写完整。
+- 保住具体东西：地点、谁在场、谁说了哪句关键的话、答应过什么、称呼怎么变、身上哪里的伤、怕什么、喜欢什么。概括可以变，事实不能变。
+- 时间顺序要清楚：一条里按先后写，用「后来」「那之后」衔接，不要写年月日（日期由界面显示）。
+- 每条 120-260 个汉字，短句，只写发生过的事；不要升华、不要分析关系、不要写「她让他明白」。
+- 人称一律第三人称：帳写「帳」，実雪写「実雪」，其他人写名字（鏡太郎、京子、香穗留、暁、小百合）。不许出现「我」「你」。
+- 梦和回忆分开：梦里的事 kind 写 dream、正文开头写「梦里」；过去回忆 kind 写 recollect、正文开头写「那时候」；现实里的事 kind 写 event / promise / fact / prefer / mood 之一。
+- 只合并上面列出的东西，不要补写没出现过的内容，也不要为了凑条数硬拆。
+weight 一律 4 到 5（这些都已经是长期留下来的事）。`;
+
 const HISTORY_BAD_RE = /吃撑|放你回去|做好觉悟|覚悟して|ご主人様|主人大人|你的狗|君の犬|犬にな|牙だけ|獠牙|去勢|絶育|押し倒|ペット/;
 const WIFE_WORD_RE = /妻子|老婆|奥さん|お嫁さん|俺の妻|我的妻子/;
 
@@ -345,6 +357,7 @@ const TOUCH_TEXT = {
 const CFG_KEY = 'tobari_pure_cfg_v1';
 const STATE_KEY = 'tobari_pure_state_v1';
 const MEM_KEY = 'tobari_pure_memory_v1';
+const MEM_BACKUP_KEY = 'tobari_pure_memory_backup_v1';
 const HIST_KEY = 'tobari_pure_history_v1';
 const TOUCH_KEY = 'tobari_pure_touches_v1';
 const SCENE_KEY = 'tobari_pure_scene_v1';
@@ -603,7 +616,7 @@ function addMemory(items) {
    模型容易只当背景资料扫过去；这一块是硬提醒，专治“明明记过却像失忆”。 */
 function recentMemoPin() {
   const items = loadMemory()
-    .filter((x) => x && x.kind !== 'user' && x.kind !== 'dream' && x.kind !== 'recollect' && String(x.text || '').trim())
+    .filter((x) => x && !x.big && x.kind !== 'user' && x.kind !== 'dream' && x.kind !== 'recollect' && String(x.text || '').trim())
     .sort((a, b) => String(b.t || '').localeCompare(String(a.t || '')))
     .slice(0, 6);
   if (!items.length) return '';
@@ -618,7 +631,9 @@ function pickMemory(limit) {
   const n = Math.max(Number(limit) || 12, 24);
   // 「关于実雪」的条目走单独的日记块，不在这里重复一遍。
   return loadMemory().filter((x) => x.kind !== 'user')
-    .sort((a, b) => (Number(b.weight) || 3) - (Number(a.weight) || 3) || String(b.t || '').localeCompare(String(a.t || ''))).slice(0, n);
+    .sort((a, b) => (b.big ? 1 : 0) - (a.big ? 1 : 0)
+      || (Number(b.weight) || 3) - (Number(a.weight) || 3)
+      || String(b.t || '').localeCompare(String(a.t || ''))).slice(0, n);
 }
 function updateMemory(mid, text) {
   mid = String(mid || '').trim();
@@ -1384,7 +1399,7 @@ function kagamiSystemBlocks(cfg) {
     kagamiOfflineDigest(),
     '【你记得的她的近况】\n' + (function () {
       const mem = pickMemory(8).filter((x) => !x.dream && x.kind !== 'dream');
-      return mem.length ? mem.map((x) => '- (' + (x.t || '') + ') ' + (x.text || '')).join('\n') : '暂无';
+      return mem.length ? mem.map((x) => '- ' + (x.big ? '' : '(' + (x.t || '') + ') ') + (x.text || '')).join('\n') : '暂无';
     })(),
     '【当前时间】' + nowText() + '（用户本地时间）\n' +
       '【当前情况】你们不在同一个地方。她在她那边看手机，你在森下老师家或自己房里；你看不见她的房间，也听不见她说话。',
@@ -1435,7 +1450,7 @@ function kyokoSystemBlocks(cfg) {
       '- 你不知道、也不该知道的：她小时候的事、雅楽代家的内情、他们两个人私下怎么过。她讲你就听着，别装早知道，也别替谁出主意。',
     '【你记得的她的近况】\n' + (function () {
       const mem = pickMemory(8).filter((x) => !x.dream && x.kind !== 'dream');
-      return mem.length ? mem.map((x) => '- (' + (x.t || '') + ') ' + (x.text || '')).join('\n') : '暂无';
+      return mem.length ? mem.map((x) => '- ' + (x.big ? '' : '(' + (x.t || '') + ') ') + (x.text || '')).join('\n') : '暂无';
     })(),
     '【当前时间】' + nowText() + '（用户本地时间）\n' +
       '【当前情况】你们不在同一个地方。她那边是她的房间或街上，你这头是店里后巷或自己那间小屋；你看不见她，也听不见她说话。',
@@ -1488,12 +1503,12 @@ function buildSystemBlocks(cfg, channel, pov, query) {
   const memDream = mem.filter((x) => x.dream || x.kind === 'dream');
   const memRec = mem.filter((x) => !x.dream && x.kind !== 'dream' && x.kind === 'recollect');
   const memText = memReal.length
-    ? '【长期记忆 · 现实里发生过的】\n' + memReal.map((x) => '- (' + (x.t || '') + ') ' + (x.text || '')).join('\n')
+    ? '【长期记忆 · 现实里发生过的】\n' + memReal.map((x) => '- ' + (x.big ? '' : '(' + (x.t || '') + ') ') + (x.text || '')).join('\n')
     : '【长期记忆 · 现实里发生过的】暂无';
   /* 梦单独立一块：不和时间线、现实经历混在一起，模型才不会把梦里的事当成真发生过。 */
   const dreamMemText = memDream.length
     ? '【只发生在梦里的事 · 现实里并没有发生】\n'
-      + memDream.map((x) => '- (' + (x.t || '') + ') ' + (x.text || '')).join('\n')
+      + memDream.map((x) => '- ' + (x.big ? '' : '(' + (x.t || '') + ') ') + (x.text || '')).join('\n')
       + '\n这些是他和她在梦里经历过的事。可以记得、可以影响情绪，但不能当成现实里真的发生过的事去提；现实剧情里不要说「上次我们…」把梦里的事当经历，除非她自己先提起那场梦。'
     : '';
   const aboutList = loadMemory().filter((x) => x.kind === 'user')
@@ -1505,7 +1520,7 @@ function buildSystemBlocks(cfg, channel, pov, query) {
   /* 回忆也单独立一块：那是过去的事，不是眼下正在发生的。 */
   const recMemText = memRec.length
     ? '【她回想起来的过去 · 已经发生过的事】\n'
-      + memRec.map((x) => '- (' + (x.t || '') + ') ' + (x.text || '')).join('\n')
+      + memRec.map((x) => '- ' + (x.big ? '' : '(' + (x.t || '') + ') ') + (x.text || '')).join('\n')
       + '\n这些是过去的事。可以拿来当背景、当情绪的来源，但不要说成现在正在发生；也不要把它当成两个人刚刚一起做过的事。'
     : '';
   const crossText = crossChannelText(channel);
@@ -3297,7 +3312,7 @@ async function letterReply(body) {
     .sort((a, b) => String(b.t || '').localeCompare(String(a.t || ''))).slice(0, 24)
     .map((x) => '- ' + (x.tag ? '[' + x.tag + '] ' : '') + (x.text || '')).join('\n');
   const mem = pickMemory(10).filter((x) => !x.dream && x.kind !== 'dream');
-  const memText = mem.length ? mem.map((x) => '- (' + (x.t || '') + ') ' + (x.text || '')).join('\n') : '暂无';
+  const memText = mem.length ? mem.map((x) => '- ' + (x.big ? '' : '(' + (x.t || '') + ') ') + (x.text || '')).join('\n') : '暂无';
   const st = loadState();
   /* 上一封回信也带上：信是连着写的，他得记得自己上一次说过什么。 */
   let lastMine = '';
@@ -3353,6 +3368,12 @@ async function request(url, opt) {
     if (path === '/api/manifest') return { manifest: FS.manifest };
     if (path === '/api/state') return { state: loadState() };
     if (path === '/api/memory') return { memory: loadMemory() };
+    if (path === '/api/memory/merge_state') {
+      const bk = readRaw(MEM_BACKUP_KEY, []);
+      const arr = Array.isArray(bk) ? bk : [];
+      const last = arr[arr.length - 1];
+      return { ok: true, has: arr.length, t: (last && last.t) || '', n: (last && last.items ? last.items.length : 0) };
+    }
     if (path === '/api/history') return { history: historyForApi(u.searchParams.get('channel') || 'offline') };
     if (path === '/api/export') return { ok: true, data: exportPayload() };
     if (path === '/api/ping') return { ok: true, version: VERSION, pure: true };
@@ -3424,6 +3445,50 @@ async function request(url, opt) {
     if (path === '/api/memory/delete_many') {
       const n = deleteMemories(body.ids);
       return { ok: true, removed: n, memory: loadMemory() };
+    }
+    if (path === '/api/memory/merge') {
+      const cfg = loadConfig();
+      const limit = Math.max(3, Math.min(10, Number(body.limit) || 6));
+      const all = loadMemory();
+      const detail = all.filter((x) => x.kind !== 'user' && String(x.text || '').trim());
+      if (detail.length < 4) return { ok: false, error: '记忆还太少，至少攒到 4 条再合' };
+      const list = detail.map((x, i) => (i + 1) + '. '
+        + (x.dream || x.kind === 'dream' ? '〔梦〕' : '') + (x.recolect || x.kind === 'recollect' ? '〔回忆〕' : '')
+        + String(x.text || '')).join('\n');
+      let raw = '';
+      try {
+        raw = await callModel(cfg, [
+          { role: 'system', content: applyHeroName(MERGE_PROMPT.replace('%N%', String(limit)), cfg) },
+          { role: 'user', content: applyHeroName('【要合并的记忆】\n' + list, cfg) },
+        ], 120000);
+      } catch (e) {
+        return { ok: false, error: '合并失败：' + (e && e.message ? e.message : '接口没回应') };
+      }
+      const items = parseMemoLines(raw).slice(0, limit);
+      if (!items.length) return { ok: false, error: '没读出能用的结果，再试一次' };
+      /* 先留一份备份：合并是覆盖式操作，后悔了要能退回去 */
+      const bk = readRaw(MEM_BACKUP_KEY, []);
+      const arr = (Array.isArray(bk) ? bk : []).concat([{ t: stamp(false), items: detail }]);
+      writeRaw(MEM_BACKUP_KEY, arr.slice(-3));
+      const now = stamp(false);
+      const merged = items.map((it, i) => ({
+        id: 'mbig' + Date.now() + i, t: now,
+        kind: it.kind || 'fact', dream: it.dream || undefined, recolect: it.recolect || undefined,
+        text: it.text, weight: Math.max(4, Number(it.weight) || 4), big: 1, covers: detail.length,
+      }));
+      writeRaw(MEM_KEY, merged.concat(all.filter((x) => x.kind === 'user')));
+      return { ok: true, added: merged.length, folded: detail.length, memory: loadMemory() };
+    }
+    if (path === '/api/memory/merge_restore') {
+      const bk = readRaw(MEM_BACKUP_KEY, []);
+      const arr = Array.isArray(bk) ? bk.slice() : [];
+      if (!arr.length) return { ok: false, error: '没有可撤回的合并' };
+      const last = arr.pop();
+      writeRaw(MEM_BACKUP_KEY, arr);
+      const diary = loadMemory().filter((x) => x.kind === 'user');
+      const back = (last.items || []).filter((x) => x && String(x.text || '').trim());
+      writeRaw(MEM_KEY, back.concat(diary));
+      return { ok: true, memory: loadMemory(), n: back.length };
     }
     if (path === '/api/memory/summarize') {
       const cfg = loadConfig();
