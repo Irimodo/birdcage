@@ -1376,7 +1376,85 @@ async function hsDelete() {
     toast('删除失败：' + e.message);
   }
 }
-/* 长按 460ms 进选中态；手指一移就当滚动，取消计时 */
+/* ── 长按一句：弹出小菜单（复制 / 删除这句 / 多选）────────────
+   iOS 上 navigator.clipboard 要用户手势，复制放在菜单按钮的 click 里就成立；
+   不支持异步 API 的旧内核退回 textarea + execCommand。 */
+let hsMenuRow = null;
+function copyToClipboard(txt) {
+  const text = String(txt || '');
+  if (!text) return Promise.resolve(false);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text).then(() => true).catch(() => legacyCopy(text));
+  }
+  return Promise.resolve(legacyCopy(text));
+}
+function legacyCopy(text) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    ta.style.top = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch (e) { return false; }
+}
+function hsMenuClose() {
+  hsMenuRow = null;
+  const m = $('#hsMenu');
+  if (m) m.hidden = true;
+}
+function hsMenuOpen(row) {
+  const m = $('#hsMenu');
+  if (!m || !row) return;
+  hsMenuRow = row;
+  m.hidden = false;
+}
+// 点别处就收起
+document.addEventListener('pointerdown', (e) => {
+  const m = $('#hsMenu');
+  if (!m || m.hidden) return;
+  if (e.target && e.target.closest && e.target.closest('#hsMenu')) return;
+  hsMenuClose();
+}, true);
+(function bindHsMenu() {
+  const m = $('#hsMenu');
+  if (!m) return;
+  m.addEventListener('click', async (e) => {
+    const btn = e.target && e.target.closest && e.target.closest('button[data-act]');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const act = btn.getAttribute('data-act');
+    const row = hsMenuRow;
+    if (!row) { hsMenuClose(); return; }
+    if (act === 'copy') {
+      const tx = row.querySelector('.htxt');
+      const txt = tx ? tx.textContent : String(row.dataset.raw || '');
+      const ok = await copyToClipboard(txt);
+      hsMenuClose();
+      toast(ok ? '已复制这句' : '复制失败，长按那行试试手动选');
+      return;
+    }
+    if (act === 'del') {
+      hsMenuClose();
+      const hi = Number(row.dataset.hi), li = Number(row.dataset.li);
+      if (Number.isInteger(hi) && Number.isInteger(li)) deleteHistoryLine(S.histView || 'offline', hi, li);
+      return;
+    }
+    if (act === 'multi') {
+      hsMenuClose();
+      hsEnter(row);
+    }
+  }, true);
+})();
+
+/* 长按 460ms 弹出菜单；手指一移就当滚动，取消计时 */
 function bindHistLongPress() {
   const log = $('#histLog');
   if (!log || log.dataset.hsBound) return;
@@ -1394,7 +1472,7 @@ function bindHistLongPress() {
     timer = setTimeout(() => {
       timer = 0;
       if (!seed || S.hsSel) return;
-      hsEnter(seed);
+      hsMenuOpen(seed);
       swallow = Date.now() + 600;      // 长按之后紧跟的那次 click 不要当成勾选
       try { if (navigator.vibrate) navigator.vibrate(8); } catch (_) {}
     }, 460);
