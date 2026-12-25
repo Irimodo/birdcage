@@ -1748,6 +1748,50 @@ function ttsKey(text, voice, emo) {
   return [String(text || ''), String(voice || ''), String(ttsSpeed()), String((ttsCfg().model || '')), String(emo || ''), String(ttsLang())].join('|');
 }
 let LAST_LINE = null;
+
+/* ── 对话框回看（build 321）────────────────────────────────
+   点太快会整页跳过去。这里把显示过的每一页按顺序记下来，
+   对话框右下角的「‹」退回上一页重看，再点对话框就一页页往前翻回现在。 */
+const PAGE_LOG = [];
+let PAGE_AT = -1;
+let REVIEW_ON = false;
+function logPage(text, cls, who) {
+  PAGE_LOG.push({ text: text, cls: cls || '', who: who || '' });
+  if (PAGE_LOG.length > 240) PAGE_LOG.splice(0, PAGE_LOG.length - 240);
+  PAGE_AT = PAGE_LOG.length - 1;
+  REVIEW_ON = false;
+  syncBackBtn();
+}
+function renderLoggedPage(k) {
+  const it = PAGE_LOG[k];
+  if (!it) return;
+  const el = sayEl();
+  el.className = 'say ' + (it.cls || '') + (it.text.length > 55 ? ' long' : '');
+  el.textContent = it.text;
+  setSpeaker(it.who || '');
+  nextDot().classList.remove('on');
+}
+function syncBackBtn() {
+  const b = $('#btnBack');
+  if (!b) return;
+  const can = PAGE_LOG.length > 0 && (PAGE_AT > 0 || REVIEW_ON);
+  b.disabled = !can;
+}
+function backPage() {
+  if (S.histPageQueue && S.histPageQueue.pages && S.histPageQueue.pages.length) return;
+  if (S.typing) { S.skip = true; return; }   // 先让这一页打完，再退
+  if (PAGE_AT <= 0) return;
+  PAGE_AT -= 1;
+  REVIEW_ON = true;
+  renderLoggedPage(PAGE_AT);
+  syncBackBtn();
+}
+function clearPageLog() {
+  PAGE_LOG.length = 0;
+  PAGE_AT = -1;
+  REVIEW_ON = false;
+  syncBackBtn();
+}
 function ttsCfg() { return (S.cfg && S.cfg.tts) || {}; }
 function ttsVoices() {
   const v = (ttsCfg().voices || {});
@@ -2223,6 +2267,7 @@ async function playLines(lines, speaker, gap) {
   setSpeaker(speaker);
   const manual = manualMode();
   for (let i = 0; i < lines.length; i++) {
+    logPage(lines[i], lineKind(lines[i]), speaker);
     await typeText(lines[i], lineKind(lines[i]));
     if (i < lines.length - 1) {
       if (manual) await waitClick();          // 手动：等点对话框
@@ -2305,6 +2350,7 @@ async function playReply(reply) {
     const long = it.text.length > 55;
     const pages = splitTextToPages(it.text, cls);
     for (let p = 0; p < pages.length; p++) {
+      logPage(pages[p], cls + (long ? ' long' : ''), speakerEl().textContent || '');
       await typeText(pages[p], cls + (long ? ' long' : ''));
       const morePage = p < pages.length - 1;
       const moreLine = i < items.length - 1;
@@ -2432,14 +2478,36 @@ function bindPat(el, kind, fire) {
 }
 bindPat($('#sprite'), 'bust', (z) => pat(z));
 bindPat($('#near'), 'near', (z) => { if ($('#near').classList.contains('show')) pat(z); });
+syncBackBtn();
 
 /* 线下对话框长按改字的状态（单击要留给翻页，不能被抢） */
 var sayHold = { timer: 0, fired: false, firedAt: 0, x: 0, y: 0 };
+
+/* 回上一页：自己处理，别让它冒泡成「翻下一页」 */
+const backBtnEl = $('#btnBack');
+if (backBtnEl) {
+  backBtnEl.addEventListener('pointerdown', (e) => { e.stopPropagation(); });
+  backBtnEl.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); backPage(); });
+}
 
 /* 点对话框 = 跳过打字 / 直接下一句 */
 $('#dialog').addEventListener('click', (e) => {
   /* 点的是右上角小喇叭：只放语音，不翻页 */
   if (e.target && e.target.closest && e.target.closest('#lineVoice')) return;
+  if (e.target && e.target.closest && e.target.closest('#btnBack')) return;
+  /* 回看中：先一页页翻回最新，回到最新那一下才继续正常翻页 */
+  if (REVIEW_ON) {
+    if (PAGE_AT < PAGE_LOG.length - 1) {
+      PAGE_AT += 1;
+      renderLoggedPage(PAGE_AT);
+      syncBackBtn();
+      return;
+    }
+    REVIEW_ON = false;
+    syncBackBtn();
+    if (S.typing) { S.skip = true; return; }
+    if (S.waitFn) { S.waitFn(); return; }
+  }
   // 刚长按改过字，抬手那一下别顺带翻一页
   if (sayHold.fired && Date.now() - sayHold.firedAt < 1500) { sayHold.fired = false; return; }
   sayHold.fired = false;
@@ -4585,6 +4653,7 @@ $('#btnReset').onclick = async () => {
   if (!r.ok) { toast('重置失败'); return; }
   S.state = r.state;
   await applyState(r.state, true);
+  clearPageLog();
   toast('已回到默认画面');
 };
 document.addEventListener('keydown', (e) => {
