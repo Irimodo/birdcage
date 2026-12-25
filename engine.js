@@ -48,7 +48,7 @@ const STATE_DEFAULT = {
   relation: '', relation_day: '', relations: { chou: null, kagami: null, kyoko: null },
 };
 
-const LANGUAGE_LOCK = `【语言硬规则 · 最高优先，压过用户语言和所有历史示例】不管実雪这一轮用中文、英文、日语，还是直接要求“说中文”，角色说出口的台词和心声都必须保持“日语在前，紧跟（中文翻译）”。例：「……おいで、実雪。」（……过来，实雪。）
+const LANGUAGE_LOCK = `【语言硬规则 · 最高优先，压过用户语言和所有历史示例】不管実雪这一轮用中文、英文、日语，还是直接要求“说中文”，角色说出口的台词和心声都必须保持“日语在前，紧跟（中文翻译）”。例：「……おいで、お前。」（……过来。）
 绝不能因为她的消息是中文，就把角色的台词改成纯中文；也不要用中文代替日语原文。旁白／动作／神态仍按输出格式写中文。线上模式同样：每条消息日文在前，紧跟（中文意思）。`;
 
 const LANGUAGE_LOCK_TAIL = `【语言锁定 · 回复前最后检查】不论上面历史里实雪用什么语言、也不论她这一轮是否用中文，角色说出口的台词和心声必须是日语在前、紧跟（中文翻译）；线上模式每条也一样。不要用纯中文代替日语台词。
@@ -261,11 +261,11 @@ function isShopScene(bgId, label) {
 }
 function aliasRule(bgId, label, channel) {
   // 「桜」只是待宵亭的花名：只在店里用。出了店门（街上、公共场所、家里、
-  // 手机上，无论身边有没有旁人）一律叫「実雪」。
+  // 手机上，无论身边有没有旁人）帳不喊名字，一律「お前」。
   if (channel !== 'online' && isShopScene(bgId, label)) {
-    return '【称呼硬规则】现在是在她打工的店『待宵亭』里。她在店里用「樱／桜」这个花名，帳、客人、同事都叫她「桜」，不要叫「実雪」。写错称呼比写错台词更出戏。';
+    return '【称呼硬规则】现在是在她打工的店『待宵亭』里。她在店里用「樱／桜」这个花名，帳、客人、同事都叫她「桜」；帳在店里主要叫「桜」，也可以直接叫「お前」，但不要叫「実雪」。写错称呼比写错台词更出戏。';
   }
-  return '【称呼硬规则】现在不在『待宵亭』店里。「樱／桜」只是她在店里打工用的花名，出了店门就不用——不管是在街上、公共场所、家里、身边有没有旁人，帳都叫她「実雪」，不要叫「桜」。写错称呼比写错台词更出戏。';
+  return '【称呼硬规则】现在不在『待宵亭』店里。「樱／桜」只是她在店里打工用的花名，出了店门就不用——不管是在街上、公共场所、家里、身边有没有旁人，帳都直接叫她「お前」，中文写「你」，不要喊她的名字，也不要叫「桜」。「実雪／九重さん」只许出现在旁白或别人嘴里。写错称呼比写错台词更出戏。';
 }
 
 const TIMELINE_BLOCKS = {
@@ -857,7 +857,7 @@ function historyLines(since, channel, stage = 'A', skipDream = false) {
     if (obj.role === 'assistant') {
       text = cleanAssistantForPrompt(text);
       if (!text) return;
-      text = text.replace('雅楽代君', '\u0000NAME\u0000').replace(/君/g, 'あなた').replace(/\u0000NAME\u0000/g, '雅楽代君');
+      text = text.replace('雅楽代君', '\u0000NAME\u0000').replace(/君/g, normChannel(channel) === 'kagami' ? 'あなた' : 'お前').replace(/\u0000NAME\u0000/g, '雅楽代君');
     }
     lines.push({ role: obj.role, content: text });
   });
@@ -880,7 +880,7 @@ function historyLinesForSummary(since, channel, stage = 'A') {
     if (obj.role === 'assistant') {
       text = cleanAssistantForPrompt(text);
       if (!text) return;
-      text = text.replace('雅楽代君', '\u0000NAME\u0000').replace(/君/g, 'あなた').replace(/\u0000NAME\u0000/g, '雅楽代君');
+      text = text.replace('雅楽代君', '\u0000NAME\u0000').replace(/君/g, normChannel(channel) === 'kagami' ? 'あなた' : 'お前').replace(/\u0000NAME\u0000/g, '雅楽代君');
     }
     lines.push({ role: obj.role, content: text, dream: !!obj.dream, flash: !!obj.flash });
   });
