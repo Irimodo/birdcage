@@ -1570,7 +1570,7 @@ function buildSystemBlocks(cfg, channel, pov, query) {
     channel === 'online' ? '' : APART_RULE,
     channel === 'online' ? '' : AWAY_RULE,
     channel === 'online' ? '' : DIST_RULE,
-    channel === 'online' ? '' : HOMOPHONE_RULE,
+    isOnlineChannel(channel) ? '' : HOMOPHONE_RULE,
     channel === 'online' ? '' : NARRATION_RULE,
     channel === 'online' ? '' : CHOICE_RULE,
     channel === 'online' ? '' : affectionBlock(st),
