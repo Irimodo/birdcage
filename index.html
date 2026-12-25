@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="316">
+<html lang="zh-CN" data-build="317">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=22">
 <link rel="icon" href="icon-192.png?v=22">
-<link rel="stylesheet" href="style.css?v=121">
+<link rel="stylesheet" href="style.css?v=122">
 </head>
 <body>
 <div class="ambient" id="ambient"></div>
@@ -86,6 +86,11 @@
       <button class="drawer-x warn" id="btnClearOnline" hidden>清空线上</button>
       <button class="drawer-x" id="drawerClose">关闭</button></h3>
     <div class="log" id="histLog"></div>
+    <div class="hmenu" id="hsMenu" hidden>
+      <button type="button" data-act="copy">复制</button>
+      <button type="button" data-act="del">删除这句</button>
+      <button type="button" data-act="multi">多选</button>
+    </div>
     <div class="hs-bar" id="hsBar">
       <span class="hs-count" id="hsCount">选几句要删的</span>
       <button type="button" class="hs-del" id="hsDel" disabled>删除</button>
@@ -763,7 +768,7 @@
 <script src="pure-data.js?v=87"></script>
 <script src="stickers.js?v=1"></script>
 <script src="engine.js?v=185"></script>
-<script src="app.js?v=208"></script>
+<script src="app.js?v=209"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>
