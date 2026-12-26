@@ -818,7 +818,7 @@ function syncSpritePresence(apart, instant) {
 function spriteShouldShow() {
   if (!S.state) return false;
   if (document.body.classList.contains('formless')) return false;
-  if (document.body.classList.contains('pov-char')) return false;
+  if (document.body.classList.contains('pov-char')) return true;   // 帳视角：他自己就在画面里，立绘照常站着
   if (S.state.dream) return true;            // 梦里他一定在场
   if (S.state.self_out) return false;        // 这一场根本是别人的戏（平井线、她一个人）：帳不站在这儿
   return !S.state.apart;
@@ -935,8 +935,8 @@ function syncPovUi(pov, instant) {
   const apartNow = !!(S.state && S.state.apart) && !(S.state && S.state.dream);
   document.body.classList.toggle('apart', apartNow);
   const selfOut = !!(S.state && S.state.self_out) && !(S.state && S.state.dream);
-  /* 帳视角：叙述者就是帳自己，画面里不能再站一个他——否则配角会走到正中压在他身上 */
-  syncSpritePresence(apartNow || selfOut || isChar, !!instant);
+  /* 帳视角：下面的字是他第一人称，但立绘照常站在台上（分开、退场也不收，这是他自己的视角） */
+  syncSpritePresence(isChar ? false : (apartNow || selfOut), !!instant);
   syncFormUI();
   document.body.classList.toggle('timeline-e', String(effectiveTimeline() || '').toUpperCase() === 'E');
   const b = $('#btnPov');
