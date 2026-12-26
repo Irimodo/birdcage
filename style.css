@@ -2326,7 +2326,8 @@ body.touch .group .acc-h { min-height: 64px; padding: 18px 6px 16px; }
   transform: translateX(-50%);
   bottom: calc(74px + var(--safe-bottom-local, 0px));
   z-index: 3;
-  display: flex;
+  display: flex; flex-wrap: wrap; justify-content: center;
+  max-width: calc(100% - 24px);
   gap: 8px;
   padding: 8px 10px;
   background: rgba(20,16,12,.97);
