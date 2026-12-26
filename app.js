@@ -1464,15 +1464,50 @@ function bindHistLongPress() {
   let sx = 0;
   let sy = 0;
   let swallow = 0;
+  let heldTop = -1;                    // 按住那一刻的滚动位置（-1 = 没在按住）
   const stop = () => { if (timer) { clearTimeout(timer); timer = 0; } };
+  /* iOS / Safari 长按会顺手起原生文字选择，浏览器为了露出选区会把这一栏往回滚，
+     看起来就是「长按一下，页面突然跳到最上面」。按之前的位置记下来，弹出菜单后按住不动，
+     再顺手把被按的那一句放回视线里。 */
+  const keepScroll = (row) => {
+    const want = heldTop;
+    const fix = () => {
+      if (!log.isConnected) return;
+      if (Math.abs(log.scrollTop - want) > 1) {
+        log.style.scrollBehavior = 'auto';
+        log.scrollTop = want;
+        log.style.scrollBehavior = '';
+      }
+      if (row && row.isConnected) {
+        const lr = log.getBoundingClientRect();
+        const rr = row.getBoundingClientRect();
+        if (rr.top < lr.top + 4 || rr.bottom > lr.bottom - 4) {
+          row.scrollIntoView({ block: 'nearest' });
+        }
+      }
+    };
+    fix();
+    requestAnimationFrame(fix);
+    [60, 180, 360, 700].forEach((ms) => setTimeout(fix, ms));
+  };
+  /* 按住不动的这段时间里，只要这一栏自己滚了（原生选区去把内容拉回视线），立刻按回去 */
+  log.addEventListener('scroll', () => {
+    if (heldTop < 0) return;
+    if (Math.abs(log.scrollTop - heldTop) <= 1) return;
+    log.style.scrollBehavior = 'auto';
+    log.scrollTop = heldTop;
+    log.style.scrollBehavior = '';
+  }, { passive: true });
   const arm = (row, x, y) => {
     stop();
     if (!row) return;
     seed = row; sx = x; sy = y;
+    heldTop = log.scrollTop;
     timer = setTimeout(() => {
       timer = 0;
       if (!seed || S.hsSel) return;
       hsMenuOpen(seed);
+      keepScroll(seed);
       swallow = Date.now() + 600;      // 长按之后紧跟的那次 click 不要当成勾选
       try { if (navigator.vibrate) navigator.vibrate(8); } catch (_) {}
     }, 460);
@@ -1487,10 +1522,15 @@ function bindHistLongPress() {
   log.addEventListener('touchmove', (e) => {
     if (!timer) return;
     const t = (e.touches && e.touches[0]) || {};
-    if (Math.abs((t.clientX || 0) - sx) > 10 || Math.abs((t.clientY || 0) - sy) > 10) stop();
+    if (Math.abs((t.clientX || 0) - sx) > 10 || Math.abs((t.clientY || 0) - sy) > 10) { stop(); heldTop = -1; }
   }, { passive: true });
   ['touchend', 'touchcancel'].forEach((ev) => {
-    log.addEventListener(ev, () => { stop(); seed = null; }, { passive: true });
+    log.addEventListener(ev, () => {
+      stop();
+      seed = null;
+      /* 菜单还开着就继续钉住位置，免得抬手那一下又跳一次 */
+      setTimeout(() => { const m = $('#hsMenu'); if (!m || m.hidden) heldTop = -1; }, 900);
+    }, { passive: true });
   });
   /* 桌面端（浏览器调试）用鼠标长按，逻辑一样 */
   log.addEventListener('mousedown', (e) => {
@@ -1501,9 +1541,13 @@ function bindHistLongPress() {
   });
   log.addEventListener('mousemove', (e) => {
     if (!timer) return;
-    if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) stop();
+    if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) { stop(); heldTop = -1; }
   });
-  log.addEventListener('mouseup', () => { stop(); seed = null; });
+  log.addEventListener('mouseup', () => {
+    stop();
+    seed = null;
+    setTimeout(() => { const m = $('#hsMenu'); if (!m || m.hidden) heldTop = -1; }, 900);
+  });
   /* 选中态里点哪儿就是勾哪儿 */
   log.addEventListener('click', (e) => {
     if (!S.hsSel) return;
@@ -5393,10 +5437,15 @@ function setupMemoryMultiSelect() {
   log.addEventListener('touchmove', (e) => {
     if (!timer) return;
     const t = (e.touches && e.touches[0]) || {};
-    if (Math.abs((t.clientX || 0) - sx) > 10 || Math.abs((t.clientY || 0) - sy) > 10) stop();
+    if (Math.abs((t.clientX || 0) - sx) > 10 || Math.abs((t.clientY || 0) - sy) > 10) { stop(); heldTop = -1; }
   }, { passive: true });
   ['touchend', 'touchcancel'].forEach((ev) => {
-    log.addEventListener(ev, () => { stop(); seed = null; }, { passive: true });
+    log.addEventListener(ev, () => {
+      stop();
+      seed = null;
+      /* 菜单还开着就继续钉住位置，免得抬手那一下又跳一次 */
+      setTimeout(() => { const m = $('#hsMenu'); if (!m || m.hidden) heldTop = -1; }, 900);
+    }, { passive: true });
   });
   /* 桌面端用鼠标长按，逻辑一样 */
   log.addEventListener('mousedown', (e) => {
@@ -5407,9 +5456,13 @@ function setupMemoryMultiSelect() {
   });
   log.addEventListener('mousemove', (e) => {
     if (!timer) return;
-    if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) stop();
+    if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) { stop(); heldTop = -1; }
   });
-  log.addEventListener('mouseup', () => { stop(); seed = null; });
+  log.addEventListener('mouseup', () => {
+    stop();
+    seed = null;
+    setTimeout(() => { const m = $('#hsMenu'); if (!m || m.hidden) heldTop = -1; }, 900);
+  });
   /* 选中态里点哪儿就勾哪儿 */
   log.addEventListener('click', (e) => {
     if (!S.memSel) return;
