@@ -3574,8 +3574,9 @@ function showLastLine(hist) {
     const full = String(lastMsg.content || '');
     const myLines = full.split('\n').map((x) => x.trim()).filter(Boolean);
     el0.textContent = myLines.length ? myLines[myLines.length - 1] : full;   // 只留最后一句
-    const mine = lastMsg.pov !== 'char';
-    el0.dataset.mine = mine ? '1' : '0';
+    /* 帳视角下这句也是她自己打进来的旁白（只是念成了他的第一人称），一样要能长按改；
+       他写回来的东西从来不走这个分支（那是 assistant），所以这里一律给改。 */
+    el0.dataset.mine = '1';
     el0.dataset.hi = String((hist || []).length - 1);
     S.histPageQueue = null;
     nextDot().classList.remove('on');
