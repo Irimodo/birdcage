@@ -217,6 +217,15 @@ async function getJSON(url, opt) {
   return PureAPI.request(url, opt);
 }
 
+/* 关门这件事只在这一个地方做：调用后 Index 里那个看门狗就自动收手。 */
+function splashOff() {
+  window.__bcBooted = true;
+  const sp = $('#splash');
+  if (!sp) return;
+  sp.classList.add('hide');
+  setTimeout(() => { if (sp.parentNode) sp.remove(); }, 700);
+}
+
 async function boot() {
   fitStage();
   /* 动效类靠定时器清，后台回来定时器可能已经没了：动画一结束就自己摘类。 */
@@ -267,8 +276,7 @@ async function boot() {
   setFont(ui.font_size ?? 24);
   applyBgmVolume(ui.bgm_volume ?? 0.6);
 
-  $('#splash').classList.add('hide');
-  setTimeout(() => $('#splash').remove(), 700);
+  splashOff();
 
   const hasHistory = hist.length > 0;
   idleBoot();
@@ -300,6 +308,8 @@ document.addEventListener('DOMContentLoaded', () => {
     d.querySelector('pre').textContent = msg;
     d.querySelector('#bootReload').onclick = () => location.reload();
   };
+  /* 兜底：boot 里的某个 await 卡住（图片、接口、存档）也别把门焊死，9 秒后先开门。 */
+  setTimeout(() => { if (!window.__bcBooted) splashOff(); }, 9000);
   window.addEventListener('error', (e) => fail(e.error || e.message));
   window.addEventListener('unhandledrejection', (e) => fail(e.reason));
   try { boot().catch(fail); } catch (e) { fail(e); }
