@@ -2817,7 +2817,7 @@ const DREAM_EXIT_NOTE = `【刚刚 · 她醒了】梦结束了，现在回到现
 const TOBARI_ACTING_RE = /(?:帳|帐|雅[樂乐楽]代)[^。！？\n]{0,18}(?:笑|说|问|答|拿|放|推|挪|坐|站|递|点|抬|拍|走|抱|握|看|叹|喝|吃|把|靠|伸)/;
 /* 「他就在这儿」的判定：名字后面紧跟动作（含沉默、皱眉、低头这类没出声的动作）。
    只被提一句名字（「帳のことを思い出した」「帳に聞け」）不算——人不在这儿。 */
-const TOBARI_ONSTAGE_RE = /(?:帳|帐|雅[樂乐楽]代)(?![^。！？\n]{0,6}(?:说过|说の|提过|に聞|のことを|のこと))[^。！？\n]{0,20}(?:笑|拿|放|推|挪|坐|站|递|点|抬|拍|走|抱|握|看|叹|喝|吃|把|靠|伸|皱|低|转|回|开口|沉默|默|不吭声|一言不发|点头|摇头|哼|嘟囔|喊|骂|站住|停|侧|歪|倚)/;
+const TOBARI_ONSTAGE_RE = /(?:帳|帐|雅[樂乐楽]代)(?![^。！？\n]{0,6}(?:说过|说の|提过|に聞|のことを|のこと))[^。！？\n]{0,20}(?:笑|说|问|答|拿|放|推|挪|坐|站|递|点|抬|拍|走|抱|握|看|叹|喝|吃|把|靠|伸|皱|低|转|回|开口|沉默|默|不吭声|一言不发|点头|摇头|哼|嘟囔|喊|骂|站住|停|侧|歪|倚)/;
 /* 旁白里他走出去了：冲出教室门、先回去了、转身走掉。
    只看旁白，不看台词；句子里出现别的配角名字（那可能是别人走的）不算；说完之后他还没再开口才算。 */
 const SELF_LEAVE_RE = /(走出|冲出|跑出|离开|出了|溜出|先回去|回去了|转身走|走掉)/;
@@ -3157,15 +3157,18 @@ async function chat(body) {
   if (channel === 'offline' && Object.keys(FS.manifest.guests || {}).length) {
     const before2 = loadState();
     const lines2 = String(reply || '').split('\n').map((x) => x.trim());
+    /* 他开口的几种写法都算：`帳：「…」`、`雅楽代 帳：「…」`、整行就是台词，
+       以及「日语（中文）」一行的裸引号开场（这种行尾巴是）不是」，旧写法认不出来）。 */
     const tobariSpoke = /^(?:雅[樂乐楽]代\s*)?(?:帳|帐)\s*(?:\[[^\]]*\])?\s*[：:]/.test(lines2.join('\n'))
-      || lines2.some((ln) => /^「[^」]*」\s*$/.test(ln));
+      || lines2.some((ln) => /^「/.test(ln));
+    const tobariSpoke2 = /^(?:雅[樂乐楽]代\s*)?(?:帳|帐)\s*(?:[\[（(][^\]）)]*[\]）)])?\s*[：:]/.test(lines2.join('\n'));
     const narr2 = stripQuoted(String(reply || ''));
     const tobariActs = TOBARI_ONSTAGE_RE.test(narr2);          // 旁白里名字后面跟着动作 = 他就在这儿
     const tobariNamed = /(帳|帐|雅[樂乐楽]代)/.test(narr2);    // 只是名字出现在旁白里
     const kagamiHere = /(平井|鏡太郎|镜太郎)/.test(String(reply || ''));
     if (!('self_out' in applied)) {
       if (!before2.dream) {
-        if (tobariSpoke || tobariActs) {
+        if (tobariSpoke || tobariSpoke2 || tobariActs) {
           // 他这轮开口了，或者在旁边动了（皱眉、低头、笑）：人在画面上
           applied.self_out = false;
           applied.selfSilent = 0;
@@ -3191,11 +3194,17 @@ async function chat(body) {
           applied.selfSilent = 0;
         }
       }
+    } else if (applied.self_out === true) {
+      /* 模型写了 self_out=true，可这一轮明明是他开口／他在动：人就在眼前，立绘不许消失。 */
+      if (!before2.dream && (tobariSpoke || tobariSpoke2 || tobariActs)) {
+        applied.self_out = false;
+        applied.selfSilent = 0;
+      }
     } else if (applied.self_out === false) {
       applied.selfSilent = 0;
       /* 模型自己写了 self_out=false，可整段只在写平井、帳一句话一个字都没有：
          那不是「他在旁边」，是他根本不在，别让立绘凭空杵着。 */
-      if (!before2.dream && !tobariSpoke && !tobariActs && (tobariNamed || kagamiHere)) {
+      if (!before2.dream && !tobariSpoke && !tobariSpoke2 && !tobariActs && (tobariNamed || kagamiHere)) {
         applied.self_out = true;
         applied.selfSilent = 9;
       }
