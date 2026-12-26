@@ -1306,6 +1306,26 @@ async function deleteHistoryLine(channel, index, line) {
   }
 }
 
+/* 从某一句起，后面的全删（剧情回滚）：这句话之前的留着，这句所在那条只留它前面的行 */
+async function truncateHistoryAt(channel, index, line) {
+  if (S.busy) { toast('等这一轮回复完再删'); return false; }
+  const ch = channel === 'online' ? 'online' : 'offline';
+  try {
+    const r = await getJSON('/api/history/truncate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ channel: ch, index, line }),
+    });
+    if (!r.ok) { toast(r.error || '删除失败'); return false; }
+    applyHistoryChange(ch, r.history);
+    toast(r.removed ? '后面的 ' + r.removed + ' 条都删掉了' : '已经删掉了');
+    return true;
+  } catch (e) {
+    toast('删除失败：' + e.message);
+    return false;
+  }
+}
+
 /* ── 历史抽屉：长按多选删除（线下 / 线上两条线都能用）──────────
    和线上聊天气泡那套多选是一个思路：长按一句进选中态，点其它句加减，
    底部一条把「已选 N 句」和删除摆出来。删的粒度是「一句」，不是整段。 */
@@ -1445,6 +1465,17 @@ document.addEventListener('pointerdown', (e) => {
       hsMenuClose();
       const hi = Number(row.dataset.hi), li = Number(row.dataset.li);
       if (Number.isInteger(hi) && Number.isInteger(li)) deleteHistoryLine(S.histView || 'offline', hi, li);
+      return;
+    }
+    if (act === 'cut') {
+      hsMenuClose();
+      const hi = Number(row.dataset.hi), li = Number(row.dataset.li);
+      if (!Number.isInteger(hi)) return;
+      const ch = S.histView || 'offline';
+      const arr = histOf(ch);
+      const left = Math.max(0, arr.length - hi);
+      if (!confirm('从这一句起，后面 ' + left + ' 条记录全部删掉？\n删掉的内容以后不会再进入上下文，也找不回来了。')) return;
+      truncateHistoryAt(ch, hi, li);
       return;
     }
     if (act === 'multi') {
