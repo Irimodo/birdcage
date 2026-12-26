@@ -1048,6 +1048,7 @@ function presenceRules(st) {
     MENTION_NOT_PRESENT + '\n' +
     '真的分开（而且下一轮仍然是分开）就在回复最后单独一行写 `@@STATE apart=true`；重逢、回到同一地点写 `@@STATE apart=false`。只写状态，不要解释，也不要为了表示「他转身」就写 apart。\n' +
     '【帳不在场也要写出来】这一轮画面里只有她和别人（比如她和鏡太郎单独在一起、走平井线、她一个人在外面），帳本人没有出现、也没开口：末尾写 `@@STATE self_out=true`，他的立绘会收起来。他重新回到这个场景、或者开口说话，就写 `@@STATE self_out=false`。\n' +
+    '**只是说到他的名字，不算他出场**：她问「帳は元気？」、别人说「帳に聞け」、旁白写「她想起帳说过的话」——这些都不许写成他在场，也不许因为他被提到就让他开口，这一轮照样写 `@@STATE self_out=true`。\n' +
     '**只有动作、没有说话，也仍然在场**：他在旁边笑、拍了拍谁的肩膀、抬手压帽檐——这种时候绝对不要写 `self_out=true`，立绘要一直在。\n' +
     '**他走出去也算不在场**：他冲出教室门、先回去了、把她留在原地跟别人说话——这一轮结束时就写 `@@STATE self_out=true`，别让他的人还站在画面上（这种情况不要写 apart，他不是跟她分开两地，只是退出了这一场）。';
 }
@@ -2806,6 +2807,9 @@ const DREAM_EXIT_NOTE = `【刚刚 · 她醒了】梦结束了，现在回到现
 /* ---------------- 聊天 ---------------- */
 /* 正文里他自己在动：名字后面跟着动作，说明人就在这间屋子里。 */
 const TOBARI_ACTING_RE = /(?:帳|帐|雅[樂乐楽]代)[^。！？\n]{0,18}(?:笑|说|问|答|拿|放|推|挪|坐|站|递|点|抬|拍|走|抱|握|看|叹|喝|吃|把|靠|伸)/;
+/* 「他就在这儿」的判定：名字后面紧跟动作（含沉默、皱眉、低头这类没出声的动作）。
+   只被提一句名字（「帳のことを思い出した」「帳に聞け」）不算——人不在这儿。 */
+const TOBARI_ONSTAGE_RE = /(?:帳|帐|雅[樂乐楽]代)(?![^。！？\n]{0,6}(?:说过|说の|提过|に聞|のことを|のこと))[^。！？\n]{0,20}(?:笑|拿|放|推|挪|坐|站|递|点|抬|拍|走|抱|握|看|叹|喝|吃|把|靠|伸|皱|低|转|回|开口|沉默|默|不吭声|一言不发|点头|摇头|哼|嘟囔|喊|骂|站住|停|侧|歪|倚)/;
 /* 旁白里他走出去了：冲出教室门、先回去了、转身走掉。
    只看旁白，不看台词；句子里出现别的配角名字（那可能是别人走的）不算；说完之后他还没再开口才算。 */
 const SELF_LEAVE_RE = /(走出|冲出|跑出|离开|出了|溜出|先回去|回去了|转身走|走掉)/;
@@ -3147,17 +3151,23 @@ async function chat(body) {
     const lines2 = String(reply || '').split('\n').map((x) => x.trim());
     const tobariSpoke = /^(?:雅[樂乐楽]代\s*)?(?:帳|帐)\s*(?:\[[^\]]*\])?\s*[：:]/.test(lines2.join('\n'))
       || lines2.some((ln) => /^「[^」]*」\s*$/.test(ln));
-    const heroNamed = /(帳|帐|雅[樂乐楽]代)/.test(String(text || '')) || /(帳|帐|雅[樂乐楽]代)/.test(stripQuoted(String(reply || '')));
     const narr2 = stripQuoted(String(reply || ''));
+    const tobariActs = TOBARI_ONSTAGE_RE.test(narr2);          // 旁白里名字后面跟着动作 = 他就在这儿
+    const tobariNamed = /(帳|帐|雅[樂乐楽]代)/.test(narr2);    // 只是名字出现在旁白里
     const kagamiHere = /(平井|鏡太郎|镜太郎)/.test(String(reply || ''));
     if (!('self_out' in applied)) {
       if (!before2.dream) {
-        if (tobariSpoke || heroNamed) {
-          // 他这轮说话了，或者被人叫到：人在画面上
+        if (tobariSpoke || tobariActs) {
+          // 他这轮开口了，或者在旁边动了（皱眉、低头、笑）：人在画面上
           applied.self_out = false;
           applied.selfSilent = 0;
         } else if (tobariLeftStage(narr2)) {
           // 他这轮走出去了（冲出教室门、先回去）：立绘当场收
+          applied.self_out = true;
+          applied.selfSilent = 9;
+        } else if (tobariNamed) {
+          /* 名字只在台词/旁白里被提了一嘴（「帳に聞け」「想起帳说过的话」）：
+             人不在这儿，立绘收起来，别让他在场外站着。 */
           applied.self_out = true;
           applied.selfSilent = 9;
         } else if (kagamiHere) {
@@ -3177,7 +3187,7 @@ async function chat(body) {
       applied.selfSilent = 0;
       /* 模型自己写了 self_out=false，可整段只在写平井、帳一句话一个字都没有：
          那不是「他在旁边」，是他根本不在，别让立绘凭空杵着。 */
-      if (!before2.dream && !tobariSpoke && !heroNamed && kagamiHere) {
+      if (!before2.dream && !tobariSpoke && !tobariActs && (tobariNamed || kagamiHere)) {
         applied.self_out = true;
         applied.selfSilent = 9;
       }
@@ -3256,7 +3266,7 @@ async function chat(body) {
        人就在眼前，别再拿旧状态当“他不在”。旧状态经常慢一拍，会把他刚说出口的话删掉，
        只留下一句「被他这么一问」，对话框里找不到谁问的。 */
     const narrNow = stripQuoted(String(reply || ''));
-    const tobariActing = TOBARI_ACTING_RE.test(narrNow);
+    const tobariActing = TOBARI_ONSTAGE_RE.test(narrNow);
     const tobariWasAway = !!(loadState().apart || loadState().self_out) && !tobariActing;
     if (tobariActing) {
       if (applied.apart !== false) applied.apart = false;
