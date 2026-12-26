@@ -3722,6 +3722,39 @@ async function request(url, opt) {
       writeRaw(HIST_KEY, h);
       return { ok: true, removed: n, history: historyForApi(ch) };
     }
+    /* 从这一句起，后面的全部删掉（回滚剧情用）：这句话之前的留着，
+       这句所在那条只保留它前面的行，之后的所有记录整条丢掉。 */
+    if (path === '/api/history/truncate') {
+      const ch = normChannel(body.channel);
+      const idx = Number(body.index);
+      const h = loadHistory();
+      if (!Number.isInteger(idx) || idx < 0 || idx >= h[ch].length) {
+        return { ok: false, error: '这条记录不在了' };
+      }
+      const before = h[ch].length;
+      const item = h[ch][idx];
+      const raw = String(item.text || '').replace(/\r/g, '').split('\n');
+      const want = String(body.text || '').trim();
+      let hit = want ? raw.findIndex((l) => l.trim() === want) : -1;
+      if (hit < 0 && body.line !== undefined && body.line !== null) {
+        const marks = raw.map((l, i) => (l.trim() ? i : -1)).filter((i) => i >= 0);
+        const n0 = Number(body.line);
+        if (Number.isInteger(n0) && n0 >= 0 && n0 < marks.length) hit = marks[n0];
+      }
+      if (hit < 0) hit = 0;
+      const keep = raw.slice(0, hit);
+      const rest = keep.join('\n').replace(/^\s*\n+/, '').replace(/\n+\s*$/, '');
+      if (!rest.trim()) h[ch].splice(idx, before - idx);
+      else {
+        h[ch][idx] = Object.assign({}, item, { text: rest });
+        h[ch].splice(idx + 1, before - idx - 1);
+      }
+      writeRaw(HIST_KEY, h);
+      /* 总结游标不能停在被删掉的位置后面，否则以后整理会以为这些还没写 */
+      const total = historyLinesForSummary(0, ch).total;
+      if (summaryCursor(ch) > total) setSummaryCursor(ch, total);
+      return { ok: true, removed: before - h[ch].length, history: historyForApi(ch) };
+    }
     if (path === '/api/history/clear') {
       const ch = normChannel(u.searchParams.get('channel'));
       const h = loadHistory();
