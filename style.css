@@ -2347,8 +2347,14 @@ body.touch .group .acc-h { min-height: 64px; padding: 18px 6px 16px; }
   cursor: pointer;
 }
 body.touch .hmenu button { font-size: 19px; padding: 11px 20px; }
-/* 历史行的系统长按菜单（选择/拷贝气泡）会让位给我们自己的小菜单 */
-#histLog .hrow { -webkit-touch-callout: none; }
+/* 历史行的系统长按菜单（选择/拷贝气泡）会让位给我们自己的小菜单。
+   行内禁止原生选中：否则长按一起选区，iOS 会把这一栏滚回去，看着就像「跳到最上面」。 */
+#histLog .hrow, #memLog .mrow {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: pan-y;
+}
 
 /* 关系：三个人各一行（帳 / 平井 / 京子），各自独立的交往状态 */
 .aff-rel { flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 18px 6px; }
