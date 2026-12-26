@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="332">
+<html lang="zh-CN" data-build="333">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -766,7 +766,7 @@
 <script src="pure-data.js?v=88"></script>
 <script src="stickers.js?v=1"></script>
 <script src="engine.js?v=195"></script>
-<script src="app.js?v=218"></script>
+<script src="app.js?v=219"></script>
 <div class="edit-layer" id="editLayer">
   <div class="edit-card">
     <div class="edit-title">编辑</div>
@@ -822,5 +822,27 @@
   <div class="cp-tip">拖动图片挪位置，下面的滑块放大缩小</div>
   <div class="cp-zoom"><input type="range" id="cpZoom" min="100" max="320" value="100" step="1"></div>
 </div>
+<script>
+/* 启动看门狗：不管 app.js 有没有跑起来，这扇门都不能一直关着。
+   7 秒还停在门后：改成「有点慢」；12 秒：给一个重载按钮。
+   脚本 404／被杀／缓存半旧时，她至少能自己重载，而不是对着黑屏。 */
+(function () {
+  var t1 = setTimeout(function () {
+    var sp = document.getElementById('splash');
+    if (!sp || window.__bcBooted) return;
+    sp.textContent = '有 点 慢 ， 再 等 一 下 …';
+  }, 7000);
+  var t2 = setTimeout(function () {
+    var sp = document.getElementById('splash');
+    if (!sp || window.__bcBooted) return;
+    sp.innerHTML = '门 卡 住 了<br><button id="splashReload" style="margin-top:18px;font:inherit;letter-spacing:.1em;padding:10px 22px;background:#2a2118;color:#e8dcc8;border:1px solid #6b5a45;border-radius:8px">重 载 页 面</button>';
+    var b = document.getElementById('splashReload');
+    if (b) b.onclick = function () { location.reload(); };
+  }, 12000);
+  window.addEventListener('load', function () {
+    setTimeout(function () { if (window.__bcBooted) { clearTimeout(t1); clearTimeout(t2); } }, 0);
+  });
+})();
+</script>
 </body>
 </html>
