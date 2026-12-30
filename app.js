@@ -1180,7 +1180,7 @@ const DISP_TONE_RE = /(叫我出来|我在忙|我还要备考|备考|森下|老�
 // 本家背景 id（与 engine HOME_BG 保持一致）：父母在这里合理出场，纠错一律豁免。
 const HOME_BG_IDS = new Set(['bg_001', 'bg_002', 'bg_003', 'bg_004', 'bg_005', 'bg_006', 'bg_007', 'bg_130']);
 // 旁白说 guest 离场（出门、脚步声消失、背影远去……）：立绘必须跟着退场。
-const GUEST_LEAVE_RE = /(平井|鏡太郎|镜太郎|二人|两人|他俩|他们|脚步声|背影)[\s\S]{0,30}(离开|离去|走出|走了(?!过来)|出去|出门|告辞|先回去|回去了|回家|消失|远去|渐远|退场)|(?:离开|走出)[\s\S]{0,8}(房间|门口|大门|走廊|咖啡店|咖啡厅|店门)/;
+const GUEST_LEAVE_RE = /(平井|鏡太郎|镜太郎|京子|香[穗穂]留|二人|两人|他俩|他们|脚步声|背影)[\s\S]{0,30}(离开|离去|走出|走了(?!过来)|出去|出门|告辞|先回去|回去了|回家|消失|远去|渐远|退场|走开|回柜台|回到柜台|回后厨|进后厨|退到一边)|(?:离开|走出)[\s\S]{0,8}(房间|门口|大门|走廊|咖啡店|咖啡厅|店门)/;
 function fixGuestDisplay(text) {
   // 本家场景：父母合理在场，不做显示层改名。
   if (S.state && HOME_BG_IDS.has(String(S.state.background))) return text;
@@ -2412,6 +2412,13 @@ async function playReply(reply) {
       recentNar = (recentNar + '\n' + it.text).split('\n').slice(-4).join('\n');
     } else if (HIM_SELF_RE.test(String(it.text || ''))) recentNar = '';
     healSprite(false);   // 每一句开播前校正一次：不该消失的人别消失
+    /* 这一句旁白写着配角离场（「京子转身走进后厨」「他的背影消失在门口」）：立绘当场收。
+       逐句判，不放在整轮开头——一整段里前半段她还在说话，整轮判会把人从第一句就收掉。 */
+    if (S.state.guest && !it.guest && (it.kind === 'nar' || it.ambient) && GUEST_LEAVE_RE.test(String(it.text || ''))) {
+      S.state.guest = '';
+      S.guestFace = '';
+      setGuest('');
+    }
     if (it.guest) {
       S.state.guest = it.guest;
       S.guestFace = it.face;
@@ -2420,8 +2427,9 @@ async function playReply(reply) {
     } else if (it.ambient) {
       setSpeaker(it.who);
     } else {
-      /* 京子刚替帳说完一句，下一句回到帳：把客人位让出来，帳的立绘要回来 */
-      if (S.state.guest === 'kyoko') { S.state.guest = ''; S.guestFace = ''; setGuest(''); }
+      /* 京子这一句没开口，人还站在那儿。以前这里无条件把她清掉（every 旁白、帳的台词都清一次），
+         于是她每说完一句立绘就滑出画面、下一句又滑回来，整段对话画面一直在动。
+         真正离场由旁白（GUEST_LEAVE_RE）和 engine 的 guest='' 负责，这里只保留。 */
       if (S.state.guest) setGuest(S.state.guest, S.guestFace || 'calm');
       if (it.face) {
         S.state.expression = it.face;
