@@ -2280,7 +2280,7 @@ function dropTobariLines(text) {
      读的人会去对话框里找一个根本不存在的问题。这里把这些句子一并收掉。 */
   const orphan = /(被|让|叫)(他|帳|帐)[^。！？\n]{0,8}(一问|一说|这么|一逗|一戳|看得|盯得|揽|抱|推)/;
   const cleaned = kept.filter((ln) => !orphan.test(String(ln)));
-  return cleaned.join('\n').replace(/\n{3,}/g, '\n\n').trim() || '我看着他，没有马上接话。';
+  return cleaned.join('\n').replace(/\n{3,}/g, '\n\n').trim() || '我没有马上接话。';
 }
 
 /* 她刚说的话、刚做的动作，被模型原样搬回回复里（有时还塞进帳的嘴里）——
@@ -3252,10 +3252,10 @@ async function chat(body) {
         applied.self_out = false;
         applied.selfSilent = 0;
       } else if (tobariSpoke) {
-        /* 他自己开口了，人就得在画面上。以前这里只看“上一轮收着立绘、这一轮没写走过来”就继续保持收起，
-           于是他的台词挂在空画面上，看着像“有人在说话却没有立绘”。
-           只有整段都在回忆／梦里（她想他、梦里听见他说话）才继续不出现。 */
-        if (wasAway && RECALL_RE.test(String(narr2 || ''))) {
+        /* 他上一轮就不在画面／不在一处，这一轮也没有“走到面前”的动作、她也没叫他，
+           却冒出他的台词：这是模型抢戏，不是他在说话。状态保持收起，台词交给下面的
+           dropTobariLines 收掉——不能因为他写了台词就把人拉进画面。 */
+        if (wasAway && !summoned) {
           applied.self_out = true;
           applied.selfSilent = 9;
         } else {
@@ -3356,13 +3356,17 @@ async function chat(body) {
        只留下一句「被他这么一问」，对话框里找不到谁问的。 */
     const narrNow = stripQuoted(String(reply || ''));
     const tobariActing = tobariActsIn(narrNow);
-    const tobariWasAway = !!(loadState().apart || loadState().self_out) && !tobariActing && applied.self_out !== false;
+    const tobariWasAway = !!(loadState().apart || loadState().self_out) && !tobariActing;
     if (tobariActing) {
       if (applied.apart !== false) applied.apart = false;
       applied.self_out = false;
       applied.selfSilent = 0;
     }
-    if (stNow.guest && !stNow.apart && tobariWasAway && !herSummonsTobari(her) && !trio) {
+    /* 他要么不在一处（apart），要么本来就不在画面上（self_out）：这时他的台词一律算加戏——
+       不管她此刻是跟平井／京子在一块，还是一个人待着。她叫了他、或者他这轮真有动作，
+       早就在上面判成“在场”了，走不到这里。 */
+    const awayNow = !!(stNow.apart || stNow.self_out);
+    if (awayNow && tobariWasAway && !herSummonsTobari(her) && !trio && !RECALL_RE.test(String(reply))) {
       const cut = dropTobariLines(reply);
       if (cut) {
         reply = cut;
