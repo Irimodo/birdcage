@@ -493,7 +493,9 @@ async function ensureInit() {
         const h0 = readRaw(HIST_KEY, {}) || {};
         const list0 = Array.isArray(h0.offline) ? h0.offline : [];
         const last0 = list0.length ? String((list0[list0.length - 1] || {}).content || '') : '';
-        if (last0 && !/(平井|鏡太郎|镜太郎)/.test(last0)) {
+        /* 最后一条里既没名字也没用「他」指代，才算脏状态——他就在旁边时，
+           这一轮常只写「他把杯子推过来」，只看名字会把在场的他误收掉。 */
+        if (last0 && !/(平井|鏡太郎|镜太郎)/.test(last0) && !/[他她]/.test(last0)) {
           st0.guest = ''; st0.guestFace = ''; st0.guestSilent = 0;
           writeRaw(STATE_KEY, st0);
         }
@@ -553,17 +555,19 @@ function resetState() {
   const cfg = loadConfig();
   const ui = cfg.ui || {};
   const old = loadState();
-  const st = deepMerge(STATE_DEFAULT, {
-    background: ui.background || STATE_DEFAULT.background,
-    expression: ui.expression || 'normal',
-    dist: ui.dist || 'far',
-    outfit: ui.outfit || 'uniform',
-    bgm: ui.bgm || 'bgm_01',
-    muted: !!old.muted,
-    guest: '', cg: '', pov: 'user', apart: false, self_out: false,
-    bg_user: ui.background || STATE_DEFAULT.background,
-    bg_char: ui.background || STATE_DEFAULT.background,
-  });
+  /* 重置只复位镜头和画面层：特写拉远、表情回正、事件图撤掉。
+     谁在场、帳在不在画面、分开还是同处、视角、梦、关系都属于剧情，
+     一律原样留着——以前这里把 guest 清空、地点拨回默认，
+     于是在别人屋里点一下重置，人就被赶回帳的默认画面，
+     鏡太郎的立绘没了，接着他的话还会被当成「不该在场」过滤掉。 */
+  const st = deepMerge(STATE_DEFAULT, old);
+  st.expression = ui.expression || 'normal';
+  st.dist = 'far';
+  st.cg = '';
+  st.bgm = old.bgm || ui.bgm || STATE_DEFAULT.bgm;
+  st.muted = !!old.muted;
+  st.outfit = old.outfit || ui.outfit || STATE_DEFAULT.outfit;
+  st.background = old.background || st.background || STATE_DEFAULT.background;
   writeRaw(STATE_KEY, st);
   return st;
 }
