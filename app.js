@@ -4743,10 +4743,10 @@ $('#lineInput').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#lineSend').click(); }
 });
 
-/* 重置：把画面拨回默认背景 / 表情 / 距离，避免卡在奇怪的状态 */
+/* 重置：只修镜头和画面层（特写、表情、事件图），人还在原地站着 */
 $('#btnReset').onclick = async () => {
-  // 顶栏挨着「线上」，手指点偏就会打回默认画面，所以先问一句
-  if (!confirm('重置画面？表情、背景、距离会回到默认（记忆、日记和历史都不动）。')) return;
+  // 顶栏挨着「线上」，手指点偏就会拨画面，所以先问一句
+  if (!confirm('重置画面？特写、表情、事件图会复位（谁在场、记忆、历史都不动）。')) return;
   const r = await getJSON('/api/reset', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
   });
@@ -4754,7 +4754,7 @@ $('#btnReset').onclick = async () => {
   S.state = r.state;
   await applyState(r.state, true);
   clearPageLog();
-  toast('已回到默认画面');
+  toast('画面已复位');
 };
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
