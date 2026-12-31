@@ -38,7 +38,9 @@ const S = {
   letterView: 'write',   // 信：write / box / read
 };
 
-const FACE_ORDER = ['normal', 'smile', 'sulk', 'down', 'closed_smile', 'surprised', 'angry',
+/* 只列资源里真有的脸：以前带着 'smile'，模型写 [smile] 会通过校验然后退回 normal，
+   于是一段话里表情在 normal 和真表情之间来回跳，看着一顿一顿。 */
+const FACE_ORDER = ['normal', 'sulk', 'down', 'closed_smile', 'surprised', 'angry',
   'grin', 'grin_blush', 'laugh', 'laugh_blush', 'hurt', 'awkward', 'threat', 'silhouette'];
 
 function enc(u) { return String(u).split('/').map(encodeURIComponent).join('/'); }
@@ -476,21 +478,74 @@ function fillFaceSelect(preferred, timeline) {
   });
   if (prev && bust[prev]) faceSel.value = prev;
 }
+/* 换脸不能把整张人淡到全透明再换图：以前是加 .swap 隐藏 180ms、换完再淡回来，
+   手机上换一张大图还要重新解码上传纹理，一换就卡半秒，看着“一顿一顿”。
+   现在 #sprite 里放上下两层 <img>，新脸先解码好，再只动两层的 opacity 交叉溶解。 */
+const sprPrepped = new Map();
+function sprPrep(url) {
+  if (!url) return Promise.resolve('');
+  if (sprPrepped.has(url)) return sprPrepped.get(url);
+  const im = new Image();
+  const p = new Promise((res) => {
+    im.onload = () => {
+      const done = () => res(url);
+      if (im.decode) im.decode().then(done).catch(done); else done();
+    };
+    im.onerror = () => res(url);
+    im.src = url;
+  });
+  sprPrepped.set(url, p);
+  if (sprPrepped.size > 60) {
+    const first = sprPrepped.keys().next().value;
+    if (first !== url) sprPrepped.delete(first);
+  }
+  return p;
+}
+let sprLayer = 0;
 function setSprite(key, instant) {
   const bust = activeSpriteGroup().bust || {};
+  const el = $('#sprite');
+  /* 没有这张脸就别退回 normal：模型偶尔给个资源里不存在的表情键，
+     一退回 normal、下一句又换回来，立绘就会来回闪。保持当前这张更自然。
+     （首屏还没图时必须照常 fallback，不然什么都画不出来。） */
+  if (key && !bust[key] && bust.normal && el.__sprUrl) return;
   const item = bust[key] || bust.normal;
   if (!item) return;
-  const el = $('#sprite');
-  if (instant) {
-    el.style.backgroundImage = 'url("' + assetUrl(item.file) + '")';
+  const url = assetUrl(item.file);
+  const layers = el.querySelectorAll('img.spr-layer');
+  if (layers.length < 2) {   // 兜底：老结构没有双层，退回背景图
+    if (instant) { el.style.backgroundImage = 'url("' + url + '")'; return; }
+    spriteSwapAt = Date.now();
+    el.classList.add('swap');
+    setTimeout(() => {
+      el.style.backgroundImage = 'url("' + url + '")';
+      el.classList.remove('swap');
+    }, 180);
     return;
   }
-  spriteSwapAt = Date.now();
-  el.classList.add('swap');
-  setTimeout(() => {
-    el.style.backgroundImage = 'url("' + assetUrl(item.file) + '")';
-    el.classList.remove('swap');
-  }, 180);
+  if (el.__sprUrl === url) return;
+  el.__sprUrl = url;
+  const next = layers[1 - sprLayer];
+  const cur = layers[sprLayer];
+  const paint = () => {
+    if (el.__sprUrl !== url) return;   // 期间又换了脸，交给后一次
+    next.src = url;
+    if (instant) {
+      next.style.transition = 'none';
+      cur.style.transition = 'none';
+      next.style.opacity = '1';
+      cur.style.opacity = '0';
+      requestAnimationFrame(() => { next.style.transition = ''; cur.style.transition = ''; });
+    } else {
+      next.style.transition = '';
+      cur.style.transition = '';
+      next.style.opacity = '1';
+      cur.style.opacity = '0';
+    }
+    sprLayer = 1 - sprLayer;
+  };
+  if (instant) paint();
+  else sprPrep(url).then(paint);
 }
 
 let bgmWarmDone = false;
@@ -719,19 +774,19 @@ function setGuest(id, faceKey, instant) {
   const shown = el.classList.contains('show');
   clearTimeout(guestTimer);
   if (shown && !instant) {
-    /* 人已经在画面里。只有真的换了张脸才淡一下换图；
-       同一张脸直接什么都不做——每句台词都会再调一次 setGuest，
-       以前这里无条件淡一下，结果点一次立绘（他会回一句）镜太郎就闪一次。 */
+    /* 人已经在画面里。只有真的换了张脸才换图；
+       同一张脸直接什么都不做——每句台词都会再调一次 setGuest。
+       以前换脸要先把人淡到全透明、隔 150ms 再挂新图，手机上就是"闪一下"；
+       现在先把新脸解码好再瞬时替换，中间不断人。 */
     const want = assetUrl(item.file);
     clearTimeout(guestFadeTimer);
     if (img && img.getAttribute('src') !== want) {
-      img.style.transition = 'opacity .16s ease';
-      img.style.opacity = '0';
-      guestFadeTimer = setTimeout(() => {
-        img.src = want;
+      sprPrep(want).then(() => {
+        if (!img || img.getAttribute('src') === want) return;
+        img.style.transition = '';
         img.style.opacity = '1';
-        guestFadeTimer = setTimeout(() => { img.style.transition = ''; }, 220);
-      }, 150);
+        img.src = want;
+      });
     } else if (img) {
       img.style.transition = '';
       img.style.opacity = '1';
@@ -2400,6 +2455,12 @@ async function playReply(reply) {
     S.guestFace = '';
     setGuest('');
   }
+  /* 这一轮会用到的脸先解码好：解码放在播放前，播放中换脸就只剩 opacity 过渡 */
+  try {
+    const bust = activeSpriteGroup().bust || {};
+    const faces = new Set(items.map((x) => x.face).filter(Boolean));
+    faces.forEach((f) => { if (bust[f]) sprPrep(assetUrl(bust[f].file)); });
+  } catch (e) {}
   let hitDone = '';
   let lastNpc = '';
   let recentNar = '';
