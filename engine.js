@@ -128,6 +128,15 @@ const KAGAMI_ONLINE_LOCK = `【线上模式 · 你是平井鏡太郎（最高优
 6. 自称「俺」（日语也写「俺」，中文译「我」）；不用「僕」「わたし」「自分」「わたくし」——写错第一人称比写错台词更出戏。敬体打底、句子短、客气靠语气，不靠第一人称。叫帳「雅乐代」或「帐」，不要叫得亲热。
 7. 你不报场景、不换背景、不点表情：线上只有消息。`;
 
+/* 平井嘴上骂人的分寸：原包整条线里「笨蛋」只出现过一次（被戳穿真心那一下），
+   模型却爱把它当口头禅，隔一轮来一句，人物立刻变廉价。 */
+const KAGAMI_TONE_RULE = `【平井鏡太郎 · 「バカ／笨蛋」的分寸（硬规则）】
+这个词不是他的口头禅。整条线里它只在他被戳穿真心、又羞又恼的那一下出现过一次。
+- 平时说话不许拿它当句尾、当招呼、当逗弄；嫌她麻烦就说「ったく」「手間かけさせんな」「お前なあ……」，够了。
+- 一段对话里最多一次；连着两轮不许出现同一个骂法，最近三轮已经骂过就换说法。
+- 真急了也只有一句「……バカ。」，说完立刻收，不追第二句，也不拿它当收尾的口癖。
+- 中文译文照实写「笨蛋」，但一样受上面的次数限制。`;
+
 /** 身份硬规则：他对华族身份没有自豪，也不拿它当标签。
     模型很爱写「雅乐代家的少爷居然要做这种事」这种自评，把这句话按人设钉死。 */
 const IDENTITY_RULE = '【身份 · 硬规则】\n' +
@@ -1435,6 +1444,7 @@ function kagamiSystemBlocks(cfg) {
     WORLD_RULE,
     KAGAMI_ONLINE_LOCK,
     readPersona('kagami'),
+    KAGAMI_TONE_RULE,
     GALGE_RULE,
     '【她是谁 · 已知资料（对你只到“知道大概”这一层，不要背出来）】\n' + KAGAMI_KNOWS_SHE,
     kagamiOfflineDigest(),
@@ -1576,7 +1586,7 @@ function buildSystemBlocks(cfg, channel, pov, query) {
     (channel === 'online' ? ONLINE_LOCK : ''),
     (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)),
     relationBlock(st), REL_RULE,
-    personaText, (guests.kagami ? readPersona('hirai') : ''), (guests.kyoko ? readPersona('kyoko') : ''), (guests.sayuri ? readPersona('sayuri') : ''), whoLine, scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), toneRules(cfg), readPersona('user'), heroNoteBlock(cfg), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
+    personaText, (guests.kagami ? readPersona('hirai') : ''), (guests.kagami && channel !== 'online' ? KAGAMI_TONE_RULE : ''), (guests.kyoko ? readPersona('kyoko') : ''), (guests.sayuri ? readPersona('sayuri') : ''), whoLine, scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), toneRules(cfg), readPersona('user'), heroNoteBlock(cfg), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
     manifestDigest(cfg), storyForRequest(cfg, query), (FS.rules && FS.rules.format) || '', CAST_RULE,
     GALGE_RULE,
     channel === 'online' ? '' : NPC_FOCUS_RULE,
