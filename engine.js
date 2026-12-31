@@ -3206,7 +3206,10 @@ async function chat(body) {
     if (!('guest' in applied)) {
       if (before.guest) {
         const n = (Number(before.guestSilent) || 0) + 1;
-        if (n >= 2) { applied.guest = ''; applied.guestSilent = 0; }
+        /* 两句没开口就收人太急了：安静待在一起、只写“他翻书／他咳了一声”的段落里，
+           人会连着几轮不出声，立绘就没了，看着像“明明在却没立绘”。改成连着好几轮（约七轮）才收，
+           他真走了靠旁白（GUEST_LEAVE_RE）或换场景当场收，不靠这个计数。 */
+        if (n >= 8) { applied.guest = ''; applied.guestSilent = 0; }
         else applied.guestSilent = n;
       }
     } else {
@@ -3239,9 +3242,10 @@ async function chat(body) {
         applied.self_out = false;
         applied.selfSilent = 0;
       } else if (tobariSpoke) {
-        if (wasAway && !summoned) {
-          /* 上一轮他不在画面／不在一处，这一轮也没有“到面前”的动作，她只是提了一句他的名字，
-             却冒出一句他的台词——那是被想起来的一句，不是他站在这儿说话。立绘不许跟出来。 */
+        /* 他自己开口了，人就得在画面上。以前这里只看“上一轮收着立绘、这一轮没写走过来”就继续保持收起，
+           于是他的台词挂在空画面上，看着像“有人在说话却没有立绘”。
+           只有整段都在回忆／梦里（她想他、梦里听见他说话）才继续不出现。 */
+        if (wasAway && RECALL_RE.test(String(narr2 || ''))) {
           applied.self_out = true;
           applied.selfSilent = 9;
         } else {
@@ -3342,7 +3346,7 @@ async function chat(body) {
        只留下一句「被他这么一问」，对话框里找不到谁问的。 */
     const narrNow = stripQuoted(String(reply || ''));
     const tobariActing = tobariActsIn(narrNow);
-    const tobariWasAway = !!(loadState().apart || loadState().self_out) && !tobariActing;
+    const tobariWasAway = !!(loadState().apart || loadState().self_out) && !tobariActing && applied.self_out !== false;
     if (tobariActing) {
       if (applied.apart !== false) applied.apart = false;
       applied.self_out = false;
