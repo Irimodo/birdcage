@@ -127,6 +127,22 @@ html, body {
   filter: drop-shadow(0 8px 20px rgba(0, 0, 0, .55));
 }
 .sprite { cursor: pointer; touch-action: manipulation; }
+/* 立绘改成上下两层 <img> 交叉溶解，换脸不再整张淡掉再解码 */
+.sprite .spr-layer {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  height: 100%;
+  width: auto;
+  max-width: none;
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity .16s ease;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
 /* 长按碰他：别让 iOS 弹出“存储图像／复制”菜单，也禁止选中 */
 .sprite, .sprite img, .near, .near img, .guest-sprite, .guest-sprite img {
   -webkit-touch-callout: none;
