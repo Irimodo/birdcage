@@ -968,6 +968,23 @@ function bgPatchForCurrent(id) {
   return patch;
 }
 
+/* 在设置里手动换场景背景，意思是“我现在就要看这张图”。
+   事件图（CG）和近景特写会把背景整块盖住——不一起收掉的话，背景其实换了，
+   画面上却看不出任何变化，看着就像“保存没生效”。 */
+function clearBgCovers(changed) {
+  if (!changed) return {};
+  const st = S.state || {};
+  const patch = {};
+  if (st.cg) { st.cg = ''; showCg(''); patch.cg = ''; }
+  if (st.dist === 'near') {
+    st.dist = 'far';
+    if ($('#fDist')) $('#fDist').value = 'far';
+    setNear('far', st.expression || 'normal');
+    patch.dist = 'far';
+  }
+  return patch;
+}
+
 const IMG_CACHE = new Map();
 function preloadImage(url) {
   if (!url) return Promise.resolve();
@@ -5992,8 +6009,9 @@ $('#fFont').oninput = () => setFont(Number($('#fFont').value));
 $('#fBg').onchange = () => {
   const id = $('#fBg').value;
   if (!bgItem(id)) return;
+  const changed = id !== String((S.state && S.state.background) || '');
   setBackground(id);
-  const patch = bgPatchForCurrent(id);
+  const patch = Object.assign(bgPatchForCurrent(id), clearBgCovers(changed));
   S.state = Object.assign({}, S.state, patch);
   pushState(patch);
 };
@@ -6135,6 +6153,17 @@ $('#btnSave').onclick = async () => {
   const key = $('#fKey').value.trim();
   if (key) api.key = key;
   /* 剧情时间是存档字段，不进 config：改了就在这里写回 state（走 pushState，不能直接叫引擎里的 saveState） */
+  /* 面板里换了场景背景：先把盖住画面的 CG／近景收掉，否则背景换了也看不出来 */
+  if ($('#fBg')) {
+    const wantBg = $('#fBg').value;
+    if (wantBg && bgItem(wantBg) && wantBg !== String((S.state && S.state.background) || '')) {
+      const coverPatch = clearBgCovers(true);
+      if (Object.keys(coverPatch).length) {
+        S.state = Object.assign({}, S.state, coverPatch);
+        pushState(coverPatch);
+      }
+    }
+  }
   if ($('#fStoryTime')) {
     const stv = String($('#fStoryTime').value || '').trim().slice(0, 40);
     if (stv !== String((S.state && S.state.story_time) || '')) {
