@@ -67,7 +67,17 @@ function safeInsets() {
 }
 
 function fitStage() {
-  const w = window.innerWidth, h = window.innerHeight;
+  const w = window.innerWidth;
+  /* 手机主屏 PWA / App 全屏里，iOS 报的 innerHeight 常比眼睛看到的高一截
+     （屏幕最下面那条系统区画不进去）。照 innerHeight 排舞台，输入行会被推到
+     看得见的那块下面，看着就像「被对话框的黑底吃掉了」。
+     所以高度以 visualViewport（真看得见的那块）为准；键盘弹起时不动它（键盘另有 --kbd 处理）。 */
+  let h = window.innerHeight;
+  const vv = window.visualViewport;
+  if (vv && vv.height > 200) {
+    const covered = window.innerHeight - vv.height - (vv.offsetTop || 0);
+    if (covered > 0 && covered < 120) h = vv.height;
+  }
   const s = Math.min(w / 816, h / 624);
   const portrait = h > w * 1.2;
   const touch = matchMedia('(pointer: coarse)').matches || MOBILE_UA || Math.min(w, h) < 640;
