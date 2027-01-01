@@ -2889,6 +2889,27 @@ function tobariActsIn(narr) {
 /* 他这一轮真的到了她面前：推门进来、走过来、站在跟前、回来了。 */
 const TOBARI_ARRIVE_RE = /(推门(?:进来|而入|走进)|走进(?:屋里|屋子|房间|来)|走了进来|进来了|回来(?:了|到)|回到(?:了)?(?:屋里|房间|这里|我身边)|出现在|站在(?:门口|门边|我面前|那儿|旁边)|等在|迎面|碰(?:上|到)他|遇见他|他来了)/;
 function tobariArrivedIn(reply) { return TOBARI_ARRIVE_RE.test(String(reply || '')); }
+
+/* 她这一轮自己走到了他跟前（不是“叫他过来”，是她过去了）。
+   分开之后再见面最常踩这个坑：状态还挂着 apart，他一句话就被当成加戏删掉，
+   立绘也不回来，看着像“明明碰上了却没有人”。电话、短信、信一律不算。 */
+const SHE_NEAR_HIM_RE = /(?:走|跑|迈|凑|靠|坐|挪|站|蹲|贴|迎|跟)(?:到|近|向|去|过去|了过来|上前|上前去)?[^。！？\n]{0,8}(?:他|帳|帐|雅[樂乐楽]代)(?:的)?(?:面前|跟前|身边|身旁|旁边|对面|视线|眼里)/;
+const SHE_MEET_HIM_RE = /(?:见到|见着|看见|看到|碰上|碰到|遇见|撞见|重逢|又见)(?:了|到)?(?:他|帳|帐|雅[樂乐楽]代)/;
+const SHE_AT_HIM_RE = /(?:去|到|来|进)(?:了)?(?:他|帳|帐)(?:那儿|那里|那边|家|房间|屋|店里)/;
+const REMOTE_ONLY_RE = /(电话|手機|手机|消息|短信|邮件|写信|信纸|回信|挂断|拨通|打过去)/;
+function sheReachesTobari(t) {
+  const s = String(t || '');
+  if (!s || REMOTE_ONLY_RE.test(s)) return false;
+  return SHE_NEAR_HIM_RE.test(s) || SHE_MEET_HIM_RE.test(s) || SHE_AT_HIM_RE.test(s);
+}
+/* 旁白里他就摆在跟前：坐在对面、站在旁边、抬眼、应了一声、放下杯子。
+   这些动作只有人在眼前才做，所以算回场信号（不是“被提了一句名字”）。 */
+const TOBARI_SIDE_RE = /(?:帳|帐|雅[樂乐楽]代)[^。！？\n]{0,12}(?:在|坐在|站在|靠在|倚在|躺在|蹲在|挨着|靠着)[^。！？\n]{0,8}(?:面前|跟前|身边|身旁|旁边|对面|床边|门口|门边)/;
+const TOBARI_SMALL_ACT_RE = /(?:帳|帐|雅[樂乐楽]代)[^。！？\n]{0,10}(?:抬眼|抬起头|抬头|看过来|看向我|看着我|开口|应了一声|笑出声|笑了一下|放下(?:杯子|茶杯|书)|合上书|转过身|偏过头)/;
+function tobariAtSide(narr) {
+  const s = String(narr || '');
+  return TOBARI_SIDE_RE.test(s) || TOBARI_SMALL_ACT_RE.test(s);
+}
 /* 他这一轮开口了没有。行首写着名字接冒号算；老写法「整行只有引号」只有在
    这一轮没有别人的台词行、这句话也没被记到别人头上时才算他的——否则平井一句
    「来ないよ」，引擎就以为帳在说话，他的人立刻站到画面上。 */
@@ -3266,22 +3287,27 @@ async function chat(body) {
     const kagamiScene = /(?:平井|鏡太郎|镜太郎)\s*(?:[\[（(][^\]）)]*[\]）)])?\s*[：:]/.test(String(reply || ''))
       || /(?:平井|鏡太郎|镜太郎)[^。！？\n]{0,10}(?:笑|说|问|答|看|站|坐|走|低|抬|翻|合|点头|摇头|把|伸手|叹)/.test(narr2);
     const summoned = herSummonsTobari(text);
+    /* 她这轮自己到了他跟前／旁白里他就在眼前：算回场，别走“抢戏”那一路。 */
+    const sheNear = sheReachesTobari(text);
+    const backTogether = sheNear || tobariHere || tobariAtSide(narr2);
     const wasAway = !!before2.self_out || (!!before2.apart && !before2.dream);
     const guestOnly = kagamiScene && !tobariAnywhere && !tobariActs;
     if (!before2.dream) {
-      if (tobariActs || tobariHere) {
-        // 他在动、或者刚走到面前：人就在画面上
+      if (tobariActs || backTogether) {
+        // 他在动、或者刚走到面前、或者她已经到了他跟前：人就在画面上
         applied.self_out = false;
+        applied.apart = false;
         applied.selfSilent = 0;
       } else if (tobariSpoke) {
         /* 他上一轮就不在画面／不在一处，这一轮也没有“走到面前”的动作、她也没叫他，
            却冒出他的台词：这是模型抢戏，不是他在说话。状态保持收起，台词交给下面的
            dropTobariLines 收掉——不能因为他写了台词就把人拉进画面。 */
-        if (wasAway && !summoned) {
+        if (wasAway && !summoned && !backTogether) {
           applied.self_out = true;
           applied.selfSilent = 9;
         } else {
           applied.self_out = false;
+          applied.apart = false;
           applied.selfSilent = 0;
         }
       } else if (tobariLeftStage(narr2)) {
@@ -3360,6 +3386,7 @@ async function chat(body) {
        那就是回来了，别再让上一轮的 apart 把他藏起来。 */
     const beside = /(旁边|身旁|身边|面前|肩膀|并肩|冲我|冲他|冲她|朝我|朝她|看向我|看着我|对我|对他|拍了拍|走过去|递|并肩)/;
     const met = meet.test(body) || (hisLine && !remote.test(body) && beside.test(body))
+      || sheReachesTobari(her) || tobariAtSide(body)
       || (hisLine && meet.test(her)) || (hisLine && herSummonsTobari(her));
     if (met && !remote.test(body) && !inRecall) {
       applied.apart = false;
@@ -3388,7 +3415,7 @@ async function chat(body) {
        不管她此刻是跟平井／京子在一块，还是一个人待着。她叫了他、或者他这轮真有动作，
        早就在上面判成“在场”了，走不到这里。 */
     const awayNow = !!(stNow.apart || stNow.self_out);
-    if (awayNow && tobariWasAway && !herSummonsTobari(her) && !trio && !RECALL_RE.test(String(reply))) {
+    if (awayNow && tobariWasAway && !herSummonsTobari(her) && !sheReachesTobari(her) && !trio && !RECALL_RE.test(String(reply))) {
       const cut = dropTobariLines(reply);
       if (cut) {
         reply = cut;
