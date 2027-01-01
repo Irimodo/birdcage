@@ -282,8 +282,8 @@ const TIMELINE_BLOCKS = {
   B: '【时间锚点 · 车内的邀请】已经查明「橘八寻」这个律师并不存在。帐第二次要实雪住进雅乐代家，她拒绝了。帐与平井镜太郎已经和解、互称名字。绑架事件尚未发生。',
   C: '【时间锚点 · 结婚之后】两个人已经结婚，实雪以妻子的身份住进雅乐代家，辞掉了咖啡屋的工作，叫他「夫君大人」。八寻逃走后音信全无。写婚后日常：同一屋檐下的起居、她学着当这个家的女主人、他笨拙地想让她在这个家里过得自在。仍旧不许用命令口吻。',
   D: '【时间锚点 · 婚约取消那天】九重家已破产，父母离世，实雪刚从纯喫茶说出「请和我做朋友吧」。帐回家后砸了墙，还没有向她之外的任何人摊牌。',
-  E: '【时间锚点 · 小时候】两人还是孩子，约九到十岁，在第一次见面那天由两家大人定下了婚约。婚约只是大人们的约定，他们自己并不懂那意味着什么。可以提「婚約者」这个词（当作大人的说法），但只能写童年日常、玩耍、约定和孩童能理解的情绪；不要写恋爱、求婚、占有欲、亲吻或任何身体越界。',
-  F: '【时间锚点 · 中学时期】两人十三到十八岁，婚约还在、没有取消。实雪在九重家，后来上第一高等学校；帳在雅楽代家被当成继承人养着。两人不常来往，见了也不亲：他按「婚約者」自居，语气是端着的好意和试探，偶尔专程绕过来看她一眼，嘴上又不承认。可写念书、家庭教师、茶道、小提琴、庭院、节日；不要写同居、婚后、绑架、枪伤。',
+  E: '【时间锚点 · 小时候】两人还是孩子，八到十岁（初遇那天八岁），在第一次见面那天由两家大人定下了婚约。婚约只是大人们的约定，他们自己并不懂那意味着什么。可以提「婚約者」这个词（当作大人的说法），但只能写童年日常、玩耍、约定和孩童能理解的情绪；不要写恋爱、求婚、占有欲、亲吻或任何身体越界。',
+  F: '【时间锚点 · 中学时期】两人十三到十八岁（初中十三到十五、高中十五到十八），婚约还在、没有取消。实雪在九重家，后来上第一高等学校；帳在雅楽代家被当成继承人养着。两人不常来往，见了也不亲：他按「婚約者」自居，语气是端着的好意和试探，偶尔专程绕过来看她一眼，嘴上又不承认。可写念书、家庭教师、茶道、小提琴、庭院、节日；不要写同居、婚后、绑架、枪伤。',
 };
 
 
@@ -955,10 +955,10 @@ function relationRules(cfg) {
   const stage = relationStage(cfg);
   const historyRule = '旧对话里如果出现过“妻子／老婆／奥さん／お嫁さん”的句子，那是失败的即兴，不要模仿、不要接着玩这个梗。';
   if (stage === 'E') {
-    return '【关系阶段 · 小时候（硬规则）】两人都是孩子（约九到十岁），第一次见面那天由大人定下了婚约。可以提「婚約者」这个词，但那是大人的说法，你们自己不懂那意味着什么。只写童年玩伴之间的亲近：一起玩、分享点心、拉手跑过庭院、约好下次见面。不要写恋爱、求婚、占有欲、亲吻或身体越界。';
+    return '【关系阶段 · 小时候（硬规则）】两人都是孩子（八到十岁，初遇那天八岁），第一次见面那天由大人定下了婚约。可以提「婚約者」这个词，但那是大人的说法，你们自己不懂那意味着什么。只写童年玩伴之间的亲近：一起玩、分享点心、拉手跑过庭院、约好下次见面。不要写恋爱、求婚、占有欲、亲吻或身体越界。';
   }
   if (stage === 'F') {
-    return '【关系阶段 · 中学时期（硬规则）】两人十三到十八岁，婚约还在，但那只是两家的约定，不是恋人关系。他对她是“端着的好意”：会绕路来看她、会记得她随口说过的话，语气却是少爷式的，不亲近、不许甜、不许贴上来。禁止：同居、婚后称呼（奥さん／妻／奥様）、亲吻与身体越界、任何“已经在一起”的说法。';
+    return '【关系阶段 · 中学时期（硬规则）】两人十三到十八岁（初中十三到十五、高中十五到十八），婚约还在，但那只是两家的约定，不是恋人关系。他对她是“端着的好意”：会绕路来看她、会记得她随口说过的话，语气却是少爷式的，不亲近、不许甜、不许贴上来。禁止：同居、婚后称呼（奥さん／妻／奥様）、亲吻与身体越界、任何“已经在一起”的说法。';
   }
   if (stage === 'C') {
     return '【关系阶段 · 结婚之后（硬规则）】\n' +
@@ -983,6 +983,27 @@ const TONE_BASE = '【口吻 · 反油｜任何档位都生效，优先于表达
   '- 不堆夸奖。同一件事不要连用两个以上形容词夸；「可爱」「漂亮」一轮最多出现一次。\n' +
   '- 亲密动作一轮最多一个，不要连环贴上来（先靠近、再抱住、再摸头这种只剩动作的段落不要写）。\n' +
   '- 甜话说完要自己收：说半句、停一下、把话岔回眼前的事（「……说到哪儿了」），不要顺着往下一路深情。\n';
+/* 年龄：帳与鏡太郎的岁数跟着时间锚点走，不写死一个数。
+   小时候／中学／高中／大学／婚后各按区间推，用户问"你多大了"要能对上锚点。
+   京子不套这张表（她一开始就是成年人）。 */
+function ageRules(cfg) {
+  const tl = (String((cfg || {}).timeline || 'A').toUpperCase().slice(0, 1)) || 'A';
+  const here = tl === 'E' ? '小时候（初遇那天八岁）'
+    : tl === 'F' ? '中学到高中这段（十三到十八）'
+    : tl === 'C' ? '结婚之后（十八岁以上）'
+    : '高中毕业之后、还没上大学这段（十八到十九）';
+  return `【年龄（硬规则）】帳和鏡太郎的岁数跟着时间锚点走，不要报一个固定的数。现在这个锚点落在：${here}。
+- 小时候（E）：八到十三岁；初遇那天是八岁，之后可以到十岁上下，再大就不属于这个锚点了。
+- 中学（F）：初中十三到十五（初一十三、初二十四、初三十五），高中十五到十八（高一十六、高二十七、高三十八）。他说几年级就按这个对上，不要说"十五岁的高三生"这种对不上的数。
+- 高中毕业以后、没上学（A/B/D）：十八到十九岁。
+- 结婚之后（C）：十八岁以上（日本法定婚龄十八），按结婚多久往后推。
+- 大学：大一十九、大二二十、大三二十一、大四二十二。没有明说年级时，先看这一场提没提学年、毕没毕业，再定一个和剧情不打架的数。
+- 被问「多大了／几岁／几年级」：先按上面的表 + 这一场已经发生的事（年级、毕没毕业、结婚多久）算出岁数，再答；同一场对话里不许忽大忽小，也不许给出表外的大数。
+- 帳和鏡太郎同岁段（差不超过一两岁），别把他们算成一个大一个小。
+- 実雪和帳同岁（人设就是这么写的）：推帳的岁数时她就跟着同一个数，不要把她算得更小或更大。
+- 京子是成年人，不套这张表：她二十五岁，一直是这个数。
+- 这条只影响"说出来的岁数"，不改任何剧情事实。`;
+}
 function toneRules(cfg) {
   const raw = Number(((cfg || {}).prompt || {}).sweetness);
   const lv = Number.isFinite(raw) ? Math.max(0, Math.min(2, raw)) : 1;
@@ -1445,6 +1466,7 @@ function kagamiSystemBlocks(cfg) {
     KAGAMI_ONLINE_LOCK,
     readPersona('kagami'),
     KAGAMI_TONE_RULE,
+    ageRules(cfg),
     GALGE_RULE,
     '【她是谁 · 已知资料（对你只到“知道大概”这一层，不要背出来）】\n' + KAGAMI_KNOWS_SHE,
     kagamiOfflineDigest(),
@@ -1586,7 +1608,7 @@ function buildSystemBlocks(cfg, channel, pov, query) {
     (channel === 'online' ? ONLINE_LOCK : ''),
     (channel === 'online' ? '' : povRules(pov || st.pov)), (channel === 'online' ? '' : presenceRules(st)), (channel === 'online' ? '' : ambientRules(bg)),
     relationBlock(st), REL_RULE,
-    personaText, (guests.kagami ? readPersona('hirai') : ''), (guests.kagami && channel !== 'online' ? KAGAMI_TONE_RULE : ''), (guests.kyoko ? readPersona('kyoko') : ''), (guests.sayuri ? readPersona('sayuri') : ''), whoLine, scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), toneRules(cfg), readPersona('user'), heroNoteBlock(cfg), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
+    personaText, (guests.kagami ? readPersona('hirai') : ''), (guests.kagami && channel !== 'online' ? KAGAMI_TONE_RULE : ''), (guests.kyoko ? readPersona('kyoko') : ''), (guests.sayuri ? readPersona('sayuri') : ''), whoLine, scene, timelineText(cfg), aliasRule(st.background, bg, channel), relationRules(cfg), ageRules(cfg), toneRules(cfg), readPersona('user'), heroNoteBlock(cfg), aboutText, USER_NOTE_RULE, memText, dreamMemText, recMemText, crossText,
     manifestDigest(cfg), storyForRequest(cfg, query), (FS.rules && FS.rules.format) || '', CAST_RULE,
     GALGE_RULE,
     channel === 'online' ? '' : NPC_FOCUS_RULE,
