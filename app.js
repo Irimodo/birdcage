@@ -261,6 +261,17 @@ async function boot() {
 
   buildSelects();
   await applyState(S.state, true);
+  /* 首屏先让他站定，再把常换的几张脸一张张缓下来（串行，别跟首屏抢带宽） */
+  {
+    const bust0 = (activeSpriteGroup() || {}).bust || {};
+    const warm = ['sulk', 'closed_smile', 'grin', 'down'].filter((k) => bust0[k]);
+    let wi = 0;
+    const step = () => {
+      if (wi >= warm.length) return;
+      sprPrep(assetUrl(bust0[warm[wi++]].file)).then(() => setTimeout(step, 700));
+    };
+    setTimeout(step, 1400);
+  }
   const hist = hisRes.history || [];      // 线下说过的话
   S.histOffline = hist;
   S.histOnline = hisOn.history || [];     // 帳那条线（另一条线，不互相复制）
@@ -485,14 +496,29 @@ const sprPrepped = new Map();
 function sprPrep(url) {
   if (!url) return Promise.resolve('');
   if (sprPrepped.has(url)) return sprPrepped.get(url);
-  const im = new Image();
   const p = new Promise((res) => {
-    im.onload = () => {
-      const done = () => res(url);
-      if (im.decode) im.decode().then(done).catch(done); else done();
+    let tries = 0;
+    const load = () => {
+      const im = new Image();
+      im.onload = () => {
+        const done = () => res(url);
+        if (im.decode) im.decode().then(done).catch(done); else done();
+      };
+      im.onerror = () => {
+        /* 一次取不到（GitHub Pages 偶发 503、手机上网络抖一下）就再试两次：
+           以前直接把坏 URL 交回去，立绘会一直挂着浏览器的「?」破图。 */
+        tries += 1;
+        if (tries <= 2) { setTimeout(load, 260 * tries); return; }
+        res('');
+      };
+      im.src = tries
+        ? url + (url.indexOf('?') >= 0 ? '&' : '?') + 'r=' + tries + '_' + Date.now()
+        : url;
     };
-    im.onerror = () => res(url);
-    im.src = url;
+    load();
+  }).then((ok) => {
+    if (!ok) sprPrepped.delete(url);   // 失败不留缓存，下一轮还要再试
+    return ok;
   });
   sprPrepped.set(url, p);
   if (sprPrepped.size > 60) {
@@ -501,7 +527,30 @@ function sprPrep(url) {
   }
   return p;
 }
+
+/* 立绘两层 img 自身的兜底：真取不到时重试两次，仍失败就静默收掉这一层，
+   不把浏览器的「?」破图留在画面上。 */
+function sprImgGuard(img) {
+  if (!img || img.__sguard) return;
+  img.__sguard = 1;
+  img.addEventListener('error', () => {
+    const src = img.getAttribute('src');
+    if (!src) return;
+    const n = (img.__stry = (img.__stry || 0) + 1);
+    const base = src.replace(/([?&])r=\d+_\d+/g, '').replace(/[?&]$/, '');
+    if (n <= 2) {
+      setTimeout(() => {
+        if (img.getAttribute('src') === null) return;
+        img.src = base + (base.indexOf('?') >= 0 ? '&' : '?') + 'r=' + n + '_' + Date.now();
+      }, 240 * n);
+    } else {
+      img.removeAttribute('src');
+    }
+  });
+  img.addEventListener('load', () => { img.__stry = 0; });
+}
 let sprLayer = 0;
+const sprRetry = { url: '', n: 0, timer: 0 };
 function setSprite(key, instant) {
   const bust = activeSpriteGroup().bust || {};
   const el = $('#sprite');
@@ -513,6 +562,7 @@ function setSprite(key, instant) {
   if (!item) return;
   const url = assetUrl(item.file);
   const layers = el.querySelectorAll('img.spr-layer');
+  layers.forEach(sprImgGuard);
   if (layers.length < 2) {   // 兜底：老结构没有双层，退回背景图
     if (instant) { el.style.backgroundImage = 'url("' + url + '")'; return; }
     spriteSwapAt = Date.now();
@@ -545,7 +595,25 @@ function setSprite(key, instant) {
     sprLayer = 1 - sprLayer;
   };
   if (instant) paint();
-  else sprPrep(url).then(paint);
+  else sprPrep(url).then((ok) => {
+    /* 这张图这次没取到：保持现在这张脸，别把空图／破图换上去。
+       然后隔一会儿自己再试（手机网络抽一下就过去，不用等下一句台词）。 */
+    if (!ok) {
+      if (el.__sprUrl === url) el.__sprUrl = '';
+      if (sprRetry.url !== url) { sprRetry.url = url; sprRetry.n = 0; }
+      if (sprRetry.n < 3) {
+        sprRetry.n += 1;
+        clearTimeout(sprRetry.timer);
+        sprRetry.timer = setTimeout(() => {
+          if (!el.__sprUrl && spriteShouldShow()) setSprite(key, false);
+        }, 1500 * sprRetry.n);
+      }
+      return;
+    }
+    sprRetry.url = ''; sprRetry.n = 0;
+    clearTimeout(sprRetry.timer);
+    paint();
+  });
 }
 
 let bgmWarmDone = false;
