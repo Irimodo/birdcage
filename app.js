@@ -1165,6 +1165,12 @@ async function applyState(patch, instant) {
   if (patch.guest !== undefined) setGuest(S.state.guest, S.guestFace || 'calm', instant);
   syncPovUi(S.state.pov || 'user', instant);
   setNear(S.state.dist || 'far', S.state.expression || 'normal', instant);
+  /* 从“分开”回到“同处”（他回来了、她走到他跟前）时，patch 里往往只有 apart/self_out，
+     没有 expression —— 光把立绘层放出来，里面还是空的，看着就是“碰上了却没有人”。
+     这里补一次图：该在、但还没挂上图，就按当前表情挂上。 */
+  if ((patch.apart === false || patch.self_out === false) && spriteShouldShow() && !$('#sprite').__sprUrl) {
+    setSprite(S.state.expression || 'normal', !!instant);
+  }
   healSprite(false);   // 状态说“该在”，画面却不在了，这里补回来
   if (S.mode === 'online') paintAvatar();
 }
